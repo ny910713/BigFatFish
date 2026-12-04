@@ -1112,7 +1112,7 @@ class TicTacToeGame(MiniGame):
     BOARD = CELL * 3
     CANVAS = 468
     HUMAN, AI, EMPTY = "X", "O", ""
-    TARGET_SCORE = 3
+    TARGET_SCORE = 2
     LIFETIME_FLASH = 2
     LIFETIME_GONE = 3
     MAX_CHEAT_PIECES = 2
@@ -1165,7 +1165,7 @@ class TicTacToeGame(MiniGame):
     def _build_body(self, body: tk.Frame) -> None:
         self.score_label = self._label(body, "你 0 : 0 宠物", size=15, bold=True)
         self.score_label.pack(pady=(0, 2))
-        self.mode_label = self._label(body, "第 1 局 · 公平模式", size=9,
+        self.mode_label = self._label(body, "第 1 局", size=9,
                                       color=theme.MUTED)
         self.mode_label.pack(pady=(0, 2))
         self.life_label = self._label(body, "", size=8, color=theme.MUTED,
@@ -1177,7 +1177,7 @@ class TicTacToeGame(MiniGame):
         self.canvas.pack()
         self.canvas.bind("<Button-1>", self._on_click)
         self.msg_label = self._label(
-            body, "先得 3 分者获胜。每颗正常子只能活 3 步，注意闪烁提示。",
+            body, "3 局 2 胜 · 每颗正常子只能活 3 步，注意闪烁提示。",
             size=9, color=theme.TEXT, wraplength=500, justify="center")
         self.msg_label.pack(pady=(6, 0))
         self._button(body, "再来一局", self._reset_match, width=8).pack(
@@ -1413,16 +1413,10 @@ class TicTacToeGame(MiniGame):
                 r, c, off = piece
                 where = f"({r},{c})" if not off else f"盘外({r},{c})"
                 parts.append(f"{name} 第{n}子{tag} · {where} 即将消失")
-            else:
-                parts.append(f"{name} 第{n}子{tag} · 暂无")
+            elif n:
+                parts.append(f"{name} 第{n}子{tag}")
         self.life_label.configure(text="   |   ".join(parts))
-        if self._must_win():
-            self.mode_label.configure(
-                text=f"第 {self.round_no} 局 · 宠物落后，会作弊",
-                fg=theme.DANGER)
-        else:
-            self.mode_label.configure(
-                text=f"第 {self.round_no} 局 · 公平模式", fg=theme.MUTED)
+        self.mode_label.configure(text=f"第 {self.round_no} 局", fg=theme.MUTED)
 
     def _say(self, text: str, color: str = theme.TEXT) -> None:
         self.msg_label.configure(text=text, fg=color)
@@ -1885,6 +1879,9 @@ class SudokuGame(MiniGame):
     def _render(self) -> None:
         cv = self.canvas
         cv.delete("all")
+        sel_value = 0
+        if self.sel is not None:
+            sel_value = self.board[self.sel[0]][self.sel[1]]
         for r in range(9):
             for c in range(9):
                 x1 = self.ORIGIN + c * self.CELL
@@ -1916,6 +1913,18 @@ class SudokuGame(MiniGame):
                            self.ORIGIN + self.BOARD, fill=color, width=line)
             cv.create_line(self.ORIGIN, y,
                            self.ORIGIN + self.BOARD, y, fill=color, width=line)
+        # Highlight every other occurrence of the selected number, so the
+        # same digit is easy to follow across rows, columns and boxes.
+        if sel_value:
+            for r in range(9):
+                for c in range(9):
+                    if (r, c) == self.sel or self.board[r][c] != sel_value:
+                        continue
+                    x1 = self.ORIGIN + c * self.CELL
+                    y1 = self.ORIGIN + r * self.CELL
+                    cv.create_rectangle(x1 + 2, y1 + 2,
+                                        x1 + self.CELL - 2, y1 + self.CELL - 2,
+                                        outline=theme.ACCENT, width=2)
         if self.sel is not None:
             r, c = self.sel
             x1 = self.ORIGIN + c * self.CELL

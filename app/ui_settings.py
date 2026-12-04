@@ -167,8 +167,17 @@ class ToggleSwitch(tk.Canvas):
                          bg=bg, highlightthickness=0, bd=0, cursor="hand2")
         self.variable = variable
         self.command = command
+        self.enabled = True
         self._trace = variable.trace_add("write", lambda *_: self._draw())
         self.bind("<Button-1>", self._on_click)
+        self._draw()
+
+    def set_enabled(self, enabled: bool) -> None:
+        self.enabled = bool(enabled)
+        try:
+            self.configure(cursor="hand2" if self.enabled else "arrow")
+        except Exception:
+            pass
         self._draw()
 
     def _round_rect(self, x1, y1, x2, y2, r, **kwargs):
@@ -183,11 +192,14 @@ class ToggleSwitch(tk.Canvas):
         self.delete("all")
         w, h = self.WIDTH, self.HEIGHT
         on = bool(self.variable.get())
+        enabled = bool(getattr(self, "enabled", True))
         radius = (h - 2) / 2.0
         # Empty half of the track, then the active half on top of it.
         self._round_rect(1, 1, w - 1, h - 1, radius,
                          fill=theme.PANEL_2, outline="")
         active_fill = theme.ACCENT if on else theme.SWITCH_OFF
+        if not enabled:
+            active_fill = theme.BORDER
         if on:
             self._round_rect(w // 2 - 1, 1, w - 1, h - 1, radius,
                              fill=active_fill, outline="")
@@ -202,13 +214,15 @@ class ToggleSwitch(tk.Canvas):
                          fill="", outline=theme.BORDER, width=1)
         label_font = theme.font(8, bold=True)
         self.create_text(w // 4 + 1, h // 2, text="关",
-                         fill="#FFFFFF" if not on else theme.MUTED,
+                         fill="#FFFFFF" if (not on and enabled) else theme.MUTED,
                          font=label_font)
         self.create_text(w * 3 // 4 - 1, h // 2, text="开",
-                         fill="#FFFFFF" if on else theme.MUTED,
+                         fill="#FFFFFF" if (on and enabled) else theme.MUTED,
                          font=label_font)
 
     def _on_click(self, _event=None) -> None:
+        if not getattr(self, "enabled", True):
+            return
         self.variable.set(not bool(self.variable.get()))
         self._draw()
         if self.command:
@@ -1246,6 +1260,8 @@ class SettingsWindow:
         self._switch_row(local, "本地模式",
                          "可选择本地已下载的模型文件，不可与宠物模式同时使用。",
                          self.local_mode_var, self._local_mode_toggled)
+        self.local_divider = tk.Frame(local, bg=theme.BORDER, height=1)
+        self.local_divider.pack(fill="x", pady=(8, 0))
         self.local_body = tk.Frame(local, bg=theme.PANEL)
         self.local_body.pack(fill="x")
         prow = tk.Frame(self.local_body, bg=theme.PANEL)
@@ -1292,7 +1308,9 @@ class SettingsWindow:
             self.limits = self.app.llm.hardware_limits()
             self.app._hardware_limits = self.limits
         lim = self.limits
-        self.gpu_available = lim["gpu_max"] >= 1024
+        self.gpu_discrete = bool(lim.get("gpu_discrete", False))
+        self.gpu_available = (lim["gpu_max"] >= 1024
+                              and self.gpu_discrete)
         tk.Frame(self.local_body, bg=theme.BORDER, height=1).pack(fill="x", pady=(10, 8))
         self._label(self.local_body, "本机硬件信息", size=10).pack(anchor="w")
         cached_info = str(getattr(self.app, "_hardware_summary", "") or "")
@@ -1312,6 +1330,8 @@ class SettingsWindow:
         self._switch_row(online, "在线模式",
                          "可接入在线大模型，不可与宠物模式同时使用。",
                          self.online_mode_var, self._online_mode_toggled)
+        self.online_divider = tk.Frame(online, bg=theme.BORDER, height=1)
+        self.online_divider.pack(fill="x", pady=(8, 0))
         self.online_body = tk.Frame(online, bg=theme.PANEL)
         self.online_body.pack(fill="x")
         self.base_var = tk.StringVar(value=cfg.get("chat.online.base_url", ""))
@@ -1366,18 +1386,30 @@ class SettingsWindow:
             pass
 
     def _update_engine_panels(self) -> None:
-        # Keep mode headers/switches visible; collapse only their content.
-        for frame_name, visible in (
-                ("local_body", bool(self.local_mode_var.get())),
-                ("online_body", bool(self.online_mode_var.get()))):
+        # Keep mode headers/switches visible; collapse the divider and all
+        # content below it so the following panel moves up immediately.
+        for divider_name, frame_name, visible in (
+                ("local_divider", "local_body", bool(self.local_mode_var.get())),
+                ("online_divider", "online_body", bool(self.online_mode_var.get()))):
+            divider = getattr(self, divider_name, None)
             frame = getattr(self, frame_name, None)
             if frame is None:
                 continue
-            if visible and not frame.winfo_manager():
-                frame.pack(fill="x")
-            elif not visible and frame.winfo_manager():
-                frame.pack_forget()
+            if visible:
+                if divider is not None and not divider.winfo_manager():
+                    divider.pack(fill="x", pady=(8, 0))
+                if not frame.winfo_manager():
+                    frame.pack(fill="x")
+            else:
+                if frame.winfo_manager():
+                    frame.pack_forget()
+                if divider is not None and divider.winfo_manager():
+                    divider.pack_forget()
         self.inner.update_idletasks()
+        try:
+            self._refresh_scroll()
+        except Exception:
+            pass
         try:
             bbox = self.canvas.bbox("all")
             if bbox:
@@ -1491,7 +1523,13 @@ class SettingsWindow:
         gpu_row.pack(fill="x", pady=(8, 0))
         SelectableText(gpu_row, text="GPU 加速（Vulkan）", bg=theme.PANEL, fg=theme.TEXT,
                  font=theme.font(9)).pack(side="left")
-        ToggleSwitch(gpu_row, self.gpu_on_var, self._toggle_gpu).pack(side="right")
+        self.gpu_switch = ToggleSwitch(gpu_row, self.gpu_on_var, self._toggle_gpu)
+        self.gpu_switch.pack(side="right")
+        if not self.gpu_discrete:
+            SelectableText(
+                local, text="未检测到独立显卡，GPU 加速不可用。",
+                bg=theme.PANEL, fg=theme.MUTED, font=theme.font(8),
+            ).pack(anchor="w", pady=(3, 0))
         self.gpu_value = self._slider_row(local, "GPU 显存", 1024, max(1024, gpu_max), 512,
                                           self.gpu_var, lambda _v: self._schedule_refresh_alloc(), " MB")
         self.gpu_slider = self.gpu_value.slider
@@ -2992,7 +3030,11 @@ class SettingsWindow:
         self._refresh_alloc()
 
     def _update_gpu_state(self) -> None:
+        if not self.gpu_available:
+            self.gpu_on_var.set(False)
         on = bool(self.gpu_available and self.gpu_on_var.get())
+        if hasattr(self, "gpu_switch"):
+            self.gpu_switch.set_enabled(self.gpu_available)
         if hasattr(self, "gpu_slider"):
             self.gpu_slider.set_enabled(on)
 

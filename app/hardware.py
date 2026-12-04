@@ -4,6 +4,7 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import re
 import subprocess
 import winreg
 from ctypes import wintypes
@@ -153,6 +154,7 @@ $gpu=@(Get-CimInstance Win32_VideoController | Select-Object Name,AdapterRAM,Dri
     primary = next((g for g in gpus if "NVIDIA" in str(g.get("Name", "")).upper()),
                    next((g for g in gpus if "AMD" in str(g.get("Name", "")).upper()),
                         gpus[0] if gpus else {}))
+    names = [str(g.get("Name") or "").strip() for g in gpus]
     return {
         "cpu_name": name or "未知处理器",
         "cpu_max_clock_mhz": max_clock,
@@ -161,7 +163,41 @@ $gpu=@(Get-CimInstance Win32_VideoController | Select-Object Name,AdapterRAM,Dri
         "memory_banks": banks,
         "gpu_name": str(primary.get("Name") or "未检测到独立显卡").strip(),
         "gpu_driver": str(primary.get("DriverVersion") or "未知").strip(),
+        "gpu_names": [value for value in names if value],
+        "gpu_discrete": any(is_discrete_gpu_name(value) for value in names),
     }
+
+
+def is_discrete_gpu_name(name: str) -> bool:
+    """Return True only for a real discrete GPU, not an iGPU or virtual GPU."""
+    value = str(name or "").strip().upper()
+    if not value:
+        return False
+    if any(token in value for token in (
+            "MICROSOFT BASIC", "BASIC DISPLAY", "REMOTE DISPLAY",
+            "VMWARE", "VIRTUALBOX", "VBOX", "PARALLELS", "CITRIX",
+            "HYPER-V", "VIRTUAL GPU", "VIRTUAL DISPLAY")):
+        return False
+    if "NVIDIA" in value:
+        return True
+    if "INTEL" in value:
+        # Intel Arc A/B series are discrete; UHD/Iris/Xe are integrated.
+        return bool(re.search(r"\bARC\b.*\b[AB]\s?\d{3,4}\b", value))
+    if "AMD" in value or "RADEON" in value:
+        if any(token in value for token in (
+                "RX ", "PRO ", "FIREPRO", "INSTINCT", "RADEON VII",
+                "VEGA 56", "VEGA 64")):
+            return True
+        return False
+    return False
+
+
+def has_discrete_gpu() -> bool:
+    """True when WMI sees at least one physical discrete GPU."""
+    try:
+        return bool(detailed_system_info().get("gpu_discrete"))
+    except Exception:
+        return False
 
 
 def describe_system(gpu_total_mb: int = 0) -> str:

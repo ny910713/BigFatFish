@@ -420,6 +420,7 @@ class LLMService:
             "ram_max": ram_max,
             "gpu_total": gpu_total,
             "gpu_max": gpu_max,
+            "gpu_discrete": hardware.has_discrete_gpu(),
         }
         return dict(self._limits)
 
