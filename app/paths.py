@@ -1,0 +1,207 @@
+"""Path helpers for Blue Fish Pet."""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+APP_NAME = "大肥鱼"
+APP_TITLE = "大肥鱼 · 蓝发鱼娘"
+APP_ID = "BlueFishPet"
+APP_VERSION = "1.5.7"
+DEVELOPER = "炒麵南瓜粥"
+
+FROZEN = bool(getattr(sys, "frozen", False))
+
+if FROZEN:
+    BASE_DIR = Path(sys.executable).resolve().parent
+else:
+    BASE_DIR = Path(__file__).resolve().parents[1]
+
+_DATA_DIR: Path | None = None
+
+
+def _writable(p: Path) -> bool:
+    try:
+        p.mkdir(parents=True, exist_ok=True)
+        probe = p / ".write_test"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def data_dir() -> Path:
+    global _DATA_DIR
+    if _DATA_DIR is not None:
+        return _DATA_DIR
+    candidates: list[Path] = []
+    override = os.environ.get("BLUEFISH_DATA_DIR")
+    if override:
+        candidates.append(Path(override))
+    roaming = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
+    local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    candidates.extend([
+        Path(roaming) / APP_ID,
+        Path(local) / APP_ID,
+        BASE_DIR / ".data",
+    ])
+    try:
+        candidates.append(Path(tempfile.gettempdir()) / APP_ID)
+    except Exception:
+        pass
+    for p in candidates:
+        if _writable(p):
+            _DATA_DIR = p
+            return p
+    # Last resort: the application folder, which must exist even when the
+    # process starts from C:\Windows\System32 at logon.
+    _DATA_DIR = BASE_DIR / ".data"
+    try:
+        _DATA_DIR.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    return _DATA_DIR
+
+
+def llama_runtime_root() -> Path:
+    """Look for a bundled runtime next to the app, else use app data."""
+    candidates = [BASE_DIR / "runtime" / "llama-cpp"]
+    if FROZEN:
+        candidates.insert(0, Path(sys.executable).resolve().parent / "runtime" / "llama-cpp")
+    for c in candidates:
+        if (c / "current.txt").exists():
+            return c
+    p = data_dir() / "runtime" / "llama-cpp"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def piper_runtime_dir() -> Path:
+    """Locate the bundled Piper Plus runtime and voices."""
+    override = os.environ.get("BLUEFISH_PIPER_DIR")
+    if override:
+        return Path(override)
+    candidates = [BASE_DIR / "runtime" / "piper"]
+    if FROZEN:
+        candidates.insert(0, Path(sys.executable).resolve().parent / "runtime" / "piper")
+    for candidate in candidates:
+        if (candidate / "piper.exe").is_file():
+            return candidate
+    return candidates[0]
+
+
+def piper_voice_path(voice_id: str) -> Path:
+    names = {
+        "huayan-medium": "zh_CN-huayan-medium",
+    }
+    stem = names.get(str(voice_id), "zh_CN-huayan-medium")
+    return piper_runtime_dir() / "voices" / f"{stem}.onnx"
+
+
+def _exe_dir() -> Path:
+    return Path(sys.executable).resolve().parent
+
+
+def _portable_root() -> Path | None:
+    """The folder itself when it is a copied, self-contained package."""
+    if not FROZEN:
+        return None
+    base = _exe_dir()
+    if (base / "SysAtlas").is_dir() or (base / "action").is_dir():
+        return base
+    return None
+
+
+def action_dir() -> Path:
+    """Locate the user-editable extension action tree."""
+    override = os.environ.get("BLUEFISH_ACTION_DIR")
+    if override:
+        return Path(override)
+    portable = _portable_root()
+    if portable is not None and (portable / "action").is_dir():
+        return portable / "action"
+    if FROZEN:
+        project = _exe_dir().parent.parent / "action"
+    else:
+        project = BASE_DIR / "action"
+    if project.is_dir():
+        return project
+    beside = BASE_DIR / "action"
+    if beside.is_dir():
+        return beside
+    return project
+
+
+def system_atlas_dir() -> Path:
+    """Locate the program-owned SysAtlas resource tree."""
+    override = os.environ.get("BLUEFISH_SYSATLAS_DIR")
+    if override:
+        return Path(override)
+    portable = _portable_root()
+    if portable is not None and (portable / "SysAtlas").is_dir():
+        return portable / "SysAtlas"
+    if FROZEN:
+        project = _exe_dir().parent.parent / "SysAtlas"
+    else:
+        project = BASE_DIR / "SysAtlas"
+    if project.is_dir():
+        return project
+    beside = BASE_DIR / "SysAtlas"
+    if beside.is_dir():
+        return beside
+    return project
+
+
+def project_root() -> Path:
+    """The folder containing SysAtlas/action/chat (package root when frozen)."""
+    portable = _portable_root()
+    if portable is not None:
+        return portable
+    if FROZEN:
+        return _exe_dir().parent.parent
+    return BASE_DIR
+
+
+def system_action_dir() -> Path:
+    return system_atlas_dir() / "默认动作"
+
+
+def meme_dir() -> Path:
+    """Head-area sticker folders (SysAtlas/表情图/<emotion>)."""
+    return system_atlas_dir() / "表情图"
+
+
+def system_static_dir() -> Path:
+    return system_atlas_dir() / "静态"
+
+
+def icon_path() -> Path:
+    return system_atlas_dir() / "图标" / "pet.ico"
+
+
+def chat_dir() -> Path:
+    """Local per-session chat transcripts in <project>/chat."""
+    override = os.environ.get("BLUEFISH_CHAT_DIR")
+    if override:
+        path = Path(override)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    if FROZEN:
+        project = project_root() / "chat"
+    else:
+        project = BASE_DIR / "chat"
+    try:
+        project.mkdir(parents=True, exist_ok=True)
+        return project
+    except OSError:
+        beside = BASE_DIR / "chat"
+        beside.mkdir(parents=True, exist_ok=True)
+        return beside
+
+
+def ensure_dirs() -> None:
+    for sub in ("logs",):
+        (data_dir() / sub).mkdir(parents=True, exist_ok=True)

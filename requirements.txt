@@ -1,0 +1,15 @@
+# 大肥鱼 · 从源码运行的依赖
+#
+# 安装：pip install -r requirements.txt
+
+# 必需：图像处理（精灵表、气泡、托盘图标）
+pillow>=10.0
+
+# 文档学习：PDF / Excel / Word / PowerPoint
+pypdf>=5.0
+openpyxl>=3.1
+python-docx>=1.1
+python-pptx>=0.6
+
+# 可选：语音朗读（Windows SAPI）需要
+# pywin32

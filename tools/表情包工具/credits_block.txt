@@ -1,0 +1,46 @@
+    def _build_credits(self) -> None:
+        """Attribution page for the two sticker packs."""
+        p = self._panel()
+        SelectableText(
+            p, text="表情图署名",
+            bg=theme.PANEL, fg=theme.TEXT, font=theme.font(10, bold=True),
+            height=1).pack(anchor="w")
+        SelectableText(
+            p,
+            text="本程序的两套表情素材均来自社区创作者，版权归原作者所有，仅限非商业使用；"
+                 "如再分发或二次创作，请保留以下署名。",
+            bg=theme.PANEL, fg=theme.MUTED, font=theme.font(8),
+            wraplength=455, justify="left").pack(anchor="w", fill="x", pady=(4, 10))
+
+        c1 = self._panel()
+        SelectableText(c1, text="动态表情 · 322 张 GIF", bg=theme.PANEL,
+                       fg=theme.ACCENT, font=theme.font(9, bold=True),
+                       height=1).pack(anchor="w")
+        SelectableText(
+            c1,
+            text="作者：B站 @可以叫我云大人（雾雪） · kiriyuki.com\n"
+                 "来源：github.com/Loping151/dsh-nekowhale-stickers\n"
+                 "许可：Apache-2.0 | CC BY-NC 4.0（非商用，需署名）",
+            bg=theme.PANEL, fg=theme.MUTED, font=theme.font(8),
+            wraplength=455, justify="left").pack(anchor="w", fill="x", pady=(4, 0))
+
+        c2 = self._panel()
+        SelectableText(c2, text="静态表情 · 24 张 JPG", bg=theme.PANEL,
+                       fg=theme.ACCENT, font=theme.font(9, bold=True),
+                       height=1).pack(anchor="w")
+        SelectableText(
+            c2,
+            text="来源：github.com/yyh-001/dsh-meme 内置图库 dafeiyu-001\n"
+                 "许可：personal（仅个人使用，不可再分发）",
+            bg=theme.PANEL, fg=theme.MUTED, font=theme.font(8),
+            wraplength=455, justify="left").pack(anchor="w", fill="x", pady=(4, 0))
+
+        c3 = self._panel()
+        SelectableText(c3, text="素材位置", bg=theme.PANEL, fg=theme.TEXT,
+                       font=theme.font(9, bold=True), height=1).pack(anchor="w")
+        SelectableText(
+            c3,
+            text="SysAtlas\\表情图\\<情绪>\\ —— 开心 / 难过 / 生气 / 害羞 / 惊讶 / 困倦 / 好奇 / 其他",
+            bg=theme.PANEL, fg=theme.MUTED, font=theme.font(8),
+            wraplength=455, justify="left").pack(anchor="w", fill="x", pady=(4, 0))
+

@@ -1,0 +1,24 @@
+{
+  "source": "SysAtlas\\全图标库\\PC\\默认图标源.png",
+  "source_sha256": "c80e798bf64c1821432b0e032914fea58a93a3c7689ae44e6e15c7eb9988a505",
+  "root_icon": "icon[256x256].ico",
+  "root_icon_sha256": "24187b6d19fad3a92e37d467ab8c4a688d01ee9848bd03b88590051d8bbc0ba7",
+  "root_source_image": "icon[512x512].png",
+  "root_source_sha256": "c80e798bf64c1821432b0e032914fea58a93a3c7689ae44e6e15c7eb9988a505",
+  "root_source_locked": true,
+  "canonical_icon": "SysAtlas\\全图标库\\PC\\icon.ico",
+  "canonical_icon_sha256": "b2a2a5a055afa0aadab50552c0c931e85456e199b2939771349fba746d3c9214",
+  "ico_sizes": [
+    16,
+    24,
+    32,
+    48,
+    64,
+    128,
+    256
+  ],
+  "locked_at": "2026-11-30 07:12:27",
+  "note": "default icon; do not regenerate or replace during builds",
+  "root_source_immutable": true,
+  "root_icon_generated_at": "2026-12-01 16:31:12"
+}
