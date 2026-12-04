@@ -1,10 +1,10 @@
 ========================================================
-  大肥鱼 · 蓝发鱼娘  v1.5.9  绿色版启动说明
+  大肥鱼 · 蓝发鱼娘  v1.5.10  绿色版启动说明
 ========================================================
 
 仓库地址：https://github.com/ny910713/BigFatFish
-下载页面：https://github.com/ny910713/BigFatFish/releases/tag/v1.5.9
-压缩包名：BigFatFish-v1.5.9-win64.zip
+下载页面：https://github.com/ny910713/BigFatFish/releases/tag/v1.5.10
+压缩包名：BigFatFish-v1.5.10-win64.zip
 压缩包大小：约 600 MB
 
 
@@ -13,7 +13,7 @@
 --------------------------------------------------------
 
 下载地址：
-https://github.com/ny910713/BigFatFish/releases/download/v1.5.9/BigFatFish-v1.5.9-win64.zip
+https://github.com/ny910713/BigFatFish/releases/download/v1.5.10/BigFatFish-v1.5.10-win64.zip
 
 压缩包约 600 MB。
 
@@ -24,7 +24,7 @@ https://github.com/ny910713/BigFatFish/releases/download/v1.5.9/BigFatFish-v1.5.
 
   2) 使用加速镜像，在完整链接前加一个前缀：
 
-     https://gh-proxy.com/https://github.com/ny910713/BigFatFish/releases/download/v1.5.9/BigFatFish-v1.5.9-win64.zip
+     https://gh-proxy.com/https://github.com/ny910713/BigFatFish/releases/download/v1.5.10/BigFatFish-v1.5.10-win64.zip
 
      实测约 3 MB/s，3～4 分钟下完。
 
@@ -166,6 +166,6 @@ A: 可能是「隐藏到托盘」。双击托盘图标可以重新显示。
 
 
 ========================================================
-  文档版本：v1.5.9
+  文档版本：v1.5.10
   最后更新：2026-12-04
 ========================================================

@@ -1691,6 +1691,7 @@ class SudokuGame(MiniGame):
         self._timer_job = None
         self._settled = False
         self.num_buttons: dict[int, tk.Button] = {}
+        self.num_holders: dict[int, tk.Frame] = {}
         super().__init__(app)
         self._new_game()
 
@@ -1788,14 +1789,20 @@ class SudokuGame(MiniGame):
         pad = tk.Frame(body, bg=theme.PANEL)
         pad.pack(pady=(0, 2))
         for n in range(1, 10):
+            # Fixed holder keeps the remaining numbers in place when a digit
+            # is completed and its button disappears.
+            holder = tk.Frame(pad, width=42, height=32, bg=theme.PANEL)
+            holder.pack(side="left", padx=2)
+            holder.pack_propagate(False)
             btn = tk.Button(
-                pad, text=str(n), width=3, command=lambda v=n: self._place(v),
+                holder, text=str(n), command=lambda v=n: self._place(v),
                 bg=theme.PANEL_2, fg=theme.TEXT,
                 activebackground=theme.ACCENT, activeforeground="#FFFFFF",
                 relief="flat", bd=0, font=theme.font(12, bold=True),
                 cursor="hand2", padx=4, pady=2)
-            btn.pack(side="left", padx=2)
+            btn.place(x=0, y=0, relwidth=1, relheight=1)
             self.num_buttons[n] = btn
+            self.num_holders[n] = holder
         try:
             self.win.bind("<Key>", self._on_key, add="+")
         except Exception:
@@ -1818,11 +1825,30 @@ class SudokuGame(MiniGame):
         self.started = time.time()
         self._render()
         self._update_info()
+        self._update_pad()
         self._say("新的一局，点击空格开始填数字。")
         self._tick_timer()
 
     def _difficulty_label(self) -> str:
         return self.difficulty
+
+    def _digit_done(self, digit: int) -> bool:
+        for r in range(9):
+            for c in range(9):
+                if self.solution[r][c] == digit and self.board[r][c] != digit:
+                    return False
+        return True
+
+    def _update_pad(self) -> None:
+        for digit, button in self.num_buttons.items():
+            try:
+                if self._digit_done(digit):
+                    if button.winfo_manager():
+                        button.place_forget()
+                elif not button.winfo_manager():
+                    button.place(x=0, y=0, relwidth=1, relheight=1)
+            except Exception:
+                pass
 
     def _cancel_timer(self) -> None:
         if self._timer_job is not None:
@@ -1964,6 +1990,7 @@ class SudokuGame(MiniGame):
         if self.puzzle[r][c]:
             return
         self.board[r][c] = 0
+        self._update_pad()
         self._render()
         self._say("已清除这一格。")
 
@@ -1981,6 +2008,7 @@ class SudokuGame(MiniGame):
             self._say("这个数字好像不对，再想想～", theme.DANGER)
         else:
             self._say("填对啦。", theme.ACCENT)
+        self._update_pad()
         self._render()
         self._update_info()
         if self.board == self.solution:
@@ -1992,6 +2020,7 @@ class SudokuGame(MiniGame):
         self.finished = True
         self._cancel_timer()
         self._update_info()
+        self._update_pad()
         self._say("数独完成！全部填对啦～", theme.ACCENT)
         if not self._settled:
             self._settled = True

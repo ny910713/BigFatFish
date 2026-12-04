@@ -1,8 +1,8 @@
 ﻿# UTF-8 PyInstaller version resource.
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 5, 9, 0),
-    prodvers=(1, 5, 9, 0),
+    filevers=(1, 5, 10, 0),
+    prodvers=(1, 5, 10, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -18,12 +18,12 @@ VSVersionInfo(
           [
             StringStruct('CompanyName', '炒麵南瓜粥'),
             StringStruct('FileDescription', '大肥鱼 · 蓝发鱼娘'),
-            StringStruct('FileVersion', '1.5.9.0'),
+            StringStruct('FileVersion', '1.5.10.0'),
             StringStruct('InternalName', 'BlueFishPet'),
             StringStruct('LegalCopyright', 'Copyright (c) 2026 炒麵南瓜粥'),
             StringStruct('OriginalFilename', 'Big fat fish.exe'),
             StringStruct('ProductName', '大肥鱼'),
-            StringStruct('ProductVersion', '1.5.9.0')
+            StringStruct('ProductVersion', '1.5.10.0')
           ]
         )
       ]

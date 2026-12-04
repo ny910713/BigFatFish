@@ -1260,8 +1260,6 @@ class SettingsWindow:
         self._switch_row(local, "本地模式",
                          "可选择本地已下载的模型文件，不可与宠物模式同时使用。",
                          self.local_mode_var, self._local_mode_toggled)
-        self.local_divider = tk.Frame(local, bg=theme.BORDER, height=1)
-        self.local_divider.pack(fill="x", pady=(8, 0))
         self.local_body = tk.Frame(local, bg=theme.PANEL)
         self.local_body.pack(fill="x")
         prow = tk.Frame(self.local_body, bg=theme.PANEL)
@@ -1330,8 +1328,6 @@ class SettingsWindow:
         self._switch_row(online, "在线模式",
                          "可接入在线大模型，不可与宠物模式同时使用。",
                          self.online_mode_var, self._online_mode_toggled)
-        self.online_divider = tk.Frame(online, bg=theme.BORDER, height=1)
-        self.online_divider.pack(fill="x", pady=(8, 0))
         self.online_body = tk.Frame(online, bg=theme.PANEL)
         self.online_body.pack(fill="x")
         self.base_var = tk.StringVar(value=cfg.get("chat.online.base_url", ""))
@@ -1386,25 +1382,19 @@ class SettingsWindow:
             pass
 
     def _update_engine_panels(self) -> None:
-        # Keep mode headers/switches visible; collapse the divider and all
-        # content below it so the following panel moves up immediately.
-        for divider_name, frame_name, visible in (
-                ("local_divider", "local_body", bool(self.local_mode_var.get())),
-                ("online_divider", "online_body", bool(self.online_mode_var.get()))):
-            divider = getattr(self, divider_name, None)
+        # _switch_row already draws the divider below the switch. Keep that
+        # single divider and collapse everything below it, so the following
+        # panel moves up without adding another line.
+        for frame_name, visible in (
+                ("local_body", bool(self.local_mode_var.get())),
+                ("online_body", bool(self.online_mode_var.get()))):
             frame = getattr(self, frame_name, None)
             if frame is None:
                 continue
-            if visible:
-                if divider is not None and not divider.winfo_manager():
-                    divider.pack(fill="x", pady=(8, 0))
-                if not frame.winfo_manager():
-                    frame.pack(fill="x")
-            else:
-                if frame.winfo_manager():
-                    frame.pack_forget()
-                if divider is not None and divider.winfo_manager():
-                    divider.pack_forget()
+            if visible and not frame.winfo_manager():
+                frame.pack(fill="x")
+            elif not visible and frame.winfo_manager():
+                frame.pack_forget()
         self.inner.update_idletasks()
         try:
             self._refresh_scroll()
