@@ -1,11 +1,11 @@
 ========================================================
-  大肥鱼 · 蓝发鱼娘  v1.5.5  绿色版启动说明
+  大肥鱼 · 蓝发鱼娘  v1.5.9  绿色版启动说明
 ========================================================
 
 仓库地址：https://github.com/ny910713/BigFatFish
-下载页面：https://github.com/ny910713/BigFatFish/releases/tag/v1.5.5
-压缩包名：BigFatFish-v1.5.5-win64.zip
-压缩包大小：约 1.2 GB
+下载页面：https://github.com/ny910713/BigFatFish/releases/tag/v1.5.9
+压缩包名：BigFatFish-v1.5.9-win64.zip
+压缩包大小：约 600 MB
 
 
 --------------------------------------------------------
@@ -13,9 +13,9 @@
 --------------------------------------------------------
 
 下载地址：
-https://github.com/ny910713/BigFatFish/releases/download/v1.5.5/BigFatFish-v1.5.5-win64.zip
+https://github.com/ny910713/BigFatFish/releases/download/v1.5.9/BigFatFish-v1.5.9-win64.zip
 
-压缩包约 1.2 GB。
+压缩包约 600 MB。
 
 【重要】中国大陆直连 GitHub 下载很慢（实测约 145 KB/s，需要 2 小时以上）。
 建议二选一：
@@ -24,9 +24,9 @@ https://github.com/ny910713/BigFatFish/releases/download/v1.5.5/BigFatFish-v1.5.
 
   2) 使用加速镜像，在完整链接前加一个前缀：
 
-     https://gh-proxy.com/https://github.com/ny910713/BigFatFish/releases/download/v1.5.5/BigFatFish-v1.5.5-win64.zip
+     https://gh-proxy.com/https://github.com/ny910713/BigFatFish/releases/download/v1.5.9/BigFatFish-v1.5.9-win64.zip
 
-     实测约 3 MB/s，7 分钟左右下完。
+     实测约 3 MB/s，3～4 分钟下完。
 
 
 --------------------------------------------------------
@@ -56,6 +56,8 @@ https://github.com/ny910713/BigFatFish/releases/download/v1.5.5/BigFatFish-v1.5.
 
        README.md
        requirements.txt      仅源码运行需要
+       run.bat               从源码运行（需 Python）
+       版本记录\              历史版本说明
 
 
 --------------------------------------------------------
@@ -164,6 +166,6 @@ A: 可能是「隐藏到托盘」。双击托盘图标可以重新显示。
 
 
 ========================================================
-  文档版本：v1.5.5
-  最后更新：2026-12-02
+  文档版本：v1.5.9
+  最后更新：2026-12-04
 ========================================================
