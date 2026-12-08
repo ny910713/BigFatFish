@@ -1,0 +1,75 @@
+r"""Keep the project root at the documented PC layout.
+
+Any directory created by development, test or runtime work outside the
+expected set is moved to E:\Program\DSH\Cache\stray/<timestamp>_<name>/.
+Version records live at:
+E:\Program\大肥鱼 BigFatFish\版本记录
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE_ROOT = Path(os.environ.get("BLUEFISH_CACHE_DIR", r"E:\Program\DSH\Cache"))
+EXPECTED = {
+    "action",
+    "app",
+    "chat",
+    "dist",
+    "models",
+    "runtime",
+    "SysAtlas",
+    "tools",
+    "vendor",
+}
+DEST = CACHE_ROOT / "stray"
+
+
+def main() -> int:
+    DEST.mkdir(parents=True, exist_ok=True)
+    moved = []
+    for path in sorted(ROOT.iterdir()):
+        if not path.is_dir() or path.name in EXPECTED:
+            continue
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        target = DEST / f"{stamp}_{path.name}"
+        n = 1
+        while target.exists():
+            target = DEST / f"{stamp}_{path.name}_{n}"
+            n += 1
+        try:
+            shutil.move(str(path), str(target))
+        except OSError as exc:
+            print(f"skip busy folder {path.name}: {exc}")
+            continue
+        moved.append((path.name, str(target)))
+        print(f"moved extra folder: {path.name} -> {target}")
+    # Keep build metadata and signature sidecars out of the root as well.
+    logs_build = CACHE_ROOT / "build"
+    logs_build.mkdir(parents=True, exist_ok=True)
+    for path in sorted(ROOT.iterdir()):
+        if not path.is_file():
+            continue
+        target = None
+        if path.suffix.lower() == ".spec":
+            target = logs_build / path.name
+        elif path.name.startswith("_") and path.suffix.lower() == ".log":
+            target = logs_build / path.name
+        if target is not None:
+            try:
+                if target.exists():
+                    target.unlink()
+                shutil.move(str(path), str(target))
+                print(f"moved root file: {path.name} -> {target}")
+            except OSError as exc:
+                print(f"skip busy root file {path.name}: {exc}")
+    if not moved:
+        print(f"root layout OK: {len(EXPECTED)} folders")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

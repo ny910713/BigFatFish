@@ -1,0 +1,20 @@
+{
+  "id": "喝水",
+  "role": "drink",
+  "loop": false,
+  "category": "吃",
+  "source": "喝水",
+  "FrameWidth": 252,
+  "FrameHeight": 310,
+  "Columns": 8,
+  "Rows": 15,
+  "FrameCount": 114,
+  "SampleFps": 12,
+  "Alpha": "RGBA",
+  "ImageFormat": "webp",
+  "Lossless": true,
+  "frame_size": [
+    252,
+    310
+  ]
+}

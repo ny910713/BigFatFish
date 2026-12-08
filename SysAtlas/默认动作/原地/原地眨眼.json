@@ -1,0 +1,20 @@
+{
+  "id": "原地眨眼",
+  "role": "idle",
+  "loop": true,
+  "category": "原地",
+  "source": "原地眨眼",
+  "FrameWidth": 227,
+  "FrameHeight": 303,
+  "Columns": 8,
+  "Rows": 3,
+  "FrameCount": 20,
+  "SampleFps": 12,
+  "Alpha": "RGBA",
+  "ImageFormat": "webp",
+  "Lossless": true,
+  "frame_size": [
+    227,
+    303
+  ]
+}

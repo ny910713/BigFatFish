@@ -1,0 +1,413 @@
+视觉模型下载地址
+======================================================================
+（按主模型+视觉投影文件的总容量从小到大排列）
+生成日期：2026-12-01 / 更新：2026-12-07
+模型数量：11 个（11 个 GGUF 主模型 + 11 个 mmproj）
+文件数量：22 个
+合计容量：约 72.24 GB（按十进制 GB，实际以下载文件为准）
+
+【说明】
+1. 本文档沿用《文字模型下载地址.txt》的格式，按“主模型 + 视觉投影”
+   的总容量从小到大排列。
+2. 视觉模型和纯文字模型不同：大多数 GGUF 视觉模型需要两个文件：
+   - 主模型 GGUF：负责语言理解和生成；
+   - mmproj GGUF：视觉投影器，负责把图片编码给主模型。
+   只下载主模型、不下载 mmproj，模型只能当文本模型使用，不能看图。
+3. 容量同时给出字节数和十进制 GB；Windows 资源管理器按 GiB 显示，
+   看到的数字会略小，属于正常现象。
+4. 下载地址优先使用 hf-mirror.com 稳定直链，已逐条实测返回 206；
+   如镜像要求浏览器验证，可打开对应 Hugging Face 模型页手动下载。
+5. 所有 GGUF 文件可放入：
+   E:\Program\DSH\BigFatFish\models\
+   主模型和 mmproj 建议放在同一目录，启动时同时指定。
+6. 同一底模的 Q4/Q5/Q6/Q8 版本不要全部下载，按设备选一个即可。
+7. 16GB 显存不建议同时常驻 12B/14B 文本模型和 8B 视觉模型；
+   建议串行加载，或视觉模型只处理重点页面。
+8. 2026-12-07 第二次更新：新增 6 个 6.49–9.14GB 档位的模型
+   （MiniCPM-V-2_6 Q5/Q8、Qwen2.5-VL-7B Q5/Q6/Q8、InternVL3-8B Q8），
+   全文按实测字节数重排、重编号为 11 个；原有的 5 个链接逐条复测，
+   全部返回 206，无失效条目可清理。
+
+======================================================================
+【快速索引】
+======================================================================
+01  Qwen3-VL-2B-Instruct Q4_K_M  约 1.93GB（含 mmproj）
+02  Qwen3-VL-4B-Instruct Q5_K_M  约 3.73GB（含 mmproj）
+03  InternVL3_5-8B Q4_K_M  约 5.71GB（含 mmproj）
+04  MiniCPM-V-4_5 Q4_K_M  约 6.12GB（含 mmproj）
+05  MiniCPM-V-2_6 Q5_K_M  约 6.49GB（含 mmproj）
+06  Qwen2.5-VL-7B-Instruct Q5_K_M  约 6.80GB（含 mmproj）
+07  Qwen3-VL-8B-Instruct Q5_K_M  约 7.01GB（含 mmproj）
+08  Qwen2.5-VL-7B-Instruct Q6_K  约 7.61GB（含 mmproj）
+09  InternVL3-8B-Instruct Q8_0  约 8.76GB（含 mmproj）
+10  Qwen2.5-VL-7B-Instruct Q8_0  约 8.95GB（含 mmproj）
+11  MiniCPM-V-2_6 Q8_0  约 9.14GB（含 mmproj）
+
+======================================================================
+【模型详情】
+======================================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[01] Qwen3-VL-2B-Instruct | Q4_K_M | 约 1.93GB（含 mmproj）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+模型名称：Qwen3-VL-2B-Instruct-Q4_K_M.gguf
+视觉投影：mmproj-Qwen3-VL-2B-Instruct-F16.gguf
+容量大小：主模型 1,107,409,952 字节（约 1.11GB）
+          + mmproj 819,394,848 字节（约 0.82GB）
+          合计 1,926,804,800 字节 / 约 1.93GB
+适用平台：Windows、Linux、macOS、Android、HarmonyOS
+模型功能：轻量中文视觉理解、截图问答、截图翻译、OCR、界面元素定位；
+          2B 参数、32 种语言 OCR（精度 >70%），支持 Grounding（输出文字/控件
+          的边界框），是本文档里唯一能指给你看「错在哪」的尺寸；
+          总容量 1.93GB，也是唯一能塞进手机和低配设备的视觉模型。
+下载地址（主模型）：
+https://hf-mirror.com/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/main/Qwen3VL-2B-Instruct-Q4_K_M.gguf?download=true
+下载地址（mmproj）：
+https://hf-mirror.com/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-2B-Instruct-F16.gguf?download=true
+官方页面：
+https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF
+适合设备：8GB 显存非常轻松；手机端可换 Q8 mmproj（424MB）把总量压到 1.48GB；
+          Arm 官方优化版在 vivo X300 实测 30.87 tok/s。
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[02] Qwen3-VL-4B-Instruct | Q5_K_M | 约 3.73GB（含 mmproj）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+模型名称：Qwen3-VL-4B-Instruct-Q5_K_M.gguf
+视觉投影：mmproj-Qwen3-VL-4B-Instruct-F16.gguf
+容量大小：主模型 2,889,515,296 字节（约 2.89GB）
+          + mmproj 836,180,640 字节（约 0.84GB）
+          合计 3,725,695,936 字节 / 约 3.73GB
+适用平台：Windows、Linux、macOS
+模型功能：轻量中文视觉理解、截图问答、OCR、图表描述；
+          4B 比 2B 明显更稳，中文长句和复杂版面的理解更好，
+          是 8GB 显存下的桌面主力视觉模型。
+下载地址（主模型）：
+https://hf-mirror.com/unsloth/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3-VL-4B-Instruct-Q5_K_M.gguf?download=true
+下载地址（mmproj）：
+https://hf-mirror.com/unsloth/Qwen3-VL-4B-Instruct-GGUF/resolve/main/mmproj-F16.gguf?download=true
+官方页面：
+https://huggingface.co/unsloth/Qwen3-VL-4B-Instruct-GGUF
+适合设备：8GB 显存可全量运行；16GB 显存很轻松。
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[03] InternVL3_5-8B | Q4_K_M | 约 5.71GB（含 mmproj）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+模型名称：InternVL3_5-8B-Q4_K_M.gguf
+视觉投影：mmproj-InternVL3_5-8B-Q4_K_M-model-f16.gguf
+容量大小：主模型 5,027,780,512 字节（约 5.03GB）
+          + mmproj 678,065,568 字节（约 0.68GB）
+          合计 5,705,846,080 字节 / 约 5.71GB
+适用平台：Windows、Linux、macOS
+模型功能：图表、表格、复杂版面、文档图片理解；
+          适合财报、论文、技术文档中的图表和表格分析。
+下载地址（主模型）：
+https://hf-mirror.com/lmstudio-community/InternVL3_5-8B-GGUF/resolve/main/InternVL3_5-8B-Q4_K_M.gguf?download=true
+下载地址（mmproj）：
+https://hf-mirror.com/lmstudio-community/InternVL3_5-8B-GGUF/resolve/main/mmproj-model-f16.gguf?download=true
+官方页面：
+https://huggingface.co/lmstudio-community/InternVL3_5-8B-GGUF
+适合设备：8GB 显存可尝试，需 Q4 + 小上下文 + 低图片分辨率；16GB 显存推荐。
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[04] MiniCPM-V-4_5 | Q4_K_M | 约 6.12GB（含 mmproj）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+模型名称：ggml-model-Q4_K_M.gguf
+视觉投影：mmproj-model-f16.gguf
+容量大小：主模型 5,026,714,304 字节（约 5.03GB）
+          + mmproj 1,095,113,184 字节（约 1.10GB）
+          合计 6,121,827,488 字节 / 约 6.12GB
+适用平台：Windows、Linux、macOS、Android、HarmonyOS
+模型功能：OCR、PDF 文档解析、图表理解、中文图文问答；
+          端侧优化做得好，官方提供 iOS/Android/鸿蒙三端 Demo，
+          是文档 OCR 方向的强力候选。
+下载地址（主模型）：
+https://hf-mirror.com/openbmb/MiniCPM-V-4_5-gguf/resolve/main/ggml-model-Q4_K_M.gguf?download=true
+下载地址（mmproj）：
+https://hf-mirror.com/openbmb/MiniCPM-V-4_5-gguf/resolve/main/mmproj-model-f16.gguf?download=true
+官方页面：
+https://huggingface.co/openbmb/MiniCPM-V-4_5-gguf
+适合设备：8GB 显存可尝试；16GB 显存推荐。
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[05] MiniCPM-V-2_6 | Q5_K_M | 约 6.49GB（含 mmproj）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+模型名称：ggml-model-Q5_K_M.gguf
+视觉投影：mmproj-ggml-model-Q5_K_M-model-f16.gguf
+容量大小：主模型 5,442,668,736 字节（约 5.44GB）
+          + mmproj 1,044,425,152 字节（约 1.04GB）
+          合计 6,487,093,888 字节 / 约 6.49GB
+适用平台：Windows、Linux、macOS、Android、HarmonyOS
+模型功能：OCR、PDF 文档解析、多图理解、视频帧处理；
+          8B 里 OCR 与文档解析的第一梯队，端侧优化成熟，
+          Q5 量化在 6.49GB 总量下把文档场景的成本压得比较低。
+下载地址（主模型）：
+https://hf-mirror.com/openbmb/MiniCPM-V-2_6-gguf/resolve/main/ggml-model-Q5_K_M.gguf?download=true
+下载地址（mmproj）：
+https://hf-mirror.com/openbmb/MiniCPM-V-2_6-gguf/resolve/main/mmproj-model-f16.gguf?download=true
+官方页面：
+https://huggingface.co/openbmb/MiniCPM-V-2_6-gguf
+适合设备：8GB 显存可跑但要小上下文；16GB 显存很轻松。
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[06] Qwen2.5-VL-7B-Instruct | Q5_K_M | 约 6.80GB（含 mmproj）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+模型名称：Qwen2.5-VL-7B-Instruct-Q5_K_M.gguf
+视觉投影：mmproj-Qwen2.5-VL-7B-Instruct-Q5_K_M-F16.gguf
+容量大小：主模型 5,444,830,080 字节（约 5.44GB）
+          + mmproj 1,354,163,040 字节（约 1.35GB）
+          合计 6,798,993,120 字节 / 约 6.80GB
+适用平台：Windows、Linux、macOS
+模型功能：中文文档、表格识别、界面截图理解、视频理解；
+          中文 OCR 与表格识别是这一代最强的一档，
+          mmproj 为 1.35GB 的 F16 视觉塔，图片细节保得比较好。
+下载地址（主模型）：
+https://hf-mirror.com/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/Qwen2.5-VL-7B-Instruct-Q5_K_M.gguf?download=true
+下载地址（mmproj）：
+https://hf-mirror.com/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/mmproj-F16.gguf?download=true
+官方页面：
+https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct-GGUF
+适合设备：8GB 显存可跑但要小上下文；16GB 显存推荐。
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[07] Qwen3-VL-8B-Instruct | Q5_K_M | 约 7.01GB（含 mmproj）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+模型名称：Qwen3-VL-8B-Instruct-Q5_K_M.gguf
+视觉投影：mmproj-Qwen3-VL-8B-Instruct-F16.gguf
+容量大小：主模型 5,851,113,792 字节（约 5.85GB）
+          + mmproj 1,159,029,824 字节（约 1.16GB）
+          合计 7,010,143,616 字节 / 约 7.01GB
+适用平台：Windows、Linux、macOS
+模型功能：中文文档、OCR、截图理解、图表和界面分析；
+          综合能力最均衡，推荐作为 16GB 显存的主力视觉模型。
+下载地址（主模型）：
+https://hf-mirror.com/matrixportalx/Qwen3-VL-8B-Instruct-Q5_K_M-GGUF/resolve/main/qwen3-vl-8b-instruct-q5_k_m.gguf?download=true
+下载地址（mmproj）：
+https://hf-mirror.com/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-8B-Instruct-F16.gguf?download=true
+官方页面：
+https://huggingface.co/matrixportalx/Qwen3-VL-8B-Instruct-Q5_K_M-GGUF
+适合设备：8GB 显存建议改用 2B/4B；16GB 显存推荐 Q5/K。
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[08] Qwen2.5-VL-7B-Instruct | Q6_K | 约 7.61GB（含 mmproj）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+模型名称：Qwen2.5-VL-7B-Instruct-Q6_K.gguf
+视觉投影：mmproj-Qwen2.5-VL-7B-Instruct-Q6_K-F16.gguf
+容量大小：主模型 6,254,197,632 字节（约 6.25GB）
+          + mmproj 1,354,163,040 字节（约 1.35GB）
+          合计 7,608,360,672 字节 / 约 7.61GB
+适用平台：Windows、Linux、macOS
+模型功能：中文文档、表格、界面理解、视频理解；
+          同 06 的 Q6_K 版，画质更高一档，代价是慢约 15%、
+          多占 0.8GB；中文场景比 8B 系更吃量化质量时可以选它。
+下载地址（主模型）：
+https://hf-mirror.com/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/Qwen2.5-VL-7B-Instruct-Q6_K.gguf?download=true
+下载地址（mmproj）：
+https://hf-mirror.com/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/mmproj-F16.gguf?download=true
+官方页面：
+https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct-GGUF
+适合设备：8GB 显存不建议；16GB 显存可全量 GPU，建议 4K–6K 上下文。
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[09] InternVL3-8B-Instruct | Q8_0 | 约 8.76GB（含 mmproj）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+模型名称：InternVL3-8B-Instruct-Q8_0.gguf
+视觉投影：mmproj-InternVL3-8B-Instruct-f16.gguf
+容量大小：主模型 8,095,546,464 字节（约 8.10GB）
+          + mmproj 666,002,720 字节（约 0.67GB）
+          合计 8,761,549,184 字节 / 约 8.76GB
+适用平台：Windows、Linux、macOS
+模型功能：图表、文档、界面理解；
+          8B 但用 Q8 近无损，视觉塔只要 0.67GB，
+          是本文档里「近无损 + 速度」平衡最好的一档，日常解析很跟手。
+下载地址（主模型）：
+https://hf-mirror.com/ggml-org/InternVL3-8B-Instruct-GGUF/resolve/main/InternVL3-8B-Instruct-Q8_0.gguf?download=true
+下载地址（mmproj）：
+https://hf-mirror.com/ggml-org/InternVL3-8B-Instruct-GGUF/resolve/main/mmproj-InternVL3-8B-Instruct-f16.gguf?download=true
+官方页面：
+https://huggingface.co/ggml-org/InternVL3-8B-Instruct-GGUF
+适合设备：8GB 显存差一点，建议 10GB 以上；16GB 显存可开较大上下文。
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[10] Qwen2.5-VL-7B-Instruct | Q8_0 | 约 8.95GB（含 mmproj）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+模型名称：Qwen2.5-VL-7B-Instruct-Q8_0.gguf
+视觉投影：mmproj-Qwen2.5-VL-7B-Instruct-Q8_0.gguf
+容量大小：主模型 8,098,523,680 字节（约 8.10GB）
+          + mmproj 853,119,712 字节（约 0.85GB）
+          合计 8,951,643,392 字节 / 约 8.95GB
+适用平台：Windows、Linux、macOS
+模型功能：中文文档、表格、OCR、截图理解、视频理解；
+          7B 满血（Q8 近无损）+ Q8 视觉塔，中文 OCR 质量是本文档最高的一档，
+          mmproj 比 F16 版小 0.5GB，合计仍在 9GB 内。
+下载地址（主模型）：
+https://hf-mirror.com/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/Qwen2.5-VL-7B-Instruct-Q8_0.gguf?download=true
+下载地址（mmproj）：
+https://hf-mirror.com/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/mmproj-Qwen2.5-VL-7B-Instruct-Q8_0.gguf?download=true
+官方页面：
+https://huggingface.co/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF
+适合设备：8GB 显存不建议；16GB 显存推荐，建议 4K 上下文起。
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[11] MiniCPM-V-2_6 | Q8_0 | 约 9.14GB（含 mmproj）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+模型名称：ggml-model-Q8_0.gguf
+视觉投影：mmproj-ggml-model-Q8_0-model-f16.gguf
+容量大小：主模型 8,095,482,304 字节（约 8.10GB）
+          + mmproj 1,044,425,152 字节（约 1.04GB）
+          合计 9,139,907,456 字节 / 约 9.14GB
+适用平台：Windows、Linux、macOS、Android、HarmonyOS
+模型功能：OCR、PDF 文档解析、多图理解、视频帧处理；
+          同 05 的 Q8_0 版，文档 OCR 的端侧旗舰配置，
+          总量 9.14GB，是 16GB 显存跑文档解析最稳的一档。
+下载地址（主模型）：
+https://hf-mirror.com/openbmb/MiniCPM-V-2_6-gguf/resolve/main/ggml-model-Q8_0.gguf?download=true
+下载地址（mmproj）：
+https://hf-mirror.com/openbmb/MiniCPM-V-2_6-gguf/resolve/main/mmproj-model-f16.gguf?download=true
+官方页面：
+https://huggingface.co/openbmb/MiniCPM-V-2_6-gguf
+适合设备：8GB 显存不建议；16GB 显存可全量 GPU。
+
+======================================================================
+【B、Q、VLM、mmproj 是什么意思】
+======================================================================
+
+一、B = Billion（十亿参数）
+----------------------------------------------------------------------
+B 是模型参数量，不是文件大小。参数越多，通常越聪明，但也越慢、
+越占显存。
+
+3B–4B = 30–40 亿参数 —— 轻量视觉理解，8GB 显存可跑
+7B–8B = 70–80 亿参数 —— 16GB 显存的主力视觉模型
+12B   = 120 亿参数   —— 16GB 显存可跑，但需要控制上下文和图片分辨率
+
+二、Q = Quantization（量化位宽）
+----------------------------------------------------------------------
+Q4 ≈ 4bit：文件小、速度快、显存低；Q4_K_M 是通用甜点
+Q5 ≈ 5bit：比 Q4 大约 20%–25%，质量更好；Q5_K_M 适合 16GB 显存
+Q6 ≈ 6bit：更接近原始精度，体积明显增加
+Q8 ≈ 8bit：接近无损，但体积约为 Q4 两倍
+
+视觉模型建议：
+- 8GB 显存：Q4_K_M 优先；
+- 16GB 显存：7B–8B 用 Q5_K_M，12B 用 Q4_K_M；
+- 不建议在 16GB 显存上把 12B 文本模型和 8B 视觉模型同时常驻。
+
+三、VLM = Vision-Language Model
+----------------------------------------------------------------------
+视觉语言模型，能同时理解图片和文字。
+它和纯文本模型不同：
+- 文本模型只能读文字；
+- VLM 可以看图、图表、截图、照片；
+- OCR 只负责读图片里的字，不负责理解图形含义。
+
+四、mmproj = 视觉投影器
+----------------------------------------------------------------------
+mmproj 是把图片特征转换成主模型能理解的向量的文件。
+视觉 GGUF 模型通常需要：
+  主模型.gguf + mmproj.gguf
+缺少 mmproj 时，模型只能处理文字，不能看图。
+
+示例启动方式：
+llama-server -m Qwen3-VL-8B-Instruct-Q5_K_M.gguf ^
+  --mmproj mmproj-Qwen3VL-8B-Instruct-F16.gguf ^
+  -c 8192 -ngl 99
+
+======================================================================
+【设备适配总表】
+======================================================================
+说明：
+✅ = 推荐/可正常全量运行
+⚠️ = 可尝试，但需要小上下文、关闭后台，速度/画质不理想
+❌ = 不建议；可 CPU 卸载但会明显变慢
+
+编号  模型                             8G显存PC  16G显存PC
+01    Qwen3-VL-2B-Instruct Q4_K_M    ✅        ✅
+02    Qwen3-VL-4B-Instruct Q5_K_M    ✅        ✅
+03    InternVL3_5-8B Q4_K_M          ⚠️        ✅
+04    MiniCPM-V-4_5 Q4_K_M           ⚠️        ✅
+05    MiniCPM-V-2_6 Q5_K_M           ⚠️        ✅
+06    Qwen2.5-VL-7B-Instruct Q5_K_M  ⚠️        ✅
+07    Qwen3-VL-8B-Instruct Q5_K_M    ❌        ✅
+08    Qwen2.5-VL-7B-Instruct Q6_K    ❌        ✅
+09    InternVL3-8B-Instruct Q8_0     ❌        ✅
+10    Qwen2.5-VL-7B-Instruct Q8_0    ❌        ✅
+11    MiniCPM-V-2_6 Q8_0             ❌        ✅
+
+----------------------------------------------------------------------
+1）8G 显存电脑
+----------------------------------------------------------------------
+适合：01、02
+- 01 Qwen3-VL-2B 约 1.93GB，8G 显存非常轻松，截图/翻译都够用；
+- 02 Qwen3-VL-4B 约 3.73GB，可全量运行，中文长句更稳。
+
+可尝试：03、04、05、06
+- 需要小上下文、关闭其他占用显存的程序；
+- 必须控制图片分辨率（PDF 页面建议 ≤150 DPI），否则图片 token 会顶爆显存；
+- 05/06 是 7B–8B 档，8G 显存只能勉强，建议优先 16G 机器。
+
+不建议：07、08、09、10、11
+- 07 起总量 7.0GB 以上，加 KV/图片 token 很容易超；
+- 8G 显存请改用 01 或 02。
+
+----------------------------------------------------------------------
+2）16G 显存电脑
+----------------------------------------------------------------------
+全部 11 个都可以运行，建议按用途选：
+- 01/02：快速截图问答、截图翻译，几乎不占显存；
+- 03：复杂图表、表格、版面；
+- 04/05：PDF OCR、文档解析（MiniCPM 系）；
+- 06/08/10：中文文档、表格、界面理解（Qwen2.5-VL 系，Q5/Q6/Q8 三档）；
+- 07：中文文档/截图综合主力（Qwen3-VL-8B）；
+- 09：近无损 + 速度平衡（InternVL3-8B Q8）；
+- 11：文档 OCR 的端侧旗舰（MiniCPM-V-2_6 Q8）。
+
+注意：
+- 12B 文本模型 + 8B 视觉模型不要同时常驻；
+- 8B VLM 处理高分辨率 PDF 页面时，图片 token 会显著增加显存；
+- 建议 PDF 页面渲染 150–200 DPI，必要时先裁剪图片区域；
+- 16GB 显存是“单模型舒适、双模型紧张”，不是“全部同时加载”。
+
+======================================================================
+【按用途的下载建议】
+======================================================================
+- 手机 / 低配设备、截图翻译：01（Qwen3-VL-2B Q4_K_M，1.93GB）
+- 8GB 显存日常截图：02（Qwen3-VL-4B Q5_K_M，3.73GB）
+- 复杂图表 / 表格 / 版面：03（InternVL3_5-8B Q4_K_M）
+- 文档 OCR、PDF 解析（省显存）：04（MiniCPM-V-4_5 Q4_K_M）
+- 文档 OCR、PDF 解析（6.5GB 档）：05（MiniCPM-V-2_6 Q5_K_M）
+- 中文文档 / 表格主力（6.8GB 档）：06（Qwen2.5-VL-7B Q5_K_M）
+- 中文文档 / 截图综合主力：07（Qwen3-VL-8B Q5_K_M）
+- 中文文档 / 表格（质量优先）：08（Qwen2.5-VL-7B Q6_K）
+- 近无损 + 速度平衡：09（InternVL3-8B Q8_0）
+- 中文 OCR 最高质量：10（Qwen2.5-VL-7B Q8_0）
+- 文档 OCR 端侧旗舰：11（MiniCPM-V-2_6 Q8_0）
+
+推荐组合：
+1. 主力（16G 显存）：Qwen3-VL-8B Q5 或 Qwen2.5-VL-7B Q6
+2. 中文 OCR 优先：Qwen2.5-VL-7B Q8
+3. 文档解析优先：MiniCPM-V-2_6 Q5
+4. 省显存 / 手机：Qwen3-VL-2B Q4
+5. 速度优先：InternVL3-8B Q8
+
+======================================================================
+【重要备注】
+======================================================================
+1. 视觉模型通常不是“单文件 GGUF”，而是“主模型 + mmproj”两个文件；
+   本文档每个模型都列出了两个下载地址，缺一个就只能当文本模型用。
+2. 下载地址使用 hf-mirror.com，并已逐条实测（HTTP 206 可下载）；
+   如镜像要求浏览器验证，请打开对应 Hugging Face 模型页手动下载。
+3. 文件大小和显存占用会随量化版本、上下文长度、图片分辨率变化；
+   表中是经验值，不是绝对上限。
+4. 2026-12-07 修订说明：
+   - 新增 05 MiniCPM-V-2_6 Q5_K_M（6.49GB）、06 Qwen2.5-VL-7B Q5_K_M（6.80GB）、
+     08 Qwen2.5-VL-7B Q6_K（7.61GB）、09 InternVL3-8B Q8_0（8.76GB）、
+     10 Qwen2.5-VL-7B Q8_0（8.95GB）、11 MiniCPM-V-2_6 Q8_0（9.14GB）；
+   - 原有 5 个条目编号顺延为 01–04、07，内容不变；
+   - 原有 10 个下载链接逐条复测，全部 HTTP 206，无失效条目；
+   - 全文按实测字节数重算容量，合计从 24.49GB 增加到 72.24GB。
+5. MiniCPM 系列官方提供 iOS / Android / 鸿蒙三端 Demo，
+   移动端可优先考虑；Qwen 系列需要自行用 llama.cpp 的 mtmd 接口接入。
+6. 本文档只提供下载地址和选型说明，不包含模型文件本身。
+7. 原《模型下载地址.txt》已重命名为《文字模型下载地址.txt》；
+   本文档只负责视觉模型，不重复文字模型内容。
+======================================================================

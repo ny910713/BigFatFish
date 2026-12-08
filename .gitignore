@@ -1,0 +1,34 @@
+# Build artifacts
+_internal/
+runtime/
+vendor/
+dist/
+build/
+*.spec
+
+# Executables
+BigFatFish.exe
+*.exe
+*.dll
+*.pyd
+
+# Caches
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+
+# User data
+data/
+chat/
+logs/
+models/*.gguf
+*.gguf
+
+# Editors and local files
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.env
+*.local

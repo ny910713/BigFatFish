@@ -1,0 +1,44 @@
+{
+  "generated": "2026-12-01 16:31:28",
+  "icons": [
+    {
+      "source": "SysAtlas\\图标\\icon.png",
+      "library": "SysAtlas\\全图标库\\PC\\SysAtlas-icon.png",
+      "bytes": 274683,
+      "sha256": "c80e798bf64c1821432b0e032914fea58a93a3c7689ae44e6e15c7eb9988a505"
+    },
+    {
+      "source": "SysAtlas\\图标\\icon.png",
+      "library": "SysAtlas\\全图标库\\PC\\icon.png",
+      "bytes": 274683,
+      "sha256": "c80e798bf64c1821432b0e032914fea58a93a3c7689ae44e6e15c7eb9988a505"
+    },
+    {
+      "source": "SysAtlas\\图标\\pet.ico",
+      "library": "SysAtlas\\全图标库\\PC\\pet.ico",
+      "bytes": 154179,
+      "sha256": "b2a2a5a055afa0aadab50552c0c931e85456e199b2939771349fba746d3c9214"
+    },
+    {
+      "source": "SysAtlas\\全图标库\\PC\\avatar.png",
+      "library": "SysAtlas\\全图标库\\PC\\avatar.png",
+      "bytes": 100084,
+      "sha256": "85156c7ba3817e076661dba805ea1b3304dface3264b56a7c19b51c696d38d5e",
+      "note": "default avatar derived from default icon"
+    },
+    {
+      "source": "SysAtlas\\全图标库\\PC\\icon.ico",
+      "library": "SysAtlas\\全图标库\\PC\\icon.ico",
+      "bytes": 154179,
+      "sha256": "b2a2a5a055afa0aadab50552c0c931e85456e199b2939771349fba746d3c9214",
+      "note": "locked default icon"
+    },
+    {
+      "source": "SysAtlas\\全图标库\\PC\\默认图标源.png",
+      "library": "SysAtlas\\全图标库\\PC\\默认图标源.png",
+      "bytes": 274683,
+      "sha256": "c80e798bf64c1821432b0e032914fea58a93a3c7689ae44e6e15c7eb9988a505",
+      "note": "locked default icon"
+    }
+  ]
+}

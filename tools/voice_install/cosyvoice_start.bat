@@ -1,0 +1,31 @@
+@echo off
+setlocal EnableExtensions
+for %%I in ("%~dp0.") do set "COSY_HOME=%%~fI"
+for %%I in ("%~dp0..\BigFatFish") do set "BFF_HOME=%%~fI"
+cd /d "%COSY_HOME%"
+if not exist "%BFF_HOME%\tools\cosyvoice_server.py" (
+    echo [X] BigFatFish\cosyvoice_server.py not found.
+    echo     Keep CosyVoice2TTS next to the BigFatFish folder.
+    pause
+    exit /b 1
+)
+if not exist "%COSY_HOME%\.venv\Scripts\python.exe" (
+    echo [X] CosyVoice2 runtime not found. Run install_cosyvoice2.bat first.
+    pause
+    exit /b 1
+)
+set "BLUEFISH_COSYVOICE_HOME=%COSY_HOME%"
+set "HF_HOME=%COSY_HOME%\cache\huggingface"
+set "MPLCONFIGDIR=%COSY_HOME%\cache\matplotlib"
+if not exist "%HF_HOME%" mkdir "%HF_HOME%" >nul 2>nul
+if not exist "%MPLCONFIGDIR%" mkdir "%MPLCONFIGDIR%" >nul 2>nul
+echo Starting CosyVoice2 on http://127.0.0.1:50121
+echo Close this window to stop CosyVoice2.
+echo.
+"%COSY_HOME%\.venv\Scripts\python.exe" "%BFF_HOME%\tools\cosyvoice_server.py"
+set "CODE=%ERRORLEVEL%"
+if not "%CODE%"=="0" (
+    echo.
+    echo [X] CosyVoice2 stopped with code %CODE%
+)
+exit /b %CODE%
