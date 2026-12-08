@@ -1,0 +1,8 @@
+﻿【Piper 语音接入】
+- 设置页“宠物语音”开关下方新增“语音引擎”下拉，可切换“默认语音”和“Piper 语音”。
+- 选择 Piper 后显示 Piper 音色下拉：huayan-medium、xiao_ya-medium。
+- 发布包只包含这两个 Piper 中文音色。
+- 默认仍为原 win32com SAPI 语音。
+- Piper 支持现有音量、语速滑块：音量用 WAV 增益，语速用 Piper length-scale。
+- Piper 合成独立进程运行，支持停止、聆听按钮状态和完成回调。
+- Piper 运行时位于 runtime/piper，发布包体积增加。

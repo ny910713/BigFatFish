@@ -1,0 +1,13 @@
+【JSON 数据归整】
+- `config.json`、`stats.json`、`stats.backup.json`、`chat_history.json`、`pet_memory.json`、`pet_proactive.json`、`computer_whitelist.json` 统一移入 `Data` 目录。
+- 配置、统计、历史、记忆、主动搭话和白名单代码同步改用新的目录。
+- 设置页白名单路径和 CosyVoice 配置读取路径同步更新。
+- 迁移前保留 JSON 文件备份。
+
+【兼容】
+- 首次启动会从 `Data` 读取原配置和存档。
+- 根目录不再保留这些 JSON 文件。
+
+【版本】
+- 版本更新为 v1.8.1。
+- 后续版本从 v1.8.2 开始递增。

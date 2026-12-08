@@ -1,0 +1,6 @@
+﻿【语音引擎】
+- 首选后端改为 pywin32 的 win32com.client.Dispatch("SAPI.SpVoice")。
+- 便携版已内置 pywin32 的 win32com、pythoncom、pywintypes 及 DLL。
+- 仍保留独立 PowerShell WAV 和原生 SAPI 回退路径。
+- 每次朗读前清理旧错误，避免历史 0x80020009 一直显示。
+- 语音音量默认 55%。

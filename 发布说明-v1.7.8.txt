@@ -1,0 +1,23 @@
+【语音输入只保留 FunASR】
+- 移除内置 Whisper 识别回退。
+- 移除 Windows System.Speech / PowerShell 识别回退。
+- 删除 stt_worker.py 和 whisper-base 模型。
+- 聊天窗口语音按钮只调用 FunASR 流式服务。
+- 麦克风设备仍使用 FunASR 启动时读取的 Windows 默认输入设备。
+
+【语音按钮显示规则】
+- 打开聊天窗口时异步检测 FunASR 服务，不阻塞 Tk 线程。
+- FunASR 在线：显示「语音」按钮。
+- FunASR 未启动：隐藏「语音」按钮。
+- 聊天窗口保持打开期间每 2.5 秒检测一次；服务启动后按钮自动出现，服务停止后自动隐藏并结束正在进行的语音输入。
+- 未就绪时点击不会打开麦克风，只提示先启动 FunASR。
+
+【保留】
+- CosyVoice2TTS\.venv
+- torch / transformers
+- CosyVoice2 模型与语音合成功能
+- CosyVoice2 / Piper / SAPI 语音输出后端不变
+
+【版本】
+- 版本更新为 v1.7.8。
+- 后续版本从 v1.7.9 开始递增。

@@ -1,0 +1,12 @@
+【CosyVoice2 语音功能合并】
+- 大肥鱼语音引擎新增 CosyVoice2，可与 SAPI、Piper 切换。
+- 主程序通过本机 HTTP 调用独立 CosyVoice2 服务，不把 torch 和数 GB 权重打进主程序。
+- 设置页新增 CosyVoice 设备选择（CPU / GPU）和连接状态显示。
+- 服务不可用时自动回退 Piper；不影响没有安装 CosyVoice2 的机器。
+- 新增 tools/cosyvoice_server.py 和根目录“启动语音服务.bat”。
+- 支持自检模式：python tools/cosyvoice_server.py --mock。
+- 已验证 HTTP 健康检查、WAV 合成返回和主程序语音调用链路。
+
+【版本】
+- 版本更新为 v1.6.0。
+- 后续版本从 v1.6.1 继续递增。
