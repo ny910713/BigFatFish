@@ -1,0 +1,53 @@
+MIT License
+
+Copyright (c) 2026 炒麵南瓜粥 (ny910713)
+https://github.com/ny910713/BigFatFish
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+======================================================================
+适用范围 / Scope
+======================================================================
+
+本许可只覆盖本项目**自己编写的代码**，包括：
+
+- `app/` 下的全部 Python 源码
+- `main.py`
+- `tools/` 下的构建与处理脚本
+- `run.bat`、`启动大肥鱼.bat`、`install_cosyvoice2.bat`、`install_funasr.bat`
+
+以下内容**不在**本许可范围内，各自保留原作者或原项目的权益：
+
+1. **角色立绘、表情图与动作帧**
+   `SysAtlas/` 和 `action/` 下的图片素材。其中表情图主要来自 nekowhale 的
+   「大肥鱼」系列（见 `SysAtlas/表情图/index.json` 里每个条目的 `origin` 字段）。
+   使用、再分发或商用前，请先取得原作者或画师的授权。
+
+2. **第三方运行时**
+   `runtime/` 下的 llama.cpp 等组件遵循各自许可
+   （例如 `runtime/llama-cpp/.../LICENSE-LLVM-OpenMP` 等随包许可文件）。
+
+3. **模型权重**
+   `models/` 里提到的模型（如 Qwen 系列）版权归各自团队所有，请遵循其模型许可。
+
+4. **中文字体与系统组件**
+   程序运行中调用的系统字体、Tk、Windows 组件，遵循各自平台的许可。
+
+如果你只想复用代码、不使用上述素材，按 MIT 条款使用即可，无需额外联系。
+如需商用或再分发素材，请先与相应权利人确认。
