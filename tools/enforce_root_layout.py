@@ -2,6 +2,10 @@ r"""Keep the project root at the documented PC layout.
 
 Any directory created by development, test or runtime work outside the
 expected set is moved to E:\Program\DSH\Cache\stray/<timestamp>_<name>/.
+
+Dot-entries are never touched: ``.git`` / ``.gitignore`` / ``.vscode`` /
+``.idea`` and friends stay where they are, so a release build cannot destroy
+the repository history again.
 Version records live at:
 E:\Program\大肥鱼 BigFatFish\版本记录
 """
@@ -34,6 +38,10 @@ def main() -> int:
     for path in sorted(ROOT.iterdir()):
         if not path.is_dir() or path.name in EXPECTED:
             continue
+        # Never relocate version control or editor metadata.  Losing .git to a
+        # release build is unrecoverable for the local history.
+        if path.name.startswith("."):
+            continue
         stamp = time.strftime("%Y%m%d-%H%M%S")
         target = DEST / f"{stamp}_{path.name}"
         n = 1
@@ -52,6 +60,9 @@ def main() -> int:
     logs_build.mkdir(parents=True, exist_ok=True)
     for path in sorted(ROOT.iterdir()):
         if not path.is_file():
+            continue
+        if path.name.startswith("."):
+            # .gitignore / .gitattributes / .env … stay in the root.
             continue
         target = None
         if path.suffix.lower() == ".spec":
