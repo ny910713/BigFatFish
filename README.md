@@ -611,8 +611,8 @@ GPU 未勾选时使用 CPU 后端；当前发布包未内置 CPU 运行库，缺
 
 推荐模型（中文效果更好，按显存/内存量力而行）：
 
-- [Qwen2.5-1.5B-Instruct-GGUF](https://hf-mirror.com/Qwen/Qwen2.5-1.5B-Instruct-GGUF) → 选 `q4_k_m`
-- [Qwen2.5-3B-Instruct-GGUF](https://hf-mirror.com/Qwen/Qwen2.5-3B-Instruct-GGUF) → 选 `q4_k_m`
+- [Qwen2.5-1.5B-Instruct-GGUF](https://modelscope.cn/models/Qwen/Qwen2.5-1.5B-Instruct-GGUF) → 选 `q4_k_m`
+- [Qwen2.5-3B-Instruct-GGUF](https://modelscope.cn/models/Qwen/Qwen2.5-3B-Instruct-GGUF) → 选 `q4_k_m`
 - 国内镜像：[ModelScope](https://modelscope.cn/models/Qwen/Qwen2.5-1.5B-Instruct-GGUF)
 
 小提示：
@@ -620,6 +620,7 @@ GPU 未勾选时使用 CPU 后端；当前发布包未内置 CPU 运行库，缺
 - 0.5B 很轻快但容易「复读」；1.5B/3B 的中文对话明显更自然。
 - 加载时会在后台启动 `llama-server`，第一次加载通常几秒到几十秒；设置页会显示进度。
 - 加载失败请看 `BigFatFish\logs\llama-server.log` 的最后几十行。
+- 设置 →「模型服务」→「下载模型」：勾选模型后点「开始下载」，弹窗保持打开，下载进度显示在对应模型行下边框（绿色进度条）；模型下载使用 ModelScope 魔搭直链。
 - 模型越大越吃内存；8GB 内存建议 1.5B 以内，16GB 可尝试 3B 的 Q4。
 
 ## Piper 本地语音（内置）

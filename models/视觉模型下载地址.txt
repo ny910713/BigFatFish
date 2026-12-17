@@ -1,7 +1,7 @@
 视觉模型下载地址
 ======================================================================
 （按主模型+视觉投影文件的总容量从小到大排列）
-生成日期：2026-12-01 / 更新：2026-12-07
+生成日期：2026-12-01 / 更新：2026-12-17
 模型数量：11 个（11 个 GGUF 主模型 + 11 个 mmproj）
 文件数量：22 个
 合计容量：约 72.24 GB（按十进制 GB，实际以下载文件为准）
@@ -15,7 +15,7 @@
    只下载主模型、不下载 mmproj，模型只能当文本模型使用，不能看图。
 3. 容量同时给出字节数和十进制 GB；Windows 资源管理器按 GiB 显示，
    看到的数字会略小，属于正常现象。
-4. 下载地址优先使用 hf-mirror.com 稳定直链，已逐条实测返回 206；
+4. 下载地址优先使用 ModelScope（魔搭） 稳定直链，已逐条实测返回 206；
    如镜像要求浏览器验证，可打开对应 Hugging Face 模型页手动下载。
 5. 所有 GGUF 文件可放入：
    本程序的 models\
@@ -61,9 +61,9 @@
           的边界框），是本文档里唯一能指给你看「错在哪」的尺寸；
           总容量 1.93GB，也是唯一能塞进手机和低配设备的视觉模型。
 下载地址（主模型）：
-https://hf-mirror.com/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/main/Qwen3VL-2B-Instruct-Q4_K_M.gguf?download=true
+https://modelscope.cn/models/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/master/Qwen3VL-2B-Instruct-Q4_K_M.gguf
 下载地址（mmproj）：
-https://hf-mirror.com/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-2B-Instruct-F16.gguf?download=true
+https://modelscope.cn/models/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/master/mmproj-Qwen3VL-2B-Instruct-F16.gguf
 官方页面：
 https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF
 适合设备：8GB 显存非常轻松；手机端可换 Q8 mmproj（424MB）把总量压到 1.48GB；
@@ -82,9 +82,9 @@ https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF
           4B 比 2B 明显更稳，中文长句和复杂版面的理解更好，
           是 8GB 显存下的桌面主力视觉模型。
 下载地址（主模型）：
-https://hf-mirror.com/unsloth/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3-VL-4B-Instruct-Q5_K_M.gguf?download=true
+https://modelscope.cn/models/unsloth/Qwen3-VL-4B-Instruct-GGUF/resolve/master/Qwen3-VL-4B-Instruct-Q5_K_M.gguf
 下载地址（mmproj）：
-https://hf-mirror.com/unsloth/Qwen3-VL-4B-Instruct-GGUF/resolve/main/mmproj-F16.gguf?download=true
+https://modelscope.cn/models/unsloth/Qwen3-VL-4B-Instruct-GGUF/resolve/master/mmproj-F16.gguf
 官方页面：
 https://huggingface.co/unsloth/Qwen3-VL-4B-Instruct-GGUF
 适合设备：8GB 显存可全量运行；16GB 显存很轻松。
@@ -101,9 +101,9 @@ https://huggingface.co/unsloth/Qwen3-VL-4B-Instruct-GGUF
 模型功能：图表、表格、复杂版面、文档图片理解；
           适合财报、论文、技术文档中的图表和表格分析。
 下载地址（主模型）：
-https://hf-mirror.com/lmstudio-community/InternVL3_5-8B-GGUF/resolve/main/InternVL3_5-8B-Q4_K_M.gguf?download=true
+https://modelscope.cn/models/lmstudio-community/InternVL3_5-8B-GGUF/resolve/master/InternVL3_5-8B-Q4_K_M.gguf
 下载地址（mmproj）：
-https://hf-mirror.com/lmstudio-community/InternVL3_5-8B-GGUF/resolve/main/mmproj-model-f16.gguf?download=true
+https://modelscope.cn/models/lmstudio-community/InternVL3_5-8B-GGUF/resolve/master/mmproj-model-f16.gguf
 官方页面：
 https://huggingface.co/lmstudio-community/InternVL3_5-8B-GGUF
 适合设备：8GB 显存可尝试，需 Q4 + 小上下文 + 低图片分辨率；16GB 显存推荐。
@@ -121,9 +121,9 @@ https://huggingface.co/lmstudio-community/InternVL3_5-8B-GGUF
           端侧优化做得好，官方提供 iOS/Android/鸿蒙三端 Demo，
           是文档 OCR 方向的强力候选。
 下载地址（主模型）：
-https://hf-mirror.com/openbmb/MiniCPM-V-4_5-gguf/resolve/main/ggml-model-Q4_K_M.gguf?download=true
+https://modelscope.cn/models/openbmb/MiniCPM-V-4_5-gguf/resolve/master/ggml-model-Q4_K_M.gguf
 下载地址（mmproj）：
-https://hf-mirror.com/openbmb/MiniCPM-V-4_5-gguf/resolve/main/mmproj-model-f16.gguf?download=true
+https://modelscope.cn/models/openbmb/MiniCPM-V-4_5-gguf/resolve/master/mmproj-model-f16.gguf
 官方页面：
 https://huggingface.co/openbmb/MiniCPM-V-4_5-gguf
 适合设备：8GB 显存可尝试；16GB 显存推荐。
@@ -141,9 +141,9 @@ https://huggingface.co/openbmb/MiniCPM-V-4_5-gguf
           8B 里 OCR 与文档解析的第一梯队，端侧优化成熟，
           Q5 量化在 6.49GB 总量下把文档场景的成本压得比较低。
 下载地址（主模型）：
-https://hf-mirror.com/openbmb/MiniCPM-V-2_6-gguf/resolve/main/ggml-model-Q5_K_M.gguf?download=true
+https://modelscope.cn/models/openbmb/MiniCPM-V-2_6-gguf/resolve/master/ggml-model-Q5_K_M.gguf
 下载地址（mmproj）：
-https://hf-mirror.com/openbmb/MiniCPM-V-2_6-gguf/resolve/main/mmproj-model-f16.gguf?download=true
+https://modelscope.cn/models/openbmb/MiniCPM-V-2_6-gguf/resolve/master/mmproj-model-f16.gguf
 官方页面：
 https://huggingface.co/openbmb/MiniCPM-V-2_6-gguf
 适合设备：8GB 显存可跑但要小上下文；16GB 显存很轻松。
@@ -161,9 +161,9 @@ https://huggingface.co/openbmb/MiniCPM-V-2_6-gguf
           中文 OCR 与表格识别是这一代最强的一档，
           mmproj 为 1.35GB 的 F16 视觉塔，图片细节保得比较好。
 下载地址（主模型）：
-https://hf-mirror.com/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/Qwen2.5-VL-7B-Instruct-Q5_K_M.gguf?download=true
+https://modelscope.cn/models/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/master/Qwen2.5-VL-7B-Instruct-Q5_K_M.gguf
 下载地址（mmproj）：
-https://hf-mirror.com/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/mmproj-F16.gguf?download=true
+https://modelscope.cn/models/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/master/mmproj-F16.gguf
 官方页面：
 https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct-GGUF
 适合设备：8GB 显存可跑但要小上下文；16GB 显存推荐。
@@ -173,18 +173,18 @@ https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct-GGUF
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 模型名称：Qwen3-VL-8B-Instruct-Q5_K_M.gguf
 视觉投影：mmproj-Qwen3-VL-8B-Instruct-F16.gguf
-容量大小：主模型 5,851,113,792 字节（约 5.85GB）
+容量大小：主模型 5,851,114,336 字节（约 5.85GB）
           + mmproj 1,159,029,824 字节（约 1.16GB）
-          合计 7,010,143,616 字节 / 约 7.01GB
+          合计 7,010,144,160 字节 / 约 7.01GB
 适用平台：Windows、Linux、macOS
 模型功能：中文文档、OCR、截图理解、图表和界面分析；
           综合能力最均衡，推荐作为 16GB 显存的主力视觉模型。
 下载地址（主模型）：
-https://hf-mirror.com/matrixportalx/Qwen3-VL-8B-Instruct-Q5_K_M-GGUF/resolve/main/qwen3-vl-8b-instruct-q5_k_m.gguf?download=true
+https://modelscope.cn/models/unsloth/Qwen3-VL-8B-Instruct-GGUF/resolve/master/Qwen3-VL-8B-Instruct-Q5_K_M.gguf
 下载地址（mmproj）：
-https://hf-mirror.com/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-8B-Instruct-F16.gguf?download=true
+https://modelscope.cn/models/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/master/mmproj-Qwen3VL-8B-Instruct-F16.gguf
 官方页面：
-https://huggingface.co/matrixportalx/Qwen3-VL-8B-Instruct-Q5_K_M-GGUF
+https://modelscope.cn/models/unsloth/Qwen3-VL-8B-Instruct-GGUF
 适合设备：8GB 显存建议改用 2B/4B；16GB 显存推荐 Q5/K。
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -200,9 +200,9 @@ https://huggingface.co/matrixportalx/Qwen3-VL-8B-Instruct-Q5_K_M-GGUF
           同 06 的 Q6_K 版，画质更高一档，代价是慢约 15%、
           多占 0.8GB；中文场景比 8B 系更吃量化质量时可以选它。
 下载地址（主模型）：
-https://hf-mirror.com/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/Qwen2.5-VL-7B-Instruct-Q6_K.gguf?download=true
+https://modelscope.cn/models/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/master/Qwen2.5-VL-7B-Instruct-Q6_K.gguf
 下载地址（mmproj）：
-https://hf-mirror.com/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/mmproj-F16.gguf?download=true
+https://modelscope.cn/models/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/master/mmproj-F16.gguf
 官方页面：
 https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct-GGUF
 适合设备：8GB 显存不建议；16GB 显存可全量 GPU，建议 4K–6K 上下文。
@@ -220,9 +220,9 @@ https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct-GGUF
           8B 但用 Q8 近无损，视觉塔只要 0.67GB，
           是本文档里「近无损 + 速度」平衡最好的一档，日常解析很跟手。
 下载地址（主模型）：
-https://hf-mirror.com/ggml-org/InternVL3-8B-Instruct-GGUF/resolve/main/InternVL3-8B-Instruct-Q8_0.gguf?download=true
+https://modelscope.cn/models/ggml-org/InternVL3-8B-Instruct-GGUF/resolve/master/InternVL3-8B-Instruct-Q8_0.gguf
 下载地址（mmproj）：
-https://hf-mirror.com/ggml-org/InternVL3-8B-Instruct-GGUF/resolve/main/mmproj-InternVL3-8B-Instruct-f16.gguf?download=true
+https://modelscope.cn/models/ggml-org/InternVL3-8B-Instruct-GGUF/resolve/master/mmproj-InternVL3-8B-Instruct-f16.gguf
 官方页面：
 https://huggingface.co/ggml-org/InternVL3-8B-Instruct-GGUF
 适合设备：8GB 显存差一点，建议 10GB 以上；16GB 显存可开较大上下文。
@@ -240,9 +240,9 @@ https://huggingface.co/ggml-org/InternVL3-8B-Instruct-GGUF
           7B 满血（Q8 近无损）+ Q8 视觉塔，中文 OCR 质量是本文档最高的一档，
           mmproj 比 F16 版小 0.5GB，合计仍在 9GB 内。
 下载地址（主模型）：
-https://hf-mirror.com/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/Qwen2.5-VL-7B-Instruct-Q8_0.gguf?download=true
+https://modelscope.cn/models/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF/resolve/master/Qwen2.5-VL-7B-Instruct-Q8_0.gguf
 下载地址（mmproj）：
-https://hf-mirror.com/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/mmproj-Qwen2.5-VL-7B-Instruct-Q8_0.gguf?download=true
+https://modelscope.cn/models/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF/resolve/master/mmproj-Qwen2.5-VL-7B-Instruct-Q8_0.gguf
 官方页面：
 https://huggingface.co/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF
 适合设备：8GB 显存不建议；16GB 显存推荐，建议 4K 上下文起。
@@ -260,9 +260,9 @@ https://huggingface.co/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF
           同 05 的 Q8_0 版，文档 OCR 的端侧旗舰配置，
           总量 9.14GB，是 16GB 显存跑文档解析最稳的一档。
 下载地址（主模型）：
-https://hf-mirror.com/openbmb/MiniCPM-V-2_6-gguf/resolve/main/ggml-model-Q8_0.gguf?download=true
+https://modelscope.cn/models/openbmb/MiniCPM-V-2_6-gguf/resolve/master/ggml-model-Q8_0.gguf
 下载地址（mmproj）：
-https://hf-mirror.com/openbmb/MiniCPM-V-2_6-gguf/resolve/main/mmproj-model-f16.gguf?download=true
+https://modelscope.cn/models/openbmb/MiniCPM-V-2_6-gguf/resolve/master/mmproj-model-f16.gguf
 官方页面：
 https://huggingface.co/openbmb/MiniCPM-V-2_6-gguf
 适合设备：8GB 显存不建议；16GB 显存可全量 GPU。
@@ -394,7 +394,7 @@ llama-server -m Qwen3-VL-8B-Instruct-Q5_K_M.gguf ^
 ======================================================================
 1. 视觉模型通常不是“单文件 GGUF”，而是“主模型 + mmproj”两个文件；
    本文档每个模型都列出了两个下载地址，缺一个就只能当文本模型用。
-2. 下载地址使用 hf-mirror.com，并已逐条实测（HTTP 206 可下载）；
+2. 下载地址使用 ModelScope（魔搭），并已逐条实测（HTTP 206 可下载）；
    如镜像要求浏览器验证，请打开对应 Hugging Face 模型页手动下载。
 3. 文件大小和显存占用会随量化版本、上下文长度、图片分辨率变化；
    表中是经验值，不是绝对上限。

@@ -99,6 +99,7 @@ class WebSettingsWindow:
         self._dialog_revealed: set[str] = set()
         self._dialog_tokens: dict[str, int] = {}
         self._model_download_ids: set[str] = set()
+        self._model_download_progress: dict[str, int] = {}
         self._local_progress_text = ""
         self._local_loading = False
         self._local_error_text = ""
@@ -553,6 +554,8 @@ class WebSettingsWindow:
                     "desc": str(model.get("desc") or ""),
                     "size": f"{size_gb:.2f} GB",
                     "size_gb": size_gb,
+                    "progress": int(self._model_download_progress.get(
+                        str(model.get("id") or ""), 0) or 0),
                     "state": model_catalog.model_state(
                         model, self._model_download_ids),
                 }
@@ -599,14 +602,29 @@ class WebSettingsWindow:
                 return
             chosen = {str(model.get("id") or "") for model in selected}
             self._model_download_ids.update(chosen)
+            for model_id in chosen:
+                self._model_download_progress[model_id] = 0
+            self._send_model_catalog(refresh=True)
             self.toast(f"开始下载所选模型（{len(selected)} 个）…")
 
             def progress(text: str) -> None:
                 self.app.post(lambda value=str(text or ""): self.toast(value))
 
+            def on_progress(model_id: str, percent: int, text: str = "") -> None:
+                def apply() -> None:
+                    key = str(model_id or "")
+                    value = max(0, min(100, int(percent or 0)))
+                    if key in self._model_download_ids:
+                        self._model_download_progress[key] = value
+                        self._send({"type": "model-download-progress",
+                                    "id": key, "percent": value})
+                self.app.post(apply)
+
             def done(message: str = "") -> None:
                 def finish() -> None:
                     self._model_download_ids.difference_update(chosen)
+                    for key in chosen:
+                        self._model_download_progress.pop(key, None)
                     self._send_model_catalog(refresh=True)
                     self.toast("模型下载完成，可在本地模式中选择并加载。")
                 self.app.post(finish)
@@ -614,12 +632,14 @@ class WebSettingsWindow:
             def failed(error: str) -> None:
                 def finish() -> None:
                     self._model_download_ids.difference_update(chosen)
+                    for key in chosen:
+                        self._model_download_progress.pop(key, None)
                     self._send_model_catalog(refresh=True)
                     self.toast("下载失败：" + str(error))
                 self.app.post(finish)
 
             self.app.llm.download_catalog_models(
-                selected, progress, done, failed)
+                selected, progress, done, failed, on_progress=on_progress)
         except Exception as exc:
             self.toast("下载失败：" + str(exc))
 

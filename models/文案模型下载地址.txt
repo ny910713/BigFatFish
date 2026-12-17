@@ -1,7 +1,7 @@
 文字模型下载地址
 ======================================================================
 （按模型容量从小到大排列）
-生成日期：2026-11-29 / 更新：2026-12-06
+生成日期：2026-11-29 / 更新：2026-12-17
 模型数量：16 个
 合计容量：约 96.69 GB（按 1GB=1000MB 计算）
 
@@ -10,7 +10,7 @@
    你最初给出的编号，方便对照；标“新增”的是后续补进来的条目。
 2. 容量同时给出字节数和十进制 GB；Windows 资源管理器按 GiB 显示，
    看到的数字会略小（例如 2.50GB 会显示约 2.33GB），属于正常现象。
-3. 下载地址使用 hf-mirror.com 的稳定直链。原《下载地址.txt》里的
+3. 下载地址使用 ModelScope（魔搭） 的稳定直链。原《下载地址.txt》里的
    cas-bridge 地址是带 Expires/Signature 的临时地址，部分已经过期
    并返回 403；本文档换成相同模型仓库的稳定地址，下载到的文件一致。
 4. 所有模型均为单文件 GGUF，可放入：
@@ -57,7 +57,7 @@
 模型功能：超轻量中文/多语言聊天、简单指令、桌宠短句、离线测试；
           支持 Qwen3 思考模式，但 0.6B 推理能力有限，不适合复杂任务。
 下载地址：
-https://hf-mirror.com/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true
+https://modelscope.cn/models/unsloth/Qwen3-0.6B-GGUF/resolve/master/Qwen3-0.6B-Q4_K_M.gguf
 适合设备：8G 内存手机可用；低配 PC 可用；加载速度最快。
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -70,7 +70,7 @@ https://hf-mirror.com/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.ggu
           与 [03] 的 Q6_K 是同一底模，Q4 体积小 24%、速度更快，
           手机上明显更跟手，桌宠日常用它最划算。
 下载地址：
-https://hf-mirror.com/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf?download=true
+https://modelscope.cn/models/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/master/qwen2.5-1.5b-instruct-q4_k_m.gguf
 适合设备：6G 内存手机可用；低配 PC 很轻快；
           已下载到本机（GGUF 元数据校验为 qwen2.5-1.5b-instruct / Q4_K_M）。
 
@@ -83,7 +83,7 @@ https://hf-mirror.com/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-
 模型功能：中文日常聊天、角色陪伴、翻译、摘要、简单问答；
           1.5B 里中文稳定性和指令跟随都比较好。
 下载地址：
-https://hf-mirror.com/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q6_k.gguf?download=true
+https://modelscope.cn/models/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/master/qwen2.5-1.5b-instruct-q6_k.gguf
 适合设备：8G 内存手机可用；低配 PC 可用；桌宠/手机本地对话首选。
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -95,7 +95,7 @@ https://hf-mirror.com/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-
 模型功能：代码补全、脚本生成、SQL/正则、结构化输出；
           代码专用模型，通用聊天和角色扮演不如同尺寸通用模型。
 下载地址：
-https://hf-mirror.com/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q8_0.gguf?download=true
+https://modelscope.cn/models/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/master/qwen2.5-coder-1.5b-instruct-q8_0.gguf
 适合设备：8G 内存手机可用；低配 PC 可用；写小脚本、改代码很方便。
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -107,7 +107,7 @@ https://hf-mirror.com/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5
 模型功能：中文对话、知识问答、轻量角色扮演、RAG 总结；
           3B 是“速度与质量”的平衡点，比 1.5B 明显更连贯。
 下载地址：
-https://hf-mirror.com/bartowski/Qwen2.5-3B-Instruct-GGUF/resolve/main/Qwen2.5-3B-Instruct-Q4_K_M.gguf?download=true
+https://modelscope.cn/models/bartowski/Qwen2.5-3B-Instruct-GGUF/resolve/master/Qwen2.5-3B-Instruct-Q4_K_M.gguf
 适合设备：8G 内存手机可用（2K–4K 上下文）；8G 显存 PC 很轻松。
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -120,7 +120,7 @@ https://hf-mirror.com/bartowski/Qwen2.5-3B-Instruct-GGUF/resolve/main/Qwen2.5-3B
           Gemma 表达自然、知识面广，但中文本地化不如 Qwen。
           注意：GGUF 文本推理，不包含图片视觉输入能力。
 下载地址：
-https://hf-mirror.com/bartowski/google_gemma-3-4b-it-GGUF/resolve/main/google_gemma-3-4b-it-Q4_K_M.gguf?download=true
+https://modelscope.cn/models/bartowski/google_gemma-3-4b-it-GGUF/resolve/master/google_gemma-3-4b-it-Q4_K_M.gguf
 适合设备：8G 内存手机勉强可试（2K 上下文）；12G+ 手机更稳；
           8G 显存 PC 可轻松运行。
 
@@ -133,7 +133,7 @@ https://hf-mirror.com/bartowski/google_gemma-3-4b-it-GGUF/resolve/main/google_ge
 模型功能：中文对话、推理、代码、多语言；支持思考/非思考模式；
           4B 里综合能力较强，复杂问题比 3B 更稳。
 下载地址：
-https://hf-mirror.com/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf?download=true
+https://modelscope.cn/models/Qwen/Qwen3-4B-GGUF/resolve/master/Qwen3-4B-Q4_K_M.gguf
 适合设备：8G 内存手机勉强可试（2K 上下文）；12G+ 手机更稳；
           8G 显存 PC 可轻松运行。
 
@@ -146,7 +146,7 @@ https://hf-mirror.com/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf?downl
 模型功能：中文角色扮演、长回答、知识问答、RAG、写作；
           7B 是本地中文陪伴/角色聊天的性价比甜点。
 下载地址：
-https://hf-mirror.com/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf?download=true
+https://modelscope.cn/models/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/master/Qwen2.5-7B-Instruct-Q4_K_M.gguf
 适合设备：8G 显存 PC 可用（建议 4K 上下文）；16G 内存手机可用
           （旗舰机型、4K 上下文，发热和速度要有心理准备）；
           8G 内存手机不建议。
@@ -161,7 +161,7 @@ https://hf-mirror.com/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B
           12B 的知识面和表达明显强于 4B，中文可用但不如 Qwen。
           注意：需接受 Gemma 许可协议；GGUF 文本推理不含视觉输入。
 下载地址：
-https://hf-mirror.com/bartowski/google_gemma-3-12b-it-GGUF/resolve/main/google_gemma-3-12b-it-Q4_K_M.gguf?download=true
+https://modelscope.cn/models/bartowski/google_gemma-3-12b-it-GGUF/resolve/master/google_gemma-3-12b-it-Q4_K_M.gguf
 适合设备：8G 显存 PC 不能全量放下（需 CPU 卸载，速度下降）；
           16G 显存 PC 可轻松运行；16G 内存手机仅建议 2K 上下文试玩。
 
@@ -174,7 +174,7 @@ https://hf-mirror.com/bartowski/google_gemma-3-12b-it-GGUF/resolve/main/google_g
 模型功能：高质量中文聊天、角色扮演、长文写作、知识问答；
           14B Q4 是 16G 显存下中文综合体验很好的档位。
 下载地址：
-https://hf-mirror.com/bartowski/Qwen2.5-14B-Instruct-GGUF/resolve/main/Qwen2.5-14B-Instruct-Q4_K_M.gguf?download=true
+https://modelscope.cn/models/bartowski/Qwen2.5-14B-Instruct-GGUF/resolve/master/Qwen2.5-14B-Instruct-Q4_K_M.gguf
 适合设备：8G 显存不能全量放下；16G 显存 PC 推荐，4K–8K 上下文；
           16G 内存手机不建议（即使能加载也很慢）。
 
@@ -187,7 +187,7 @@ https://hf-mirror.com/bartowski/Qwen2.5-14B-Instruct-GGUF/resolve/main/Qwen2.5-1
 模型功能：复杂推理、中文问答、代码、数学；支持思考模式；
           比 Qwen2.5-14B 更偏推理，闲聊时可按需关闭思考。
 下载地址：
-https://hf-mirror.com/Qwen/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q4_K_M.gguf?download=true
+https://modelscope.cn/models/Qwen/Qwen3-14B-GGUF/resolve/master/Qwen3-14B-Q4_K_M.gguf
 适合设备：8G 显存不能全量放下；16G 显存 PC 推荐，4K–8K 上下文；
           16G 内存手机不建议。
 
@@ -200,7 +200,7 @@ https://hf-mirror.com/Qwen/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q4_K_M.gguf?dow
 模型功能：Gemma 3 12B 的高精度量化版，多语言、英文写作、
           知识问答比 Q4 更细腻；中文仍不是它的最强项。
 下载地址：
-https://hf-mirror.com/bartowski/google_gemma-3-12b-it-GGUF/resolve/main/google_gemma-3-12b-it-Q6_K.gguf?download=true
+https://modelscope.cn/models/bartowski/google_gemma-3-12b-it-GGUF/resolve/master/google_gemma-3-12b-it-Q6_K.gguf
 适合设备：8G 显存不建议；16G 显存 PC 可用，建议 4K 上下文；
           16G 内存手机不建议。
 
@@ -213,7 +213,7 @@ https://hf-mirror.com/bartowski/google_gemma-3-12b-it-GGUF/resolve/main/google_g
 模型功能：14B 高精度中文角色扮演、长文、知识问答；
           Q5 比 Q4 保留更多细节，适合 16G 显存追求质量。
 下载地址：
-https://hf-mirror.com/bartowski/Qwen2.5-14B-Instruct-GGUF/resolve/main/Qwen2.5-14B-Instruct-Q5_K_M.gguf?download=true
+https://modelscope.cn/models/bartowski/Qwen2.5-14B-Instruct-GGUF/resolve/master/Qwen2.5-14B-Instruct-Q5_K_M.gguf
 适合设备：8G 显存不建议；16G 显存 PC 可用，建议 4K 上下文；
           16G 内存手机不建议。
 
@@ -226,7 +226,7 @@ https://hf-mirror.com/bartowski/Qwen2.5-14B-Instruct-GGUF/resolve/main/Qwen2.5-1
 模型功能：Qwen3 14B 高精度推理版、数学/代码/复杂问答；
           支持思考模式，回答可能较慢，适合认真分析任务。
 下载地址：
-https://hf-mirror.com/Qwen/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q5_K_M.gguf?download=true
+https://modelscope.cn/models/Qwen/Qwen3-14B-GGUF/resolve/master/Qwen3-14B-Q5_K_M.gguf
 适合设备：8G 显存不建议；16G 显存 PC 可用，建议 4K 上下文；
           16G 内存手机不建议。
 
@@ -239,7 +239,7 @@ https://hf-mirror.com/Qwen/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q5_K_M.gguf?dow
 模型功能：Qwen3 14B 高精度推理版、数学/代码/复杂问答；
           支持思考模式；Q6 质量更高，但思考模式更慢。
 下载地址：
-https://hf-mirror.com/Qwen/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q6_K.gguf?download=true
+https://modelscope.cn/models/Qwen/Qwen3-14B-GGUF/resolve/master/Qwen3-14B-Q6_K.gguf
 适合设备：8G 显存需 CPU 卸载，速度偏慢；12G 显存可少量卸载；
           16G 显存 PC 推荐，建议 4K 上下文；16G 内存手机不建议。
 
@@ -252,7 +252,7 @@ https://hf-mirror.com/Qwen/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q6_K.gguf?downl
 模型功能：14B 高精度中文聊天、角色扮演、长文写作、知识问答；
           Q6 比 Q5 保留更多细节，适合 12G–16G 显存追求质量。
 下载地址：
-https://hf-mirror.com/bartowski/Qwen2.5-14B-Instruct-GGUF/resolve/main/Qwen2.5-14B-Instruct-Q6_K.gguf?download=true
+https://modelscope.cn/models/bartowski/Qwen2.5-14B-Instruct-GGUF/resolve/master/Qwen2.5-14B-Instruct-Q6_K.gguf
 适合设备：8G 显存需 CPU 卸载，速度偏慢；12G 显存可少量卸载；
           16G 显存 PC 推荐，建议 4K 上下文；16G 内存手机不建议。
           ======================================================================
@@ -411,7 +411,7 @@ Q8  ≈ 8bit —— 接近无损，但体积约为 Q4 的两倍，速度也更�
    Qwen3-4B 给出官方 Qwen3-4B 直链（约 2.50GB）；如果你要的是
    Qwen3.5-4B，请告诉我，我再补一条。
 2. 旧文档的 cas-bridge 链接带时效签名，部分已 403；本文档统一
-   改为 hf-mirror 稳定直链，仓库和文件对应关系不变。
+   改为 ModelScope 稳定直链，仓库和文件对应关系不变。
 3. 下载后文件名可能因仓库大小写不同而略有差异（例如
    Qwen2.5-3B-Instruct-Q4_K_M.gguf 与
    qwen2.5-3b-instruct-q4_k_m.gguf），模型内容相同。

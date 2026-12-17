@@ -2,7 +2,8 @@
 #
 # Stops the old main process and its WebView2 host first, waits for both to
 # exit, then copies only program files.  User data, models, logs, chat history,
-# action/SysAtlas content and the deployment README are never touched.
+# action/SysAtlas content, model weights and the deployment README are never
+# touched.  Only the three small model-catalogue metadata files are synced.
 #
 # Example:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\update_pc.ps1 `
@@ -127,6 +128,18 @@ $targetTools = Join-Path $targetFull "tools"
 if (Test-Path -LiteralPath $sourceTools) {
     Write-Host "Updating tools ..."
     Invoke-Robocopy @($sourceTools, $targetTools, "/E", "/R:1", "/W:0", "/NFL", "/NDL", "/NJH", "/NJS", "/NP")
+}
+
+# Update only the small release metadata in models\, never the user's .gguf weights.
+$sourceModels = Join-Path $sourceFull "models"
+$targetModels = Join-Path $targetFull "models"
+if (Test-Path -LiteralPath $sourceModels) {
+    if (-not (Test-Path -LiteralPath $targetModels)) {
+        New-Item -ItemType Directory -Path $targetModels -Force | Out-Null
+    }
+    foreach ($srcModelFile in @(Get-ChildItem -LiteralPath $sourceModels -File -Force)) {
+        Copy-Item -LiteralPath $srcModelFile.FullName -Destination (Join-Path $targetModels $srcModelFile.Name) -Force
+    }
 }
 
 Copy-Item -LiteralPath $sourceExe -Destination $targetExe -Force

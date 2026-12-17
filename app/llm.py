@@ -853,8 +853,8 @@ class LLMService:
 
     # ------------------------------------------------------------- model dl
     RECOMMENDED_NAME = "qwen2.5-0.5b-instruct-q4_k_m.gguf"
-    RECOMMENDED_URL = ("https://hf-mirror.com/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/"
-                       "qwen2.5-0.5b-instruct-q4_k_m.gguf")
+    RECOMMENDED_URL = ("https://modelscope.cn/models/Qwen/Qwen2.5-0.5B-Instruct-GGUF/"
+                       "resolve/master/qwen2.5-0.5b-instruct-q4_k_m.gguf")
     RECOMMENDED_BYTES = 491400032
 
     @property
@@ -905,8 +905,14 @@ class LLMService:
 
     def download_catalog_models(self, models: list[dict],
                                 progress: Progress, on_done: Done,
-                                on_error: Error) -> None:
-        """Download one or more real catalog entries, including mmproj files."""
+                                on_error: Error,
+                                on_progress: Callable[[str, int, str], None] | None = None) -> None:
+        """Download one or more real catalog entries, including mmproj files.
+
+        ``on_progress(model_id, percent, text)`` is the optional fine-grained
+        hook used by the model download list.  The original text-only
+        ``progress`` callback stays unchanged for callers and toast messages.
+        """
         if self._download_running:
             on_error("模型正在下载中，请稍候。")
             return
@@ -923,8 +929,23 @@ class LLMService:
                 from .model_catalog import model_file_path
                 for model in selected:
                     name = str(model.get("name") or "模型")
+                    model_id = str(model.get("id") or "")
                     files = [f for f in (model.get("files") or [])
                              if isinstance(f, dict)]
+                    model_total = sum(max(0, int(f.get("bytes") or 0))
+                                      for f in files)
+                    model_done = 0
+
+                    def notify(percent: int, text: str = "") -> None:
+                        if on_progress is None:
+                            return
+                        try:
+                            on_progress(model_id, int(percent), str(text or ""))
+                        except Exception:
+                            # UI progress must never abort a model download.
+                            pass
+
+                    notify(0, f"准备下载 {name} …")
                     for entry in files:
                         url = str(entry.get("url") or "")
                         if not url:
@@ -936,6 +957,11 @@ class LLMService:
                             if (dest.is_file() and expected > 0 and
                                     dest.stat().st_size == expected):
                                 progress(f"{name} 已存在，跳过")
+                                model_done += max(0, expected)
+                                if model_total > 0:
+                                    notify(min(99, int(round(
+                                        model_done * 100 / model_total))),
+                                        f"正在下载 {name} …")
                                 continue
                         except OSError:
                             pass
@@ -946,6 +972,7 @@ class LLMService:
                                 open(tmp, "wb") as handle:
                             got = 0
                             last = 0.0
+                            last_ui = 0.0
                             while True:
                                 chunk = resp.read(1024 * 1024)
                                 if not chunk:
@@ -953,6 +980,18 @@ class LLMService:
                                 handle.write(chunk)
                                 got += len(chunk)
                                 now = time.time()
+                                if (on_progress is not None and
+                                        now - last_ui >= 0.25):
+                                    last_ui = now
+                                    if model_total > 0:
+                                        pct = int(round(
+                                            (model_done + got) * 100 / model_total))
+                                    elif expected > 0:
+                                        pct = int(round(got * 100 / expected))
+                                    else:
+                                        pct = 0
+                                    notify(max(0, min(99, pct)),
+                                           f"正在下载 {name} …")
                                 if now - last > 3:
                                     last = now
                                     if expected > 0:
@@ -963,6 +1002,14 @@ class LLMService:
                             raise RuntimeError(
                                 f"{entry.get('name')} 下载文件大小不一致")
                         tmp.replace(dest)
+                        model_done += got if expected <= 0 else expected
+                        if model_total <= 0:
+                            model_total = model_done
+                        notify((min(99, int(round(
+                            model_done * 100 / model_total)))
+                                if model_total > 0 else 99),
+                               f"正在下载 {name} …")
+                    notify(100, f"{name} 下载完成")
                 progress("模型下载完成")
                 on_done("模型下载完成")
             except Exception as exc:  # noqa: BLE001

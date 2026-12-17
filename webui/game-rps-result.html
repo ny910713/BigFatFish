@@ -345,7 +345,14 @@ document.querySelectorAll('[data-rps]').forEach(b=>b.addEventListener('click',()
         '.svc-progress-track{position:absolute;left:0;right:0;bottom:0;' +
         'height:3px;background:color-mix(in srgb,var(--success) 16%,transparent);' +
         'pointer-events:none}' +
-        '.svc-row .svc-progress{height:3px;bottom:0;border-radius:0}';
+        '.svc-row .svc-progress{height:3px;bottom:0;border-radius:0}' +
+        '.mdl-row{position:relative;overflow:hidden}' +
+        '.mdl-row>.mdl-progress-track{position:absolute;left:-1px;right:-1px;' +
+        'bottom:-1px;height:2px;display:none;pointer-events:none;' +
+        'background:color-mix(in srgb,var(--success) 16%,transparent)}' +
+        '.mdl-row.is-downloading>.mdl-progress-track{display:block}' +
+        '.mdl-progress{display:block;height:100%;width:0;background:var(--success);' +
+        'border-radius:0 2px 2px 0;transition:width .35s var(--ease,ease)}';
       document.head.appendChild(style);
     }
     const assignId = (el, id) => { if (el && !el.id) el.id = id; };
@@ -1065,7 +1072,6 @@ document.querySelectorAll('[data-rps]').forEach(b=>b.addEventListener('click',()
             return row ? (row.dataset.id || '') : '';
           }).filter(Boolean);
         if (!ids.length) return;
-        close();
         post({type: 'model-download', ids});
       });
       modelModal.addEventListener('change', (ev) => {
@@ -1098,6 +1104,26 @@ document.querySelectorAll('[data-rps]').forEach(b=>b.addEventListener('click',()
       if (totalEl) totalEl.textContent = total.toFixed(2) + ' GB';
       if (button) button.disabled = boxes.length === 0;
     }
+    const applyModelDownloadProgress = (data) => {
+      if (!data || !modelModal) return;
+      const id = String(data.id || '');
+      const row = Array.from(modelModal.querySelectorAll('.mdl-row'))
+        .find((item) => item.dataset.id === id);
+      if (!row) return;
+      if (row.dataset.state !== 'downloading') {
+        row.classList.remove('is-missing', 'is-downloaded');
+        row.classList.add('is-downloading');
+        row.dataset.state = 'downloading';
+        const check = row.querySelector('.mdl-check');
+        if (check) { check.checked = false; check.disabled = true; }
+        const stateLabel = row.querySelector('.mdl-state');
+        if (stateLabel) stateLabel.textContent = '下载中';
+        updateModelFooter();
+      }
+      const pct = Math.max(0, Math.min(100, Number(data.percent) || 0));
+      const bar = row.querySelector('[data-mdl-progress]');
+      if (bar) bar.style.width = pct + '%';
+    };
     function renderModelCatalog(data) {
       if (!data) return;
       ensureModelModal();
@@ -1122,6 +1148,8 @@ document.querySelectorAll('[data-rps]').forEach(b=>b.addEventListener('click',()
             totalGb.toFixed(2) + ' GB</span></div>';
           items.forEach((it) => {
             const state = String(it.state || 'missing');
+            const progress = Math.max(0, Math.min(100,
+              Number(it.progress) || 0));
             const disabled = state !== 'missing';
             const checked = state === 'downloaded' ? ' checked' : '';
             html += '<label class="mdl-row is-' + esc(state) + '" data-state="' +
@@ -1132,13 +1160,18 @@ document.querySelectorAll('[data-rps]').forEach(b=>b.addEventListener('click',()
               '<span class="mdl-copy"><strong>' + esc(it.name || '') + '</strong>' +
               '<span>' + esc(it.desc || '') + '</span></span>' +
               '<span class="mdl-size">' + esc(it.size || '') + '</span>' +
-              '<span class="mdl-state">' + esc(states[state] || state) +
-              '</span></label>';
+              '<span class="mdl-state">' + esc(states[state] || state) + '</span>' +
+              '<span class="mdl-progress-track" aria-hidden="true">' +
+              '<span class="mdl-progress" data-mdl-progress style="width:' +
+              progress + '%"></span></span>' +
+              '</label>';
           });
           html += '</div>';
         });
       }
+      const keepScroll = body.scrollTop;
       body.innerHTML = html;
+      body.scrollTop = keepScroll;
       updateModelFooter();
       if (!data.refresh) {
         modelModal.classList.add('open');
@@ -1497,6 +1530,7 @@ document.querySelectorAll('[data-rps]').forEach(b=>b.addEventListener('click',()
       else if (data.type === 'online-result') applyOnlineResult(data);
       else if (data.type === 'local-status') applyLocalStatus(data.text, data.loading);
       else if (data.type === 'model-catalog') renderModelCatalog(data);
+      else if (data.type === 'model-download-progress') applyModelDownloadProgress(data);
       else if (data.type === 'services') applyServices(data);
       else if (data.type === 'local-hardware') applyLocalHardware(data);
       else if (data.type === 'local-usage') applyLocalUsage(data);

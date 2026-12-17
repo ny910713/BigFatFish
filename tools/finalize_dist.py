@@ -205,6 +205,15 @@ def main() -> int:
                          ("预览.png", ROOT / "预览.png")):
         if source.exists():
             shutil.copy2(source, DST / name)
+    # The catalogue and its two reference text files are tiny release
+    # metadata; never copy the model weights from the developer's folder.
+    for name in ("model_catalog.json", "文案模型下载地址.txt",
+                 "视觉模型下载地址.txt"):
+        source = ROOT / "models" / name
+        if source.exists():
+            target = DST / "models" / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
 
     # WebView2 front-end pages and the small .NET WebView2 host.
     webui_src = ROOT / "webui"
