@@ -267,7 +267,7 @@ action/
 - 不写 `action.json` 时默认 12fps、循环、作为待机动作；
 - 新增、替换或删除动作后，重启大肥鱼生效；
 - 设置页「动作范围」和右键动作菜单直接显示 `action` 下的文件夹原名；例如文件夹叫「其他」，界面就显示「其他」，不会替换成「其他动作」。新增分类文件夹后会自动显示其名称。
-- 转帧工具位于 `E:\Program\Webm转帧工具`：`启动转帧工具.bat` 以普通用户权限运行，目标为 `WebMToPNG\WebMToPNG.exe`；可以把 WebM，或「WebP 精灵表 + 同名 JSON」，自动转成连续 PNG 帧和 action.json；启动器会自动把当前 `action` 目录作为转换目标；
+- 转帧工具位于 `E:\Program\大肥鱼 BigFatFish\Webm转帧工具`：`启动转帧工具.bat` 会请求管理员权限（UAC），并运行同目录的 `WebMToPNG.exe`；可以把 WebM，或「WebP 精灵表 + 同名 JSON」，自动转成连续 PNG 帧和 action.json；启动器会自动把当前 `action` 目录作为转换目标；
 - 本目录只属于 PC 端。
 
 ## 聊天记录

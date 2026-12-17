@@ -39,13 +39,10 @@ $content = @(
 Write-Host "launcher: $bat"
 
 
-# Converter launcher lives outside the main program and runs as the user.
+# Converter launcher lives in the separate 大肥鱼 BigFatFish tool folder.
 $converterName = "启动转帧工具"
-$converterRoot = Join-Path (Split-Path (Split-Path $Root -Parent) -Parent) "Webm转帧工具"
+$converterRoot = Join-Path (Split-Path (Split-Path $Root -Parent) -Parent) "大肥鱼 BigFatFish\Webm转帧工具"
 $actionDir = Join-Path $Root "action"
-if (-not (Test-Path -LiteralPath $converterRoot)) {
-    [System.IO.Directory]::CreateDirectory($converterRoot) | Out-Null
-}
 $converterBat = Join-Path $converterRoot ($converterName + ".bat")
 $legacyConverters = @(
     (Join-Path $Root ($converterName + ".bat")),
@@ -58,11 +55,20 @@ $legacyConverters = @(
 foreach ($old in $legacyConverters) {
     if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
 }
+if (-not (Test-Path -LiteralPath $converterRoot)) {
+    Write-Host "converter tool not found; launcher skipped: $converterRoot"
+    return
+}
 $converterContent = @'
 @echo off
 setlocal
-set "ACTION_DIR=%~dp0..\DSH\BigFatFish\action"
-cd /d "%~dp0WebMToPNG"
+powershell -NoProfile -Command "exit([int](-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)))"
+if errorlevel 1 (
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+    exit /b
+)
+set "ACTION_DIR=%~dp0..\..\DSH\BigFatFish\action"
+cd /d "%~dp0"
 if not exist "WebMToPNG.exe" (
     echo WebMToPNG.exe not found.
     pause
