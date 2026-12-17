@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Independent FunASR streaming ASR service for BigFatFish.
 
-All model/cache files live under E:\\Program\\DSH\\FunASRsound.
+All model/cache files live in the v2.0 service deployment directory
+(``FunASRsound`` next to the program, or ``FUNASR_HOME``).
 The main pet program only calls this local HTTP service; it never imports
 funasr, modelscope or torch.
 """
@@ -22,7 +23,14 @@ from urllib.parse import parse_qs, urlparse
 import numpy as np
 import sounddevice as sd
 
-HOME = Path(os.environ.get("FUNASR_HOME", r"E:\Program\DSH\FunASRsound"))
+def _default_home() -> Path:
+    beside = Path(__file__).resolve().parents[2] / "FunASRsound"
+    if beside.is_dir():
+        return beside
+    pet = Path(r"E:\Program\PetProgram\FunASRsound")
+    return pet if pet.is_dir() else beside
+
+HOME = Path(os.environ.get("FUNASR_HOME", "") or _default_home())
 PORT = 50122
 SAMPLE_RATE = 16000
 BLOCK = 1600

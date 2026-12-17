@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=560,height=400">
+<title>选择微信窗口</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; width: 560px; height: 400px; overflow: hidden;
+    background: #F5F7FB; color: #0F172A;
+    font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  }
+  .app {
+    display: flex; flex-direction: column; height: 100%;
+    background: #F5F7FB;
+    border: 1px solid #CBD5E1;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.10),
+                0 4px 10px rgba(15, 23, 42, 0.10),
+                0 16px 48px rgba(15, 23, 42, 0.14),
+                0 0 0 1px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+  }
+  .head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 12px; padding: 18px 20px 14px;
+    background: #FFFFFF; border-bottom: 1px solid #E2E8F0;
+    cursor: default;
+  }
+  .title { font-size: 16px; font-weight: 700; }
+  .sub { margin-top: 4px; color: #55657D; font-size: 12px; }
+  .close {
+    width: 28px; height: 28px; border: 0; border-radius: 7px;
+    background: transparent; color: #55657D; font-size: 20px; cursor: pointer;
+  }
+  .close:hover { background: #EDF2F9; color: #0F172A; }
+  .list {
+    flex: 1; min-height: 0; overflow: auto; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .item {
+    display: flex; flex-direction: column; gap: 3px; width: 100%;
+    text-align: left; padding: 11px 12px; border: 1px solid #E2E8F0;
+    border-radius: 9px; background: #FFFFFF; color: #0F172A;
+    cursor: pointer; font: inherit;
+  }
+  .item:hover { border-color: #2457F5; background: #F7FAFF; }
+  .item strong { font-size: 13px; font-weight: 600; }
+  .item span { font-size: 11px; color: #64748B; word-break: break-all; }
+  .empty { padding: 26px 14px; color: #64748B; font-size: 13px; text-align: center; }
+  .foot {
+    display: flex; justify-content: flex-end; gap: 8px; padding: 11px 18px;
+    border-top: 1px solid #E2E8F0; background: #FFFFFF;
+  }
+  .btn {
+    min-width: 78px; height: 30px; padding: 0 14px; border-radius: 7px;
+    border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A;
+    font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .btn:hover { border-color: #2457F5; color: #2457F5; }
+  .btn.primary { background: #2457F5; border-color: #2457F5; color: #FFFFFF; }
+  .toast {
+    position: fixed; left: 50%; bottom: 62px; transform: translate(-50%, 8px);
+    padding: 7px 14px; border-radius: 7px; background: #0F172A; color: #FFFFFF;
+    font-size: 12px; opacity: 0; transition: .18s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style></head>
+<body><div class="app">
+  <header class="head" id="head">
+    <div><div class="title">选择要接管的微信窗口</div>
+      <div class="sub">读取、填入和发送都会以选中的窗口为准</div></div>
+    <button class="close" id="closeBtn" aria-label="关闭">×</button>
+  </header>
+  <main class="list" id="list"><div class="empty">正在查找微信窗口…</div></main>
+  <footer class="foot">
+    <button class="btn" id="refreshBtn" type="button">重新扫描</button>
+    <button class="btn primary" id="cancelBtn" type="button">取消</button>
+  </footer>
+</div><div class="toast" id="toast"></div>
+<script>
+(function(){
+  const wv = window.chrome && window.chrome.webview;
+  const post = (o) => { try { if (wv) wv.postMessage(o); } catch(e) {} };
+  const $ = (id) => document.getElementById(id);
+  let items = [];
+  function toast(text){
+    const t = $('toast'); if (!t) return;
+    t.textContent = String(text || ''); t.classList.add('show');
+    clearTimeout(window.__wpToast);
+    window.__wpToast = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+  function render(){
+    const list = $('list'); if (!list) return;
+    list.innerHTML = '';
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = '没有找到微信窗口，请先打开微信并保持窗口可见。';
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach((item) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'item';
+      b.dataset.index = String(item.index);
+      const title = document.createElement('strong');
+      title.textContent = item.title || '微信';
+      const detail = document.createElement('span');
+      detail.textContent = item.detail || '';
+      b.appendChild(title); b.appendChild(detail);
+      list.appendChild(b);
+    });
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const head = $('head');
+    if (head) head.addEventListener('mousedown', (ev) => {
+      if (ev.target.closest('button')) return;
+      post({type:'window', op:'drag'});
+    });
+    const close = $('closeBtn'); const cancel = $('cancelBtn');
+    if (close) close.addEventListener('click', () => post({type:'wechat-picker-cancel'}));
+    if (cancel) cancel.addEventListener('click', () => post({type:'wechat-picker-cancel'}));
+    const refresh = $('refreshBtn');
+    if (refresh) refresh.addEventListener('click', () => {
+      items = []; render();
+      post({type:'wechat-picker-refresh'});
+    });
+    const list = $('list');
+    if (list) list.addEventListener('click', (ev) => {
+      const item = ev.target.closest('.item');
+      if (!item) return;
+      post({type:'wechat-picker-pick', index: Number(item.dataset.index)});
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') post({type:'wechat-picker-cancel'});
+    });
+    post({type:'wechat-picker-ready'});
+  });
+  if (wv) {
+    wv.addEventListener('message', (ev) => {
+      let data = ev.data;
+      if (typeof data === 'string') { try { data = JSON.parse(data); } catch(e) {} }
+      if (!data) return;
+      if (data.type === 'wechat-picker') {
+        items = Array.isArray(data.items) ? data.items : [];
+        render();
+      }
+    });
+  }
+})();
+</script><!-- dsh-resize:start -->
+<style id="dsh-resize-style">
+.dsh-resize-grip{position:fixed;z-index:2147483000;background:transparent;touch-action:none}
+.dsh-resize-grip.n{top:0;left:12px;right:12px;height:6px;cursor:ns-resize}
+.dsh-resize-grip.s{bottom:0;left:12px;right:12px;height:6px;cursor:ns-resize}
+.dsh-resize-grip.w{left:0;top:12px;bottom:12px;width:6px;cursor:ew-resize}
+.dsh-resize-grip.e{right:0;top:12px;bottom:12px;width:6px;cursor:ew-resize}
+.dsh-resize-grip.nw{left:0;top:0;width:14px;height:14px;cursor:nwse-resize}
+.dsh-resize-grip.ne{right:0;top:0;width:14px;height:14px;cursor:nesw-resize}
+.dsh-resize-grip.sw{left:0;bottom:0;width:14px;height:14px;cursor:nesw-resize}
+.dsh-resize-grip.se{right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize}
+html body .window.settings-window{width:100vw!important;height:100vh!important;
+  min-width:0!important;max-width:none!important;min-height:0!important;
+  max-height:none!important;left:0!important;top:0!important;transform:none!important}
+html body .window.chat-window{width:100vw!important;height:100vh!important;
+  min-width:0!important;max-width:none!important;min-height:0!important;
+  max-height:none!important}
+</style>
+<script id="dsh-resize-script">
+(function(){
+  if (window.__dshResizeInstalled) return;
+  window.__dshResizeInstalled = true;
+  const post = (payload) => { try {
+    if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(payload);
+  } catch (e) {} };
+  const edges = [["n",6],["s",6],["w",6],["e",6],
+    ["nw",14],["ne",14],["sw",14],["se",14]];
+  edges.forEach(([edge]) => {
+    const grip = document.createElement("div");
+    grip.className = "dsh-resize-grip " + edge;
+    grip.addEventListener("mousedown", (ev) => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      post({type:"window", op:"resizeStart", edge});
+    });
+    grip.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    document.body.appendChild(grip);
+  });
+  const meta = document.querySelector('meta[name="viewport"]');
+  const match = meta
+    ? /width=(\d+)[,;]\s*height=(\d+)/i.exec(meta.content || "") : null;
+  const designW = match ? Number(match[1]) : 0;
+  const designH = match ? Number(match[2]) : 0;
+  const page = (document.body && document.body.dataset
+    && document.body.dataset.dshPage) || "";
+  const gameWindow = document.querySelector(".window.game-window");
+  const wechatWrap = document.querySelector(
+    'body[data-dsh-page^="wechat-reply"] .wrap');
+  const pickerApp = (document.title || "").indexOf("选择微信窗口") >= 0
+    ? document.querySelector(".app") : null;
+  const dialogSelectors = {
+    "settings-gpu-switch": ".gpu-modal",
+    "settings-control-add": ".control-dialog",
+    "settings-persona-add": ".persona-dialog",
+    "settings-persona-preview": ".persona-dialog",
+    "settings-reminder": ".reminder-dialog",
+    "settings-pair-qr": ".link-modal",
+    "settings-pair-confirm": ".link-modal"
+  };
+  const dialog = dialogSelectors[page]
+    ? document.querySelector(dialogSelectors[page]) : null;
+  function fitToViewport(el, w, h, setSize) {
+    if (!el || !w || !h) return;
+    const scale = Math.min(window.innerWidth / w, window.innerHeight / h);
+    const left = Math.max(0, (window.innerWidth - w * scale) / 2);
+    const top = Math.max(0, (window.innerHeight - h * scale) / 2);
+    if (setSize) {
+      el.style.setProperty("width", w + "px", "important");
+      el.style.setProperty("height", h + "px", "important");
+    }
+    el.style.setProperty("position", "fixed", "important");
+    el.style.setProperty("left", left + "px", "important");
+    el.style.setProperty("top", top + "px", "important");
+    el.style.setProperty("transform-origin", "0 0", "important");
+    el.style.setProperty("transform", "scale(" + scale + ")", "important");
+  }
+  function fitDialog(el, w, h) {
+    if (!el || !w || !h) return;
+    const scale = Math.min(window.innerWidth / w, window.innerHeight / h);
+    el.style.setProperty("transform-origin", "center center", "important");
+    el.style.setProperty("transform", "scale(" + scale + ")", "important");
+  }
+  function applyLayout() {
+    if (gameWindow) {
+      fitToViewport(gameWindow, designW || gameWindow.offsetWidth,
+        designH || gameWindow.offsetHeight, true);
+    } else if (wechatWrap) {
+      fitToViewport(wechatWrap, designW || 900, designH || 480, true);
+    } else if (pickerApp) {
+      fitToViewport(pickerApp, designW || 560, designH || 400, true);
+    } else if (dialog) {
+      fitDialog(dialog, designW || 960, designH || 740);
+    }
+  }
+  window.addEventListener("resize", applyLayout);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyLayout);
+  }
+  applyLayout();
+})();
+</script>
+<!-- dsh-resize:end --></body></html>

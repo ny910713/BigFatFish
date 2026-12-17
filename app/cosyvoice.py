@@ -50,10 +50,10 @@ class CosyVoiceClient:
             return resp.read()
 
     # ------------------------------------------------------------------ 公开
-    def health(self) -> dict | None:
+    def health(self, timeout: float | None = None) -> dict | None:
         """服务在线时返回 `/health` 的自述信息，否则 None（不抛异常）。"""
         try:
-            body = self._open("/health", timeout=PROBE_TIMEOUT)
+            body = self._open("/health", timeout=timeout or PROBE_TIMEOUT)
             info = json.loads(body.decode("utf-8", "replace"))
             return info if isinstance(info, dict) else {}
         except (urllib.error.URLError, OSError, ValueError, TimeoutError):
@@ -155,7 +155,8 @@ def find_cosyvoice_home():
     from pathlib import Path
 
     candidates = []
-    override = os.environ.get("BLUEFISH_COSYVOICE_DIR")
+    override = (os.environ.get("BLUEFISH_COSYVOICE_HOME")
+                or os.environ.get("BLUEFISH_COSYVOICE_DIR"))
     if override:
         candidates.append(Path(override))
     try:
@@ -167,10 +168,12 @@ def find_cosyvoice_home():
     base = _base_dir()
     candidates.append(base / "runtime" / "cosyvoice")
     # 与本程序并列的部署目录（安装脚本默认就放这里）
+    candidates.append(base.parent.parent / "PetProgram" / "CosyVoice2TTS")
     candidates.append(base.parent / "CosyVoice2TTS")
     try:
         import sys
         if getattr(sys, "frozen", False):
+            candidates.append(Path(sys.executable).resolve().parent.parent / "PetProgram" / "CosyVoice2TTS")
             candidates.append(Path(sys.executable).resolve().parent.parent / "CosyVoice2TTS")
     except Exception:
         pass
@@ -197,6 +200,11 @@ def _find_python(home) -> "Path | None":
         if candidate.is_file():
             return candidate
     return None
+
+
+def find_cosyvoice_python(home=None) -> "Path | None":
+    """Public helper: the venv python of a CosyVoice2 deployment."""
+    return _find_python(find_cosyvoice_home() if home is None else home)
 
 
 def find_cosyvoice_model(home) -> "Path | None":
@@ -232,8 +240,15 @@ class CosyVoiceLauncher:
         return _find_python(find_cosyvoice_home())
 
     # ---------------------------------------------------------- 启动
-    def start(self, device: str = "cpu", wait: float = 90.0) -> tuple[bool, str]:
-        """拉起服务并等待就绪。返回 (成功, 说明)。"""
+    def start(self, device: str = "cpu", wait: float = 90.0, *,
+              progress=None, env_extra: dict | None = None,
+              on_proc=None) -> tuple[bool, str]:
+        """拉起服务并等待就绪。返回 (成功, 说明)。
+
+        可选 ``progress(text, percent)``、``env_extra``（如
+        ``CUDA_VISIBLE_DEVICES``）与 ``on_proc``（拿到 Popen 便于取消），
+        均为关键字参数，默认行为与旧调用完全一致。
+        """
         import os
         import subprocess
         import time
@@ -262,49 +277,117 @@ class CosyVoiceLauncher:
         env = dict(os.environ)
         if src.is_dir():
             env["BLUEFISH_COSYVOICE_DIR"] = str(src)
+        env["BLUEFISH_COSYVOICE_HOME"] = str(home)
         try:
             env["BLUEFISH_DATA_DIR"] = str(data_dir())
         except Exception:
             pass
         env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUNBUFFERED"] = "1"
         # CosyVoice 依赖 Matcha-TTS，后者 import matplotlib，还会用到 HF/diffusers。
         # 若不指路，matplotlib 在受限环境里会一路兜底到进程 cwd，把
         # matplotlib-xxxxxxxx 字体缓存丢进程序目录。统一收进
         # <CosyVoice2TTS>\cache\，与 speech_input.py / tts.py / app.py 保持一致。
         try:
-            from .paths import cosyvoice_home
-            cache_root = cosyvoice_home() / "cache"
+            cache_root = home / "cache"
             mpl_cache = cache_root / "matplotlib"
             mpl_cache.mkdir(parents=True, exist_ok=True)
             env["MPLCONFIGDIR"] = str(mpl_cache)
             hf_cache = cache_root / "huggingface"
             hf_cache.mkdir(parents=True, exist_ok=True)
             env.setdefault("HF_HOME", str(hf_cache))
+            temp_cache = cache_root / "tmp"
+            temp_cache.mkdir(parents=True, exist_ok=True)
+            env["TMP"] = str(temp_cache)
+            env["TEMP"] = str(temp_cache)
+            env["TMPDIR"] = str(temp_cache)
         except Exception:
             pass
 
         cmd = [str(python), str(script),
                "--device", "gpu" if str(device).lower() == "gpu" else "cpu",
                "--model", str(model)]
+        if env_extra:
+            for name, value in env_extra.items():
+                if value is not None and str(value) != "":
+                    env[str(name)] = str(value)
         flags = 0
         if os.name == "nt":
             flags = 0x08000000  # CREATE_NO_WINDOW
+        log_path = home / "cache" / "cosyvoice_server.log"
+        log_handle = None
         try:
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            log_handle = open(log_path, "a", encoding="utf-8", errors="replace")
+            log_handle.write(
+                f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} "
+                f"CosyVoice2 device={device} =====\n")
+            log_handle.flush()
             self.proc = subprocess.Popen(
                 cmd, cwd=str(Path(script).parent.parent), env=env,
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, creationflags=flags)
+                stdin=subprocess.DEVNULL, stdout=log_handle,
+                stderr=subprocess.STDOUT, creationflags=flags)
         except Exception as exc:
             return False, f"启动失败：{type(exc).__name__}: {exc}"
+        finally:
+            if log_handle is not None:
+                try:
+                    log_handle.close()
+                except Exception:
+                    pass
 
+        if callable(on_proc):
+            try:
+                on_proc(self.proc)
+            except Exception:
+                pass
+        self._emit_progress(progress, "正在加载 CosyVoice2 模型…", 5)
         deadline = time.time() + max(10.0, float(wait))
+        started = time.time()
+        last_note = started
         while time.time() < deadline:
             if self.proc.poll() is not None:
-                return False, f"服务进程已退出（代码 {self.proc.returncode}）"
+                return False, (f"服务进程已退出（代码 {self.proc.returncode}）"
+                               + self._log_tail())
             if self.client.available:
+                self._emit_progress(progress, "CosyVoice2 已就绪", 100)
                 return True, "服务已就绪"
-            time.sleep(1.0)
-        return False, "等待服务就绪超时（模型首次加载可能较慢）"
+            elapsed = time.time() - started
+            # Health polling is the only signal the server exposes; estimate a
+            # moving percentage (typical first load 30–90 s) and never exceed 99.
+            # ``wait`` is a timeout, not the expected startup time.
+            percent = min(95, 5 + int(elapsed / 45.0 * 90))
+            if time.time() - last_note > 2.0:
+                last_note = time.time()
+                self._emit_progress(progress, "正在加载 CosyVoice2 模型…", percent)
+            sleep_for = 0.5 if elapsed > 15 else 1.0
+            time.sleep(sleep_for)
+        self._emit_progress(progress, "等待服务就绪超时", 0)
+        return False, ("等待服务就绪超时（模型首次加载可能较慢）"
+                       + self._log_tail())
+
+    def _log_tail(self, chars: int = 600) -> str:
+        try:
+            home = find_cosyvoice_home()
+            if home is None:
+                return ""
+            path = Path(home) / "cache" / "cosyvoice_server.log"
+            if not path.is_file():
+                return ""
+            text = path.read_text(encoding="utf-8", errors="replace").strip()
+            text = text[-chars:] if len(text) > chars else text
+            return ("\n" + text) if text else ""
+        except Exception:
+            return ""
+
+    @staticmethod
+    def _emit_progress(callback, text: str, percent: int) -> None:
+        if not callable(callback):
+            return
+        try:
+            callback(text, int(percent))
+        except Exception:
+            pass
 
     def stop(self) -> None:
         proc, self.proc = self.proc, None

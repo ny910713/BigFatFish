@@ -11,11 +11,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LIB = ROOT / "SysAtlas" / "全图标库"
-CACHE = Path(os.environ.get("BLUEFISH_CACHE_DIR", r"E:\Program\DSH\Cache")) / "icons"
+CACHE = Path(os.environ.get("BLUEFISH_CACHE_DIR", str(ROOT / ".cache"))) / "icons"
 SOURCES = [
-    (ROOT / "SysAtlas" / "图标" / "icon.png", LIB / "PC" / "SysAtlas-icon.png"),
-    (ROOT / "SysAtlas" / "图标" / "icon.png", LIB / "PC" / "icon.png"),
-    (ROOT / "SysAtlas" / "图标" / "pet.ico", LIB / "PC" / "pet.ico"),
+    (ROOT / "SysAtlas" / "全图标库" / "图标" / "icon.png", LIB / "PC" / "SysAtlas-icon.png"),
+    (ROOT / "SysAtlas" / "全图标库" / "图标" / "icon.png", LIB / "PC" / "icon.png"),
+    (ROOT / "SysAtlas" / "全图标库" / "图标" / "pet.ico", LIB / "PC" / "pet.ico"),
 ]
 
 

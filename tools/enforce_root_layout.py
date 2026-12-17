@@ -1,13 +1,11 @@
 r"""Keep the project root at the documented PC layout.
 
 Any directory created by development, test or runtime work outside the
-expected set is moved to E:\Program\DSH\Cache\stray/<timestamp>_<name>/.
+expected set is moved to this project's .cache/stray/<timestamp>_<name>/.
 
 Dot-entries are never touched: ``.git`` / ``.gitignore`` / ``.vscode`` /
 ``.idea`` and friends stay where they are, so a release build cannot destroy
 the repository history again.
-Version records live at:
-E:\Program\大肥鱼 BigFatFish\版本记录
 """
 from __future__ import annotations
 
@@ -17,17 +15,22 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CACHE_ROOT = Path(os.environ.get("BLUEFISH_CACHE_DIR", r"E:\Program\DSH\Cache"))
+CACHE_ROOT = Path(os.environ.get("BLUEFISH_CACHE_DIR", str(ROOT / ".cache")))
 EXPECTED = {
     "action",
     "app",
     "chat",
+    "data",
+    "design",
     "dist",
+    "logs",
     "models",
     "runtime",
     "SysAtlas",
     "tools",
+    "webui",
     "vendor",
+    "_internal",
 }
 DEST = CACHE_ROOT / "stray"
 

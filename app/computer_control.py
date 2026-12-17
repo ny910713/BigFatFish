@@ -40,7 +40,7 @@ class Command:
     kind: str
     label: str
     target: str = ""
-    value: int | None = None
+    value: int | str | None = None
 
 
 @dataclass
@@ -189,6 +189,97 @@ def _target_after(text: str, verbs: list[str]) -> str:
     return ""
 
 
+def _targeted_media_command(body: str) -> Command | None:
+    """句子里出现白名单程序的名称或别名，就针对它解析媒体与音量指令。
+
+    名称前面有没有「调整 / 将 / 帮我」这类动词都不影响识别；别名（额外名称）
+    与窗口标题同等对待。动作词在名称前后都能取到，因为按整句判断。
+    """
+    wants_volume = bool(re.search(r"音量|声音|静音|mute", body, re.I))
+    action = ""
+    if re.search(r"上一首|前一首", body):
+        action = "prev"
+    elif re.search(r"下一首|后一首|切歌", body):
+        action = "next"
+    elif re.search(r"继续播放|播放", body):
+        action = "play"
+    elif re.search(r"暂停", body):
+        action = "pause"
+    if not wants_volume and not action:
+        return None
+
+    for entry in load_whitelist():
+        # 窗口标题也当作别名，但过长的标题（比如播放器显示完整歌名）不参与匹配
+        names = set(entry.aliases) | {t for t in entry.window_titles if 0 < len(t) <= 24}
+        names = sorted(names, key=len, reverse=True)
+        for name in names:
+            if not name:
+                continue
+            pattern = re.escape(name)
+            if name.isascii():
+                # 英文名称要求词边界，避免 "pot" 命中 "spotify"
+                pattern = r"(?<![0-9A-Za-z])" + pattern + r"(?![0-9A-Za-z])"
+            if not re.search(pattern, body, re.I):
+                continue
+            if not wants_volume:
+                label = {"prev": "上一首", "next": "下一首", "play": "播放",
+                         "pause": "暂停"}[action]
+                return Command("app_media", f"{entry.name} {label}",
+                               entry.name, value=action)
+            pct = (re.search(r"(\d{1,3})\s*%", body)
+                   or re.search(r"(?:调到|设为|设置为|调成|改成|到|成)\s*(\d{1,3})", body)
+                   or re.search(r"音量\D{0,4}(\d{1,3})", body))
+            if pct:
+                value = max(0, min(100, int(pct.group(1))))
+                return Command("app_volume", f"把 {entry.name} 的音量调到 {value}%",
+                               entry.name, value=value)
+            if re.search(r"静音|mute", body, re.I):
+                return Command("app_volume", f"切换 {entry.name} 的静音",
+                               entry.name, value=-1)
+            if re.search(r"调大|大一点|大点|增大|提高|高一点|加音量|放大|响一点", body):
+                return Command("app_volume", f"调大 {entry.name} 的音量",
+                               entry.name, value="+10")
+            if re.search(r"调小|小一点|小点|减小|降低|低一点|减音量|调低|关小|放小|小声", body):
+                return Command("app_volume", f"调小 {entry.name} 的音量",
+                               entry.name, value="-10")
+            return Command("app_volume", f"调整 {entry.name} 的音量", entry.name)
+    return None
+
+
+def _program_action_command(body: str) -> Command | None:
+    """Match a whitelisted program and an action in any word order.
+
+    Media and volume are handled first because their action words (for
+    example 下一首) should not be mistaken for opening or closing the app.
+    """
+    media = _targeted_media_command(body)
+    if media is not None:
+        return media
+
+    for entry in load_whitelist():
+        names = sorted(set(entry.aliases), key=len, reverse=True)
+        found = False
+        for name in names:
+            if not name:
+                continue
+            pattern = re.escape(name)
+            if name.isascii():
+                pattern = r"(?<![0-9A-Za-z])" + pattern + r"(?![0-9A-Za-z])"
+            if re.search(pattern, body, re.I):
+                found = True
+                break
+        if not found:
+            continue
+
+        if re.search(r"关闭|关掉|退出|关一下|关掉一下|退一下", body):
+            return Command("close_window", f"关闭窗口：{entry.name}", entry.name)
+        if re.search(r"切换|切到|切回|激活|前台|拉到|放到", body):
+            return Command("switch_window", f"切换到窗口：{entry.name}", entry.name)
+        if re.search(r"打开|启动|运行|\bopen\b|\blaunch\b", body, re.I):
+            return Command("open_program", f"打开程序：{entry.name}", entry.name)
+    return None
+
+
 def parse_command(text: str) -> Command | None:
     explicit, body = _explicit(text or "")
     if not body:
@@ -205,6 +296,11 @@ def parse_command(text: str) -> Command | None:
         is_dir = Path(path).is_dir()
         return Command("open_path", f"打开{'文件夹' if is_dir else '文件'}\n{path}", path)
 
+    # Whitelisted program + action words in any order.
+    program_action = _program_action_command(body)
+    if program_action is not None:
+        return program_action
+
     # Whitelisted program by name / alias
     if re.search(r"打开|启动|运行|open\s|launch", body, re.I):
         target = _target_after(body, ["打开", "启动", "运行", "open", "launch"])
@@ -214,6 +310,11 @@ def parse_command(text: str) -> Command | None:
             return Command("open_program", f"打开程序：{entry.name}", entry.name)
         if explicit and target:
             return Command("open_program", f"打开程序：{target}", target)
+
+    # Per-program media / volume, e.g. "PotPlayer 下一首".
+    targeted = _targeted_media_command(body)
+    if targeted is not None:
+        return targeted
 
     # Volume
     if "静音" in body or re.search(r"\bmute\b", body, re.I):
@@ -493,6 +594,27 @@ def _media_key(vk: int) -> str:
 
 
 def execute(cmd: Command) -> str:
+    if cmd.kind in ("app_media", "app_volume"):
+        entry = find_entry(cmd.target)
+        if not entry:
+            return f"“{cmd.target}”不在电脑控制白名单里。"
+        if cmd.kind == "app_media":
+            if not entry.allows("media"):
+                return f"白名单没有允许控制 {entry.name} 的媒体。"
+            from . import program_media
+            return program_media.media_command(entry, str(cmd.value or "play_pause"))[1]
+        if not entry.allows("volume"):
+            return f"白名单没有允许调整 {entry.name} 的独立音量。"
+        from . import program_media
+        if isinstance(cmd.value, str) and cmd.value[:1] in "+-":
+            ok, message = program_media.set_app_volume(entry, delta=int(cmd.value))
+        elif cmd.value == -1:
+            ok, message = program_media.set_app_volume(entry, mute_toggle=True)
+        elif cmd.value is None:
+            return f"请为 {entry.name} 指定音量百分比。"
+        else:
+            ok, message = program_media.set_app_volume(entry, percent=int(cmd.value))
+        return message
     if cmd.kind == "open_program":
         entry = find_entry(cmd.target)
         if not entry:
@@ -511,9 +633,12 @@ def execute(cmd: Command) -> str:
             except Exception:
                 pass
         try:
-            # 大肥鱼通常以管理员权限运行；经 explorer 启动可让聊天程序
+            # 大肥鱼以普通用户权限运行；经 explorer 启动可让聊天程序
             # 留在普通用户权限，避免 QQ / 微信等拒绝以管理员身份运行。
-            subprocess.Popen(["explorer.exe", entry.exe], close_fds=True)
+            # Explorer does not understand forward-slash executable paths
+            # (the whitelist UI stores them that way), so normalize first.
+            launch_path = str(Path(entry.exe).expanduser().resolve())
+            subprocess.Popen(["explorer.exe", launch_path], close_fds=True)
             return f"已启动：{entry.name}"
         except Exception as exc:
             return f"启动 {entry.name} 失败：{exc}"

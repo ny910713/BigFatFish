@@ -1,0 +1,682 @@
+{
+    "title":  "大肥鱼界面设计参考",
+    "pages":  [
+                  {
+                      "id":  "desktop",
+                      "name":  "桌面与聊天"
+                  },
+                  {
+                      "id":  "settings",
+                      "name":  "设置"
+                  },
+                  {
+                      "id":  "play",
+                      "name":  "游戏与规范"
+                  },
+                  {
+                      "id":  "wechat",
+                      "name":  "微信回复"
+                  },
+                  {
+                      "id":  "mobile",
+                      "name":  "移动端"
+                  }
+              ],
+    "frames":  [
+                   {
+                       "id":  "desktop",
+                       "title":  "桌面主界面",
+                       "file":  "desktop.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "desktop"
+                   },
+                   {
+                       "id":  "pet-bubble",
+                       "title":  "气泡文案",
+                       "file":  "pet-bubble.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "desktop"
+                   },
+                   {
+                       "id":  "pet-bubble-three",
+                       "title":  "三行气泡",
+                       "file":  "pet-bubble-three.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "desktop"
+                   },
+                   {
+                       "id":  "context-menu",
+                       "title":  "右键菜单 宠物",
+                       "file":  "context-menu.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "desktop"
+                   },
+                   {
+                       "id":  "context-menu-game",
+                       "title":  "右键菜单 游戏",
+                       "file":  "context-menu-game.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "desktop"
+                   },
+                   {
+                       "id":  "context-menu-meme",
+                       "title":  "右键菜单 表情",
+                       "file":  "context-menu-meme.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "desktop"
+                   },
+                   {
+                       "id":  "context-menu-action",
+                       "title":  "右键菜单 动作",
+                       "file":  "context-menu-action.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "desktop"
+                   },
+                   {
+                       "id":  "chat",
+                       "title":  "聊天窗口",
+                       "file":  "chat.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "desktop"
+                   },
+
+                   {
+                       "id":  "settings-pair-qr",
+                       "title":  "关联手机 二维码",
+                       "file":  "settings-pair-qr.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+
+                   {
+                       "id":  "settings-pair-confirm",
+                       "title":  "关联手机 确认",
+                       "file":  "settings-pair-confirm.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "chat-parse",
+                       "title":  "图片解析",
+                       "file":  "chat-parse.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "desktop"
+                   },
+                   {
+                       "id":  "chat-pdf",
+                       "title":  "PDF 解析",
+                       "file":  "chat-pdf.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "desktop"
+                   },
+                   {
+                       "id":  "settings-overview",
+                       "title":  "宠物状态",
+                       "file":  "settings-overview.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "settings-reminder",
+                       "title":  "添加提醒",
+                       "file":  "settings-reminder.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "settings-reminder-fixed",
+                       "title":  "添加提醒 定时",
+                       "file":  "settings-reminder-fixed.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "settings-appearance",
+                       "title":  "样式设置",
+                       "file":  "settings-appearance.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "settings-model-download",
+                       "title":  "下载模型",
+                       "file":  "settings-model-download.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "settings-model",
+                       "title":  "人设模型 无GPU",
+                       "file":  "settings-model.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "settings-model-gpu",
+                       "title":  "人设模型 GPU模式",
+                       "file":  "settings-model-gpu.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+
+                   {
+                       "id":  "settings-gpu-switch",
+                       "title":  "切换显卡",
+                       "file":  "settings-gpu-switch.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "settings-persona-preview",
+                       "title":  "默认人设预览",
+                       "file":  "settings-persona-preview.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "settings-persona-add",
+                       "title":  "添加人设",
+                       "file":  "settings-persona-add.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "settings-control",
+                       "title":  "程序控制",
+                       "file":  "settings-control.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "settings-control-add",
+                       "title":  "添加程序",
+                       "file":  "settings-control-add.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "settings-memory",
+                       "title":  "记忆控制",
+                       "file":  "settings-memory.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "settings-about",
+                       "title":  "关于",
+                       "file":  "settings-about.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "settings"
+                   },
+                   {
+                       "id":  "game-rps",
+                       "title":  "猜拳",
+                       "file":  "game-rps.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "play"
+                   },
+                   {
+                       "id":  "game-rps-result",
+                       "title":  "猜拳 石头对石头",
+                       "file":  "game-rps-result.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "play"
+                   },
+                   {
+                       "id":  "game-dice",
+                       "title":  "掷骰子",
+                       "file":  "game-dice.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "play"
+                   },
+                   {
+                       "id":  "game-dice-result",
+                       "title":  "掷骰子 5对9",
+                       "file":  "game-dice-result.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "play"
+                   },
+                   {
+                       "id":  "game-ttt",
+                       "title":  "井字棋",
+                       "file":  "game-ttt.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "play"
+                   },
+                   {
+                       "id":  "game-sudoku",
+                       "title":  "数独",
+                       "file":  "game-sudoku.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "play"
+                   },
+                   {
+                       "id":  "game-mines",
+                       "title":  "扫雷",
+                       "file":  "game-mines.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "play"
+                   },
+                   {
+                       "id":  "game-number",
+                       "title":  "猜数字",
+                       "file":  "game-number.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "play"
+                   },
+                   {
+                       "id":  "wechat-reply-panel",
+                       "title":  "单聊回复面板",
+                       "file":  "wechat-reply-panel.html",
+                       "width":  885,
+                       "height":  480,
+                       "page":  "wechat"
+                   },
+                   {
+                       "id":  "wechat-reply-group",
+                       "title":  "群聊回复面板",
+                       "file":  "wechat-reply-group.html",
+                       "width":  885,
+                       "height":  480,
+                       "page":  "wechat"
+                   },
+                   {
+                       "id":  "m-pet",
+                       "title":  "宠物主页",
+                       "file":  "m-pet.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-chat",
+                       "title":  "聊天·模型",
+                       "file":  "m-chat.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+
+                   {
+                       "id":  "m-pair-scan",
+                       "title":  "扫码关联",
+                       "file":  "m-pair-scan.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+
+                   {
+                       "id":  "m-pair-result",
+                       "title":  "扫码结果",
+                       "file":  "m-pair-result.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-model-download",
+                       "title":  "下载模型",
+                       "file":  "m-model-download.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-chat-room",
+                       "title":  "聊天对话",
+                       "file":  "m-chat-room.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+
+                   {
+                       "id":  "m-chat-room-link-off",
+                       "title":  "关联模式已关闭",
+                       "file":  "m-chat-room-link-off.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-chat-room-online",
+                       "title":  "对话 · 在线模式",
+                       "file":  "m-chat-room-online.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-chat-room-link-fallback",
+                       "title":  "对话 · 关联回落本地",
+                       "file":  "m-chat-room-link-fallback.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-chat-room-link-notice",
+                       "title":  "对话 · 关联关闭提示",
+                       "file":  "m-chat-room-link-notice.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-camera",
+                       "title":  "拍照分析",
+                       "file":  "m-camera.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-album",
+                       "title":  "图片分析",
+                       "file":  "m-album.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-file",
+                       "title":  "文件分析",
+                       "file":  "m-file.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-game-rps",
+                       "title":  "猜拳",
+                       "file":  "m-game-rps.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+
+                   {
+                       "id":  "m-game-rps-result2",
+                       "title":  "猜拳结果2",
+                       "file":  "m-game-rps-result2.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-game-dice",
+                       "title":  "掷骰子",
+                       "file":  "m-game-dice.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+
+                   {
+                       "id":  "m-game-dice-result",
+                       "title":  "掷骰子结果",
+                       "file":  "m-game-dice-result.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-game-ttt",
+                       "title":  "井字棋",
+                       "file":  "m-game-ttt.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-game-mines",
+                       "title":  "扫雷",
+                       "file":  "m-game-mines.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-game-sudoku",
+                       "title":  "数独",
+                       "file":  "m-game-sudoku.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-game-number",
+                       "title":  "猜数字",
+                       "file":  "m-game-number.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-settings",
+                       "title":  "设置",
+                       "file":  "m-settings.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-reminder",
+                       "title":  "提醒",
+                       "file":  "m-reminder.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+
+                   {
+                       "id":  "m-reminder-add",
+                       "title":  "添加提醒",
+                       "file":  "m-reminder-add.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-voice",
+                       "title":  "宠物语音",
+                       "file":  "m-voice.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-persona",
+                       "title":  "人设",
+                       "file":  "m-persona.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+
+                   {
+                       "id":  "m-persona-add",
+                       "title":  "添加人设",
+                       "file":  "m-persona-add.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-proactive",
+                       "title":  "主动搭话",
+                       "file":  "m-proactive.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-memory",
+                       "title":  "记忆控制",
+                       "file":  "m-memory.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-about",
+                       "title":  "关于",
+                       "file":  "m-about.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+
+                   {
+                       "id":  "m-license",
+                       "title":  "署名与许可",
+                       "file":  "m-license.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+
+                   {
+                       "id":  "m-prototype",
+                       "title":  "可点击原型",
+                       "file":  "m-prototype.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+                   {
+                       "id":  "m-desktop",
+                       "title":  "桌面悬浮",
+                       "file":  "m-desktop.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+
+                   {
+                       "id":  "m-desktop-live2d",
+                       "title":  "桌面悬浮 · Live2D",
+                       "file":  "m-desktop-live2d.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   },
+
+                   {
+                       "id":  "m-live2d",
+                       "title":  "Live2D 桌宠",
+                       "file":  "m-live2d.html",
+                       "width":  430,
+                       "height":  932,
+                       "page":  "mobile"
+                   }
+               ],
+    "order":  [
+    "desktop",
+    "pet-bubble",
+    "pet-bubble-three",
+    "context-menu",
+    "context-menu-game",
+    "context-menu-meme",
+    "context-menu-action",
+    "chat",
+    "chat-parse",
+    "chat-pdf",
+    "settings-overview",
+    "settings-reminder",
+    "settings-reminder-fixed",
+    "settings-appearance",
+    "settings-model-download",
+    "settings-model",
+    "settings-pair-qr",
+    "settings-pair-confirm",
+    "settings-model-gpu",
+    "settings-gpu-switch",
+    "settings-persona-preview",
+    "settings-persona-add",
+    "settings-control",
+    "settings-control-add",
+    "settings-memory",
+    "settings-about",
+    "game-rps",
+    "game-rps-result",
+    "game-dice",
+    "game-dice-result",
+    "game-ttt",
+    "game-sudoku",
+    "game-mines",
+    "game-number",
+    "wechat-reply-panel",
+    "wechat-reply-group",
+    "m-pet",
+    "m-chat",
+    "m-pair-scan",
+    "m-pair-result",
+    "m-model-download",
+    "m-chat-room",
+    "m-chat-room-link-off",
+    "m-chat-room-online",
+    "m-chat-room-link-fallback",
+    "m-chat-room-link-notice",
+    "m-camera",
+    "m-album",
+    "m-file",
+    "m-game-rps",
+    "m-game-rps-result2",
+    "m-game-dice",
+    "m-game-dice-result",
+    "m-game-ttt",
+    "m-game-mines",
+    "m-game-sudoku",
+    "m-game-number",
+    "m-settings",
+    "m-reminder",
+    "m-reminder-add",
+    "m-voice",
+    "m-persona",
+    "m-persona-add",
+    "m-proactive",
+    "m-memory",
+    "m-about",
+    "m-license",
+    "m-prototype",
+    "m-desktop",
+    "m-desktop-live2d",
+    "m-live2d"
+  ]
+}

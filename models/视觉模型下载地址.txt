@@ -18,7 +18,7 @@
 4. 下载地址优先使用 hf-mirror.com 稳定直链，已逐条实测返回 206；
    如镜像要求浏览器验证，可打开对应 Hugging Face 模型页手动下载。
 5. 所有 GGUF 文件可放入：
-   E:\Program\DSH\BigFatFish\models\
+   本程序的 models\
    主模型和 mmproj 建议放在同一目录，启动时同时指定。
 6. 同一底模的 Q4/Q5/Q6/Q8 版本不要全部下载，按设备选一个即可。
 7. 16GB 显存不建议同时常驻 12B/14B 文本模型和 8B 视觉模型；

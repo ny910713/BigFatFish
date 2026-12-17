@@ -1,7 +1,7 @@
 r"""Ensure the release note exists for a PC release.
 
-Version-record TXT files are retired from v1.7.9 onward.  Existing historical
-records stay untouched; new releases only carry:
+Version notes stay in the shared BigFatFish art folder even though the 2.0
+program folder is otherwise self-contained:
 
     E:\Program\大肥鱼 BigFatFish\版本记录\发布说明-v<version>.txt
 """

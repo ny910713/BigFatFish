@@ -1,23 +1,23 @@
 {
-  "generated": "2026-12-01 16:31:28",
+  "generated": "2026-12-17 21:15:23",
   "icons": [
     {
-      "source": "SysAtlas\\图标\\icon.png",
+      "source": "SysAtlas\\全图标库\\图标\\icon.png",
       "library": "SysAtlas\\全图标库\\PC\\SysAtlas-icon.png",
       "bytes": 274683,
       "sha256": "c80e798bf64c1821432b0e032914fea58a93a3c7689ae44e6e15c7eb9988a505"
     },
     {
-      "source": "SysAtlas\\图标\\icon.png",
+      "source": "SysAtlas\\全图标库\\图标\\icon.png",
       "library": "SysAtlas\\全图标库\\PC\\icon.png",
       "bytes": 274683,
       "sha256": "c80e798bf64c1821432b0e032914fea58a93a3c7689ae44e6e15c7eb9988a505"
     },
     {
-      "source": "SysAtlas\\图标\\pet.ico",
+      "source": "SysAtlas\\全图标库\\图标\\pet.ico",
       "library": "SysAtlas\\全图标库\\PC\\pet.ico",
-      "bytes": 154179,
-      "sha256": "b2a2a5a055afa0aadab50552c0c931e85456e199b2939771349fba746d3c9214"
+      "bytes": 154679,
+      "sha256": "0d418f7b5bdfd124d6f8259cf6a959ce96e7cec5debaf6919b4f71085ba219e0"
     },
     {
       "source": "SysAtlas\\全图标库\\PC\\avatar.png",

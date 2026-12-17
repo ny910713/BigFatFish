@@ -1,0 +1,2020 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=520,height=540"><title>game-rps</title><style>:root {
+  --bg: #F5F7FB;
+  --bg-elevated: #EDF2F9;
+  --card: #FFFFFF;
+  --card-soft: #F8FAFD;
+  --text: #0F172A;
+  --muted: #55657D;
+  --line: #E2E8F0;
+  --line-strong: #CBD5E1;
+  --primary: #2457F5;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #EDF2FF;
+  --accent: #0F8F8E;
+  --accent-soft: #E7F6F4;
+  --danger: #D64545;
+  --danger-soft: #FEF2F2;
+  --warning: #B7791F;
+  --success: #16876B;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-window: 0 16px 48px rgba(15, 23, 42, 0.14);
+  --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0B1220;
+  --bg-elevated: #101A2B;
+  --card: #111B2E;
+  --card-soft: #162338;
+  --text: #E8EEF8;
+  --muted: #94A3B8;
+  --line: #243247;
+  --line-strong: #33465F;
+  --primary: #6B8FFF;
+  --primary-ink: #081022;
+  --primary-soft: #1A2B52;
+  --accent: #2DD4BF;
+  --accent-soft: #123B39;
+  --danger: #F87171;
+  --danger-soft: #371D22;
+  --warning: #E2B45E;
+  --success: #34D399;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-window: 0 24px 64px rgba(0, 0, 0, 0.42);
+}
+
+*{box-sizing:border-box}
+html,body{width:100%;max-width:1440px;height:100%;min-height:900px;margin:0 auto;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,a,input,textarea,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.stage{width:100%;max-width:1440px;height:900px;position:relative;overflow:hidden;background:var(--bg)}
+.topbar{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 30px;border-bottom:1px solid var(--line);background:var(--card);position:relative;z-index:40}
+.brand{display:flex;align-items:center;gap:11px}
+.brand-mark{width:28px;height:28px;border-radius:7px;background:transparent;display:grid;place-items:center;overflow:hidden}.brand-mark img{width:28px;height:28px;display:block;object-fit:contain}.brand-mark svg{width:17px;height:17px}
+.brand-mark svg{width:17px;height:17px}
+.brand-title{font-size:14px;font-weight:600;letter-spacing:.02em}
+.brand-sub{font-size:9px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase;margin-top:1px}
+.top-right{display:flex;align-items:center;gap:18px;color:var(--muted);font-size:11px}
+.top-sep{width:1px;height:16px;background:var(--line)}
+.theme-toggle{height:30px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);font-size:11px;transition:background .15s,border-color .15s}
+.theme-toggle:hover{background:var(--card-soft);border-color:var(--line-strong)}
+.workbench{height:844px;position:relative;overflow:hidden;background-color:var(--bg-elevated);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px}
+.workbench:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.18),transparent 26%);pointer-events:none}
+.desktop-note{position:absolute;left:30px;top:24px;color:var(--muted);font:9px/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase}
+.window{position:absolute;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 1px 2px rgba(15,23,42,.10),0 4px 10px rgba(15,23,42,.10),var(--shadow-window),0 0 0 1px rgba(15,23,42,.06);overflow:hidden}
+.window-bar{height:42px;flex:0 0 42px;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--card)}
+.window-dots{display:flex;gap:5px}
+.window-dot{width:8px;height:8px;border-radius:50%;border:1px solid var(--line-strong);background:transparent}
+.window-title{font-size:12px;font-weight:600;white-space:nowrap}
+.window-caption{font-size:10px;color:var(--muted);white-space:nowrap}
+.window-actions{margin-left:auto;display:flex;align-items:center;gap:4px}
+.window-action{width:25px;height:25px;border-radius:5px;color:var(--muted);display:grid;place-items:center}
+.window-action:hover{background:var(--card-soft);color:var(--text)}
+.window-action svg{width:13px;height:13px}
+.btn{height:32px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text);font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:background .15s,border-color .15s,color .15s}
+.btn:hover{background:var(--card-soft);border-color:var(--line-strong)}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+.btn-primary:hover{background:var(--primary);border-color:var(--primary);opacity:.92}
+.btn-soft{background:var(--primary-soft);border-color:transparent;color:var(--primary)}
+.btn-soft:hover{background:var(--primary-soft);border-color:var(--line)}
+.btn-sm{height:28px;padding:0 9px;font-size:11px}
+.icon-btn{width:28px;height:28px;border-radius:6px;color:var(--muted);display:grid;place-items:center}
+.icon-btn:hover{background:var(--card-soft);color:var(--text)}
+.icon-btn svg{width:14px;height:14px}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.tiny{font-size:10px}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex:0 0 6px;background:var(--success)}
+.dot.warn{background:var(--warning)}
+.dot.danger{background:var(--danger)}
+.dot.primary{background:var(--primary)}
+.dot.muted{background:var(--line-strong)}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);white-space:nowrap}
+.status strong{font-weight:500;color:var(--text)}
+.badge{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;background:var(--card-soft);color:var(--muted);font-size:10px;white-space:nowrap}
+.badge.primary{background:var(--primary-soft);color:var(--primary)}
+.badge.accent{background:var(--accent-soft);color:var(--accent)}
+.badge.success{background:var(--accent-soft);color:var(--success)}
+.field{height:34px;width:100%;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);padding:0 10px;font-size:12px}
+.field:hover{border-color:var(--line-strong)}
+.textarea{border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text);padding:9px 10px;font-size:12px;resize:none}
+.switch{width:34px;height:19px;border-radius:999px;background:var(--line-strong);position:relative;transition:background .15s}
+.switch:after{content:"";position:absolute;width:15px;height:15px;border-radius:50%;background:var(--card);top:2px;left:2px;transition:left .15s}
+.switch[aria-pressed="true"]{background:var(--primary)}
+.switch[aria-pressed="true"]:after{left:17px}
+.switch-row{display:flex;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--line)}
+.switch-row:last-child{border-bottom:0}
+.switch-copy{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.switch-copy strong{font-size:12px;font-weight:500}
+.switch-copy span{font-size:11px;color:var(--muted)}
+.slider{width:100%;accent-color:var(--primary)}
+.slider-label{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);margin-bottom:7px}
+.slider-label strong{font-family:var(--font-mono);font-size:11px;color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+.table{width:100%;border-collapse:collapse;font-size:11px}
+.table th{text-align:left;font-weight:500;color:var(--muted);padding:0 10px;height:34px;border-bottom:1px solid var(--line);background:var(--card-soft)}
+.table td{height:44px;padding:0 10px;border-bottom:1px solid var(--line);color:var(--text);vertical-align:middle}
+.table tr:last-child td{border-bottom:0}
+.table tr:hover td{background:var(--card-soft)}
+.table .num{text-align:right;font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.toast{position:fixed;right:28px;bottom:26px;background:var(--text);color:var(--card);padding:9px 13px;border-radius:7px;font-size:11px;opacity:0;transform:translateY(6px);transition:opacity .18s,transform .18s;pointer-events:none;z-index:99}
+.toast.show{opacity:1;transform:translateY(0)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.panel-head{height:42px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.panel-title{font-size:12px;font-weight:600}
+.panel-body{padding:14px}
+.divider{height:1px;background:var(--line)}
+.pet-svg{width:100%;height:100%;display:block}
+.avatar{width:38px;height:38px;border-radius:50%;overflow:hidden;background:var(--primary-soft);flex:0 0 38px}
+.avatar svg{width:100%;height:100%;display:block}
+.avatar.lg{width:48px;height:48px;flex-basis:48px}
+.chip-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+
+.game-window{left:50%;top:82px;transform:translateX(-50%);width:min(980px,calc(100vw - 80px));max-width:980px;height:620px}
+.game-shell{flex:1;display:flex;min-height:0}
+.game-side{width:188px;flex:0 0 188px;background:var(--card-soft);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column}
+.game-brand{display:flex;align-items:center;gap:9px;padding:0 6px 14px;border-bottom:1px solid var(--line)}
+.game-brand .avatar{width:30px;height:30px;flex-basis:30px}
+.game-brand strong{display:block;font-size:12px;font-weight:600}
+.game-brand span{display:block;font-size:9px;color:var(--muted)}
+.game-nav{display:flex;flex-direction:column;gap:3px;padding-top:10px}
+.game-nav button{height:36px;padding:0 9px;border-radius:6px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px;text-align:left}
+.game-nav button svg{width:14px;height:14px}
+.game-nav button:hover{background:var(--card);color:var(--text)}
+.game-nav button.active{background:var(--primary-soft);color:var(--primary);font-weight:500}
+.game-side-foot{margin-top:auto;padding:12px 7px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;color:var(--muted);font:9px var(--font-mono)}
+.game-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.game-head{height:56px;flex:0 0 56px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:0 18px}
+.game-head h1{font-size:15px;font-weight:600;margin:0}
+.game-head span{font-size:10px;color:var(--muted);font-family:var(--font-mono)}
+.game-body{flex:1;overflow:auto;padding:18px;background:var(--card)}
+.game-pane{display:none}.game-pane.active{display:block}
+.dice-zone{display:flex;align-items:center;gap:18px;padding:18px;border:1px solid var(--line);border-radius:8px;background:var(--card-soft)}
+.dice-set{display:flex;gap:12px}
+.die{width:62px;height:62px;border:1px solid var(--line-strong);border-radius:8px;background:var(--card);position:relative;box-shadow:var(--shadow)}
+.pip{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--text);display:none}
+.die[data-value="1"] .p4{display:block}.die[data-value="2"] .p1,.die[data-value="2"] .p9{display:block}.die[data-value="3"] .p1,.die[data-value="3"] .p5,.die[data-value="3"] .p9{display:block}.die[data-value="4"] .p1,.die[data-value="4"] .p3,.die[data-value="4"] .p7,.die[data-value="4"] .p9{display:block}.die[data-value="5"] .p1,.die[data-value="5"] .p3,.die[data-value="5"] .p5,.die[data-value="5"] .p7,.die[data-value="5"] .p9{display:block}.die[data-value="6"] .p1,.die[data-value="6"] .p3,.die[data-value="6"] .p4,.die[data-value="6"] .p6,.die[data-value="6"] .p7,.die[data-value="6"] .p9{display:block}
+.p1{left:10px;top:10px}.p2{left:27px;top:10px}.p3{right:10px;top:10px}.p4{left:10px;top:27px}.p5{left:27px;top:27px}.p6{right:10px;top:27px}.p7{left:10px;bottom:10px}.p8{left:27px;bottom:10px}.p9{right:10px;bottom:10px}
+.dice-result{display:flex;flex-direction:column;gap:4px}
+.dice-result strong{font:600 22px var(--font-mono);font-variant-numeric:tabular-nums}
+.dice-result span{font-size:10px;color:var(--muted)}
+.dice-zone .btn{margin-left:auto}
+.game-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:12px;margin-top:12px}
+.score-row{display:flex;align-items:center;justify-content:space-between;height:38px;border-bottom:1px solid var(--line);font-size:11px}
+.score-row:last-child{border-bottom:0}
+.score-row span{color:var(--muted)}
+.score-row strong{font-family:var(--font-mono);font-weight:500}
+.game-table td,.game-table th{font-size:11px}
+.rps-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:18px;border:1px solid var(--line);border-radius:8px;background:var(--card-soft)}
+.rps-choice{height:82px;border:1px solid var(--line);border-radius:7px;background:var(--card);font-size:12px;display:flex;align-items:center;justify-content:center;gap:8px}
+.rps-choice:hover{border-color:var(--primary);color:var(--primary)}
+.rps-choice svg{width:22px;height:22px}
+.guess-box{display:flex;gap:9px;align-items:center;margin-top:12px}
+.guess-box .field{max-width:220px}
+.guess-result{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--card-soft);font-size:12px;color:var(--text)}
+
+
+.game-window{left:50%;transform:translateX(-50%);width:var(--game-w);height:var(--game-h);top:var(--game-top)}
+.mini-wrap{flex:1;display:flex;flex-direction:column;padding:14px 16px;background:var(--card);min-height:0}
+.mini-title{font-size:17px;font-weight:600;line-height:1.3}
+.mini-sub{font-size:9px;color:var(--muted);margin-top:3px;margin-bottom:9px}
+.mini-panel{flex:1;min-height:0;border:1px solid var(--line);border-radius:8px;background:var(--card-soft);padding:13px;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.mini-foot{font-size:8px;color:var(--muted);margin-top:8px}
+.score{font:600 13px var(--font-mono);color:var(--accent);font-variant-numeric:tabular-nums;text-align:center}
+.prompt{font-size:9px;color:var(--muted);text-align:center;margin:4px auto 9px;max-width:440px;line-height:1.55}
+.choice-row{display:flex;gap:7px}
+.choice-btn{width:85.5px;height:31px;padding:0 5px;display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--card);font-size:10px;justify-content:center}
+.choice-btn:hover{background:var(--card-soft);border-color:var(--line-strong);color:var(--text)}
+.hands{display:flex;width:100%;justify-content:space-between;padding:0 83px;margin-top:16px;text-align:center;box-sizing:border-box}
+.hands .hand-label{font-size:13px;font-weight:600;line-height:1.35;color:var(--muted)}
+.hands .hand{font-size:18px;font-weight:600;margin-top:40px}
+.result{font-size:14px;font-weight:600;text-align:center;margin-top:7px}
+.detail{font-size:9px;color:var(--muted);text-align:center;margin-top:3px;max-width:440px}
+.options{display:flex;gap:7px;margin-top:7px}
+.reset{margin-top:9px}
+.dice-set{display:flex;gap:20px;margin:2px 0 9px}
+.dice-col{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:8px;color:var(--muted)}
+.die{width:54px;height:54px;border:1px solid var(--line-strong);border-radius:7px;background:var(--card);position:relative;box-shadow:var(--shadow)}
+.pip{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--text);display:none}
+.die[data-value="1"] .p4{display:block}.die[data-value="2"] .p1,.die[data-value="2"] .p9{display:block}.die[data-value="3"] .p1,.die[data-value="3"] .p5,.die[data-value="3"] .p9{display:block}.die[data-value="4"] .p1,.die[data-value="4"] .p3,.die[data-value="4"] .p7,.die[data-value="4"] .p9{display:block}.die[data-value="5"] .p1,.die[data-value="5"] .p3,.die[data-value="5"] .p5,.die[data-value="5"] .p7,.die[data-value="5"] .p9{display:block}.die[data-value="6"] .p1,.die[data-value="6"] .p3,.die[data-value="6"] .p4,.die[data-value="6"] .p6,.die[data-value="6"] .p7,.die[data-value="6"] .p9{display:block}
+.p1{left:8px;top:8px}.p2{left:23px;top:8px}.p3{right:8px;top:8px}.p4{left:8px;top:23px}.p5{left:23px;top:23px}.p6{right:8px;top:23px}.p7{left:8px;bottom:8px}.p8{left:23px;bottom:8px}.p9{right:8px;bottom:8px}
+.board{display:grid;border:1px solid var(--line-strong);background:var(--line-strong);gap:1px}
+.ttt-board{grid-template-columns:repeat(3,90px);grid-template-rows:repeat(3,90px);margin:4px 0}
+.ttt-cell{background:var(--card);display:grid;place-items:center;font:600 34px var(--font-sans);cursor:pointer;color:var(--accent)}
+.ttt-cell.o{color:var(--danger)}
+.sudoku-board{grid-template-columns:repeat(9,42px);grid-template-rows:repeat(9,42px);gap:0;border:2px solid var(--text);margin:4px 0}
+.sudoku-cell{background:var(--card);display:grid;place-items:center;font:15px var(--font-mono);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.sudoku-cell.given{font-weight:600;background:var(--card-soft)}
+.sudoku-cell.selected{background:var(--primary-soft);color:var(--primary)}
+.sudoku-cell:nth-child(3n){border-right:1px solid var(--text)}
+.sudoku-cell:nth-child(9n){border-right:0}
+.sudoku-cell:nth-child(n+19):nth-child(-n+27),.sudoku-cell:nth-child(n+46):nth-child(-n+54){border-bottom:1px solid var(--text)}
+.number-pad{display:flex;gap:4px;margin-top:3px}
+.number-pad button{width:34px;height:29px;border:1px solid var(--line);border-radius:5px;background:var(--card);font:600 12px var(--font-mono)}
+.mines-board{grid-template-columns:repeat(7,48px);grid-template-rows:repeat(7,48px);gap:2px;margin:2px 0 7px;border:0;background:transparent}
+.mine-cell{background:var(--primary);border-radius:3px;display:grid;place-items:center;color:#fff;font:600 13px var(--font-mono);cursor:pointer}
+.mine-cell.open{background:var(--card-soft);color:var(--text);border:1px solid var(--line)}
+.mine-cell.flag{background:var(--accent);color:var(--card)}
+.game-input{width:96px;height:42px;border:1px solid var(--line);border-radius:6px;background:var(--bg);text-align:center;font:600 18px var(--font-mono)}
+.game-pad{padding:2px 12px 4px;font-size:9px;color:var(--muted);line-height:1.55;align-self:flex-start}
+
+.game-window .reset{width:171px;min-width:171px;height:31px;padding:0 5px;font-size:10px;justify-content:center}
+.mini-panel{position:relative}.game-window .reset{position:absolute;bottom:45px;left:50%;transform:translateX(-50%);margin:0}
+.mini-panel{padding-top:21px}
+.score + .prompt{margin-top:10px}.score + .detail{margin-top:9px}.sudoku-info + div{margin-top:11px!important}.mini-panel > .detail:first-child{margin-top:6px}
+.score-user,.score-pet{white-space:pre}.score-user{color:var(--primary)}.score-sep{color:var(--text)}.score-pet{color:var(--danger)}
+.options{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:7px;margin:0}.options .btn{width:85.5px;min-width:85.5px;height:31px;padding:0 5px;font-size:10px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center}
+.options .continue-btn{background:var(--accent-soft);color:var(--accent);border-color:transparent}.options .continue-btn:hover{background:var(--accent-soft);color:var(--accent);border-color:transparent;opacity:.92}
+.game-window .reset{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}.game-window .reset:hover{background:var(--primary);border-color:var(--primary);color:var(--primary-ink);opacity:.92}.game-window .reset:disabled{background:var(--card-soft);border-color:var(--line);color:var(--muted);cursor:not-allowed;opacity:1}
+.options .continue-btn{border-color:var(--accent)}
+.options .continue-btn:hover{border-color:var(--accent)}
+.rps-result-group{position:absolute;left:0;right:0;bottom:96px;text-align:center;margin:0}.rps-result-group .result{width:100%;margin:0;text-align:center}.rps-result-group .detail{width:100%;max-width:440px;margin:3px auto 0;text-align:center}
+.hands .hand svg{width:40px;height:40px;display:block;margin:1px auto}
+.hands .hand svg path{fill:currentColor!important;stroke:none!important}
+.hands .hand svg.rock-line path{fill:currentColor!important;stroke:none!important}
+#petHand svg{transform:scale(1);transform-origin:center center}
+.prompt{margin:10px auto 9px}.result{margin-top:0}.score + .detail{margin-top:10px}.sudoku-info + div{margin:10px 0 9px!important}.mini-panel > .detail:first-child{margin-top:10px}
+
+/* ============================================================
+   PC 帧统一规则：滚动条隐藏，但继续保留滚动能力
+   （任何 overflow:auto / scroll 的容器都适用，包括弹窗 .mdl-body）
+   ============================================================ */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { width: 0; height: 0; display: none; }
+</style><style>
+/* WebView2 窗口适配：game-rps，视口 520x540，只显示设计稿窗口本体 */
+html,body{width:100%;height:100%;min-height:0;max-width:none;margin:0;overflow:hidden;background:var(--bg)}
+.stage{width:100%;height:100%;min-height:0;max-width:none;margin:0;overflow:hidden}
+.topbar{display:none!important}
+.window.game-window{left:0!important;top:0!important;right:auto!important;bottom:auto!important;
+  position:fixed!important;z-index:30!important;
+  transform:none!important;width:520px!important;max-width:none!important;
+  height:540px!important;box-shadow:none!important}
+.emotion-btn.active{background:var(--primary-soft);border-color:var(--primary);color:var(--primary)}
+</style>
+<script>
+window.addEventListener('error', function(e) {
+  try {
+    var msg = String(e.message || e.error || e);
+    if (window.chrome && window.chrome.webview)
+      window.chrome.webview.postMessage({type:'error', message: msg, page:'game-rps'});
+  } catch (_) {}
+});
+</script>
+</head><body data-dsh-page="game-rps"><div class="stage"><div class="workbench">
+<div class="window game-window" style="--game-w:520px;--game-h:540px;--game-top:150px"><div class="window-bar"><div class="window-title">猜拳 · 大肥鱼</div><div class="window-actions"><button class="window-action" aria-label="最小化">—</button><button class="window-action" aria-label="关闭">×</button></div></div><div class="mini-wrap"><div class="mini-title">猜拳</div><div class="mini-sub">和 大肥鱼 玩个小游戏，赢了会开心哦～</div><div class="mini-panel"><div class="score"><span class="score-user">用户  <span id="userScore">0</span>  </span><span class="score-sep">:</span><span class="score-pet">  <span id="petScore">0</span>  大肥鱼</span></div><div class="prompt">3 局 2 胜 · 选一个手势吧</div><div class="choice-row"><button class="choice-btn" data-rps="石头">石头</button><button class="choice-btn" data-rps="剪刀">剪刀</button><button class="choice-btn" data-rps="布">布</button></div><div class="hands"><div><div class="hand-label" style="color:var(--primary)">用户</div><div class="hand" id="youHand" style="color:var(--primary)">？</div></div><div><div class="hand-label" style="color:var(--danger)">大肥鱼</div><div class="hand" id="petHand" style="color:var(--danger)">？</div></div></div><div class="rps-result-group"><div class="result" id="rpsResult">出拳吧！</div><div class="detail" id="rpsDetail">我还没出手～</div></div><button class="btn reset" disabled>再来一局</button></div><div class="mini-foot">Esc 关闭 · 结果会影响心情</div></div></div></div><div class="toast" id="toast"></div></div><script>
+const root=document.documentElement;
+
+function toast(x){const t=document.getElementById('toast');if(!t)return;t.textContent=x;t.classList.add('show');clearTimeout(window._t);window._t=setTimeout(()=>t.classList.remove('show'),1500)}
+const options=['石头','剪刀','布'];
+const icons={
+  "剪刀": "<svg fill=\"currentColor\" aria-hidden=\"true\" t=\"1796660995616\" class=\"icon\" viewBox=\"0 0 1024 1024\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" p-id=\"7144\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><path d=\"M567.1 512l318.5-319.3c5-5 1.5-13.7-5.6-13.7h-90.5c-2.1 0-4.2 0.8-5.6 2.3l-273.3 274-90.2-90.5c12.5-22.1 19.7-47.6 19.7-74.8 0-83.9-68.1-152-152-152s-152 68.1-152 152 68.1 152 152 152c27.7 0 53.6-7.4 75.9-20.3l90 90.3-90.1 90.3C341.6 589.4 315.7 582 288 582c-83.9 0-152 68.1-152 152s68.1 152 152 152 152-68.1 152-152c0-27.2-7.2-52.7-19.7-74.8l90.2-90.5 273.3 274c1.5 1.5 3.5 2.3 5.6 2.3H880c7.1 0 10.7-8.6 5.6-13.7L567.1 512zM288 370c-44.1 0-80-35.9-80-80s35.9-80 80-80 80 35.9 80 80-35.9 80-80 80z m0 444c-44.1 0-80-35.9-80-80s35.9-80 80-80 80 35.9 80 80-35.9 80-80 80z\" p-id=\"7145\"></path></svg>",
+  "石头": "<svg fill=\"currentColor\" aria-hidden=\"true\" class=\"rock-line icon\" t=\"1796661283400\" class=\"icon\" viewBox=\"0 0 1024 1024\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" p-id=\"16236\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><path d=\"M891.38601614 164.69091618a107.00135538 107.00135538 0 0 0-143.60744561-19.64936492 106.94612175 106.94612175 0 0 0-161.03365678-49.29601736 107.08420583 107.08420583 0 0 0-196.36937345-8.0364936 106.95993015 106.95993015 0 0 0-177.60374667 69.84292883l-19.53889763 204.97201178a24.13709758 24.13709758 0 0 0 0.26235975 6.40710143l-53.63185755 49.46171827-0.98039699 1.15990629a147.8190101 147.8190101 0 0 0-24.28899008 44.35260723c-12.35852537 36.24707161-7.59462453 70.94760148 13.80840823 100.35951102l0.26235975 0.34521021 114.85833966 146.93527198c2.23696213 3.60399455 19.46985561 33.30588065 19.46985561 90.25175619v122.6324735A73.6540495 73.6540495 0 0 0 336.53655662 998.05596972h383.40426291a73.72309153 73.72309153 0 0 0 73.65404952-73.6402411V828.37824939c-1.29799037-19.55270605 0.45567747-75.1453576 23.3224015-100.41474465 14.85784726-12.12378243 97.6254462-88.37381268 65.16187843-260.64751377a24.85513482 24.85513482 0 0 0-0.86992972-3.24497594 106.2004677 106.2004677 0 0 0 17.9509307-49.79312008l16.33534695-171.22426206a106.32474337 106.32474337 0 0 0-24.10948077-78.36271671z m-119.88460026 22.90814926a58.68573497 58.68573497 0 0 1 95.78892789 50.81494229l-16.32153853 171.22426205a58.75477703 58.75477703 0 0 1-63.98816374 52.85858672A58.78239383 58.78239383 0 0 1 733.88731185 405.67525663c0.38663543-2.333621 0.70422882-4.6810504 0.93897177-7.05609661l17.19146824-180.32400308a58.18863228 58.18863228 0 0 1 19.48366402-30.6960915z m-123.72333775-62.78683222c1.8503267 0 3.72827022 0.08285045 5.62002216 0.26235975a58.68573497 58.68573497 0 0 1 52.84477829 63.98816374l-2.05745283 21.59635047a108.16126167 108.16126167 0 0 0-1.8503267 12.04093199L685.9859437 393.97953485c-0.23474293 2.37504622-0.34521021 4.75009243-0.41425223 7.09752183a58.67192658 58.67192658 0 0 1-115.76969462-7.82936746l21.18209823-224.35901693a58.81001065 58.81001065 0 0 1 56.79398305-44.07643907z m-155.42744305-49.08889126A58.68573497 58.68573497 0 0 1 545.14017975 139.73912252L543.16557739 161.26643095a105.80002386 105.80002386 0 0 0-1.87794352 12.13759083l-19.53889767 204.91677813a109.65256976 109.65256976 0 0 0-0.40044383 13.94649232l-2.08506964 22.09345318-102.18222092-103.43878606-0.55233632-0.55233633c-0.35901861-0.33140179-1.28418196-1.1875231-2.76168164-2.41647144L425.83553264 177.83652082a104.94390255 104.94390255 0 0 0 0-19.33177152l2.45789666-30.11613836a58.75477703 58.75477703 0 0 1 64.05720578-52.66526898z m-231.47034717 86.41301871a58.68573497 58.68573497 0 0 1 116.48773184-2.89976574l-10.0663296 123.25385186c-33.66489926-10.42534821-67.02601355-5.040069-96.83836692 15.76920221l-1.38084083 0.93897177-23.3500183 21.52730841z m560.22093033 480.04931213c-15.00973975 32.21501639-33.56824042 47.36284023-35.0457401 48.53655493l-1.38084081 0.99420539-1.60177536 1.65700898c-18.90371087 19.62174809-30.95845125 49.21316693-35.83281936 87.95956043a289.81087195 289.81087195 0 0 0-1.94698556 49.39267624v93.64862462A25.35223751 25.35223751 0 0 1 719.94081953 949.72654091H336.53655662a25.26938706 25.26938706 0 0 1-25.25557867-25.25557866v-122.67389872c0-75.94624527-25.5179384-114.22315289-28.43151253-118.32425012l-0.3314018-0.46948589-115.28640031-147.45999149c-11.62667973-16.19726285-14.01553437-34.12057674-7.30464796-54.80557226a103.63210377 103.63210377 0 0 1 15.18924904-29.12193295l124.27567407-114.60978833c17.77142139-11.93046471 36.05375389-14.4297866 55.85501131-7.63604975a88.47047153 88.47047153 0 0 1 27.94821826 16.00394514l169.37393535 171.54185545c11.29527793 11.62667973 8.76833923 20.27074329 5.96523235 24.63420029l-0.93897175 1.38084081c-11.80618903 17.49525323-27.61681646 25.62840566-48.32942881 24.85513482a90.44507392 90.44507392 0 0 1-32.2288248-7.62224135l-3.12070027-1.60177535-3.81112068-0.60756995c-17.9509307-2.87214892-76.19479662-42.12945351-119.95364229-76.87140863A24.1647144 24.1647144 0 0 0 320.0631256 518.90420412c0.99420539 0.80088767 24.85513482 19.74602377 53.57662393 39.69917366 49.77931167 34.63148784 72.54937685 43.57933637 85.17026197 46.35482643a139.28541383 139.28541383 0 0 0 46.49291052 11.04672657c21.27875708 1.15990629 40.51386975-3.14831707 57.13919324-12.60707671l-3.686845 6.54518551-0.19331771-0.12427567c2.22315372 1.38084082 54.63987137 33.14017975 49.97262939 117.37146996a24.1647144 24.1647144 0 0 0 22.78387358 25.47651318h1.38084081a24.1647144 24.1647144 0 0 0 24.09567238-22.8252988c4.99864377-89.93416281-41.06620607-137.0484517-63.10442562-154.26753675 1.25656515-1.6708174 2.48551348-3.36925162 3.686845-5.13672787a64.89951868 64.89951868 0 0 0 11.04672658-27.28541466c2.15411168-13.54604848 0.91135493-33.33349746-15.63111812-53.64566598a107.40179921 107.40179921 0 0 0 25.35223752 5.52336329q5.19196149 0.4971027 10.34249776 0.4971027a106.2004677 106.2004677 0 0 0 67.9649853-24.50992461q3.94920477-3.27259275 7.5393909-6.9042041A106.90469651 106.90469651 0 0 0 782.39624997 510.61915918q5.15053627 0.4971027 10.2320305 0.49710269a106.32474337 106.32474337 0 0 0 45.73344806-10.37011457c6.72469482 54.05991822 0.89754653 102.54123952-17.26051029 141.4395255z\" fill=\"#2c2c2c\" p-id=\"16237\"></path></svg>",
+  "布": "<svg fill=\"currentColor\" aria-hidden=\"true\" t=\"1796661041590\" class=\"icon\" viewBox=\"0 0 1024 1024\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" p-id=\"11388\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><path d=\"M468.304267 1023.90001h-0.09999c-64.393712 0-125.887706-19.498096-177.982619-56.394493-52.294893-36.996387-90.491163-88.191388-110.5892-148.085538l-0.499951-1.499854-2.199786-6.799336L49.445171 405.260424c-16.598379-48.295284 8.899131-101.490089 57.094425-118.68841l0.29997-0.09999c37.396348-12.89874 77.992384-0.19998 102.589982 28.797188l-15.998438-113.188946c-4.19959-23.897666 1.499854-49.195196 15.598477-69.493214 14.398594-20.597988 35.696514-34.296651 60.094131-38.596231 24.597598-4.39957 49.495166 1.299873 70.193146 16.098428 16.598379 11.798848 28.697198 27.997266 34.996582 46.69544l0.19998-64.793672c0-50.695049 41.995899-91.991017 93.690851-91.991017 51.294991 0 93.190899 40.896006 93.59086 91.191095l5.799434 126.987598 7.599258-43.095791c3.199688-23.997656 15.498486-45.695538 34.696611-61.094034 19.798067-15.898447 44.295674-22.997754 69.093253-20.198027l0.399961 0.09999c24.697588 3.199688 46.69544 15.798457 62.093936 35.396543 15.298506 19.598086 22.197832 44.095694 19.298115 68.793282l-0.19998 1.099893L706.980959 549.346353c-0.399961 2.999707-0.799922 6.299385-1.299873 9.799043-1.499854 10.798945-5.199492 37.696319-3.899619 48.995215 1.599844-1.299873 3.699639-3.499658 5.799433-6.999316l72.492921-131.48716 1.099893-1.599843c18.098233-25.197539 48.695245-41.995899 81.892002-44.895616 31.396934-2.799727 61.394004 7.299287 82.291964 27.597305 21.497901 20.997949 33.396739 46.395469 34.19666 73.392833 0.799922 24.897569-7.499268 50.79504-24.597597 76.892491-4.599551 7.699248-47.095401 79.192266-96.290597 153.984962C763.975393 898.912216 725.179182 933.808808 704.281223 946.507568c-33.99668 24.697588-71.393028 43.795723-111.289132 56.994434-40.296065 13.298701-82.291964 20.198028-124.787814 20.497998l0.09999-0.09999zM240.726492 800.321844c32.496826 95.490675 123.687921 159.484425 227.377795 159.584415 72.29294-0.499951 141.386193-23.297725 199.78049-65.993555l1.299873-0.999903 1.399863-0.799921c8.199199-4.799531 41.995899-31.396934 134.786837-172.383166 50.99502-77.492432 94.590763-151.285226 94.990724-151.985158l0.899912-1.399863c24.597598-37.196368 13.498682-56.194512-0.499951-69.893175-7.499268-7.299287-19.198125-10.798945-31.996875-9.699052-13.998633 1.199883-27.097354 7.799238-34.596622 17.29831l-70.893077 128.687433-0.19998 0.299971c-16.698369 28.497217-43.995704 43.795723-71.193048 39.896104-22.497803-3.199688-35.796504-18.898154-40.196074-23.997657l-0.499951-0.499951c-17.998242-20.697979-14.998535-53.694756-8.899131-98.190411 0.499951-3.399668 0.899912-6.599356 1.299873-9.499072l0.09999-0.799922 53.594766-349.765843c1.599844-15.998438-9.899033-30.597012-25.797481-32.796798-15.598477-1.699834-30.996973 10.598965-32.896787 26.397423l-0.199981 1.699834L586.992676 477.353383l-0.899912 2.599747c-6.599356 18.298213-22.697783 28.997168-40.196074 26.497412-13.298701-1.899814-29.297139-12.59877-30.896983-36.496436v-0.699932L497.801387 92.790938V91.991017c0-15.498486-13.298701-27.997266-29.59711-27.997266-16.398399 0-29.6971 12.59877-29.6971 27.997266v0.09999l-1.199883 377.963089c0.499951 18.798164-12.89874 34.596621-30.996973 36.296456-18.298213 1.699834-33.89669-11.098916-36.796406-29.897081l-54.694659-294.871204c-2.899717-15.898447-19.098135-27.297334-34.596621-24.597598h-0.099991c-7.499268 1.299873-14.098623 5.599453-18.598183 12.098819-4.599551 6.599356-6.399375 14.598574-5.099502 22.097842l0.19998 1.299873 49.095206 348.066009v2.199785c0 24.097647-14.998535 35.396543-27.897276 37.8963-12.69876 2.399766-30.597012-2.499756-38.996192-24.297628l-0.09999-0.19998-72.892882-190.281418c-5.599453-15.498486-22.997754-24.197637-37.996289-19.098135-15.198516 5.499463-23.197735 22.397813-17.898252 37.696319l0.29997 0.999902 127.587541 406.160336 2.899717 8.699151z\" p-id=\"11389\"></path></svg>"
+};
+let userScore=0,petScore=0;
+document.querySelectorAll('[data-rps]').forEach(b=>b.addEventListener('click',()=>{
+  const you=b.dataset.rps;
+  const pet=options[Math.floor(Math.random()*3)];
+  document.getElementById('youHand').innerHTML=icons[you];
+  document.getElementById('petHand').innerHTML=icons[pet];
+  document.getElementById('rpsDetail').textContent='用户出 '+you+'   ·   大肥鱼出 '+pet;
+  const result=document.getElementById('rpsResult');
+  if(you===pet){
+    result.textContent='平局！';
+    result.style.color='var(--text)';
+  }else if((you==='石头'&&pet==='剪刀')||(you==='剪刀'&&pet==='布')||(you==='布'&&pet==='石头')){
+    userScore++;
+    result.textContent='用户胜利！';
+    result.style.color='var(--primary)';
+  }else{
+    petScore++;
+    result.textContent='大肥鱼获胜！';
+    result.style.color='var(--danger)';
+  }
+  document.getElementById('userScore').textContent=userScore;
+  document.getElementById('petScore').textContent=petScore;
+}));</script>
+<script>
+(() => {
+  const post = (data) => {
+    try {
+      if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(data);
+      else console.log('[DSH]', data);
+    } catch (e) {}
+  };
+  window.addEventListener('error', (e) => post({type:'error', message: String(e.message || e.error || e)}));
+  window.addEventListener('unhandledrejection', (e) => post({type:'error', message: String(e.reason || e)}));
+  window.DSH = {
+    post,
+    applyState(state) { window.dispatchEvent(new CustomEvent('dsh-apply-state', {detail: state})); }
+  };
+  window.__dshLocalUsage = null;
+  window.__dshSelectedGpuVramMb = null;
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener('message', (ev) => {
+      let data = ev.data;
+      if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) {} }
+      window.dispatchEvent(new CustomEvent('dsh-message', {detail: data}));
+    });
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    // The design binds its switch toggles once at load.  The host rebuilds
+    // the reminder and persona lists later, so bind those inserted switches
+    // as well; otherwise a click would post the old aria-pressed value.
+    const bindDynamicSwitch = (sw) => {
+      if (!sw || sw.dataset.dshDynamicSwitch === '1') return;
+      sw.dataset.dshDynamicSwitch = '1';
+      sw.addEventListener('click', () => {
+        sw.setAttribute('aria-pressed',
+          sw.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+      });
+    };
+    new MutationObserver((records) => {
+      records.forEach((record) => {
+        record.addedNodes.forEach((node) => {
+          if (!(node instanceof Element)) return;
+          if (node.matches('.switch')) bindDynamicSwitch(node);
+          node.querySelectorAll('.switch').forEach(bindDynamicSwitch);
+        });
+      });
+    }).observe(document.body, {childList: true, subtree: true});
+    if (!document.getElementById('dsh-svc-progress-style')) {
+      const style = document.createElement('style');
+      style.id = 'dsh-svc-progress-style';
+      style.textContent =
+        '.svc-progress-track{position:absolute;left:0;right:0;bottom:0;' +
+        'height:3px;background:color-mix(in srgb,var(--success) 16%,transparent);' +
+        'pointer-events:none}' +
+        '.svc-row .svc-progress{height:3px;bottom:0;border-radius:0}';
+      document.head.appendChild(style);
+    }
+    const assignId = (el, id) => { if (el && !el.id) el.id = id; };
+    const onlineFields = document.querySelectorAll('#onlineModeSettings .field-line input');
+    assignId(onlineFields[0], 'onlineBaseUrl');
+    assignId(onlineFields[1], 'onlineModel');
+    const onlineButtons = document.querySelectorAll('#onlineModeSettings .online-actions .btn');
+    assignId(onlineButtons[1], 'testOnlineBtn');
+    const localFields = document.querySelectorAll('#localModeSettings .field-line input');
+    ['ggufPath', 'visionMainInput', 'mmprojInput'].forEach((id, i) =>
+      assignId(localFields[i], id));
+    const reminderTimeSelects = document.querySelectorAll('#fixedPane select');
+    assignId(reminderTimeSelects[0], 'reminderHour');
+    assignId(reminderTimeSelects[1], 'reminderMinute');
+    const quietTimeSelects = document.querySelectorAll('.quiet-row select');
+    ['quietStartHour', 'quietStartMinute', 'quietEndHour', 'quietEndMinute']
+      .forEach((id, i) => assignId(quietTimeSelects[i], id));
+    const cosyRow = document.getElementById('cosyDeviceRow');
+    if (cosyRow) assignId(cosyRow.querySelector('select'), 'cosyDeviceSelect');
+    const piperRow = document.getElementById('piperVoiceRow');
+    if (piperRow) assignId(piperRow.querySelector('select'), 'piperVoiceSelect');
+    const voiceEngine = document.getElementById('voiceEngineSelect');
+    if (voiceEngine && ![...voiceEngine.options].some((o) => o.textContent === 'MeloTTS')) {
+      const option = document.createElement('option');
+      option.textContent = 'MeloTTS';
+      voiceEngine.appendChild(option);
+    }
+    let meloRow = document.getElementById('meloVoiceRow');
+    if (!meloRow && piperRow) {
+      meloRow = document.createElement('div');
+      meloRow.className = 'switch-row text-row';
+      meloRow.id = 'meloVoiceRow';
+      meloRow.style.display = 'none';
+      meloRow.innerHTML =
+        '<div class="switch-copy"><strong>MeloTTS 音色</strong></div>' +
+        '<div class="row-control"><select class="field" id="melottsVoiceSelect">' +
+        '<option value="ZH_FEMALE">中文·女声（ZH_FEMALE）</option>' +
+        '<option value="EN_FEMALE">英文·女声（EN_FEMALE）</option>' +
+        '</select></div>';
+      piperRow.insertAdjacentElement('afterend', meloRow);
+    }
+    if (meloRow) {
+      const meloSelect = meloRow.querySelector('select');
+      if (meloSelect) {
+        meloSelect.id = 'melottsVoiceSelect';
+        const values = ['ZH_FEMALE', 'EN_FEMALE'];
+        [...meloSelect.options].forEach((opt, i) => {
+          if (values[i] && (!opt.value || opt.value.includes('·'))) {
+            opt.value = values[i];
+          }
+        });
+      }
+      const syncMeloRow = () => {
+        meloRow.style.display = voiceEngine && voiceEngine.value === 'MeloTTS'
+          ? 'flex' : 'none';
+      };
+      if (voiceEngine) {
+        voiceEngine.addEventListener('change', syncMeloRow);
+      }
+      syncMeloRow();
+    }
+    const voiceEngineStatus = document.querySelector(
+      '#voiceSettings .field-line .status');
+    assignId(voiceEngineStatus, 'voiceEngineStatus');
+    if (voiceEngineStatus) {
+      voiceEngineStatus.innerHTML =
+        '<span class="dot muted"></span>正在读取语音状态…';
+      voiceEngineStatus.style.color = 'var(--muted)';
+    }
+    const localFieldButtons = document.querySelectorAll('#localModeSettings .field-line .btn');
+    localFieldButtons.forEach((btn, i) => {
+      if (!btn.dataset.field) btn.dataset.field = i % 2 === 0 ? 'browse' : 'clear';
+    });
+    document.querySelectorAll('#localModeSettings .btn').forEach((btn) => {
+      const text = (btn.textContent || '').trim();
+      if (text === '准备运行时') assignId(btn, 'prepareRuntimeBtn');
+      else if (text === '应用资源') assignId(btn, 'applyComputeBtn');
+    });
+    const bar = document.querySelector('.window-bar');
+    if (bar) {
+      bar.addEventListener('mousedown', (ev) => {
+        if (ev.target.closest && ev.target.closest('.window-action')) return;
+        if (document.querySelector('.mdl-overlay.open')) return;
+        post({type:'window', op:'drag'});
+      });
+    }
+    document.querySelectorAll('.window-action').forEach((btn, i) => {
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        post({type:'window', op: btn.getAttribute('aria-label') === '关闭' || i === 1 ? 'close' : 'minimize'});
+      });
+    });
+    const pageOf = (el) => {
+      const sec = el.closest && el.closest('.page-section');
+      return (sec && sec.dataset.page) || document.body.dataset.dshPage
+        || document.body.dataset.page || '';
+    };
+    document.addEventListener('click', (ev) => {
+      const t = ev.target;
+      const sw = t.closest && t.closest('.switch');
+      if (sw) {
+        setTimeout(() => post({type: 'switch', id: sw.id || '',
+          label: (sw.getAttribute('aria-label')
+            || (sw.closest('.switch-row, .switch-box') &&
+                sw.closest('.switch-row, .switch-box').querySelector('.switch-copy strong')
+                ? sw.closest('.switch-row, .switch-box').querySelector('.switch-copy strong').textContent.trim()
+                : '')).trim(),
+          value: sw.getAttribute('aria-pressed') === 'true',
+          page: pageOf(sw),
+          kind: sw.classList.contains('persona-switch') ? 'persona' : '',
+          rid: (sw.closest('[data-rid]') || {dataset:{}}).dataset.rid || ''}), 0);
+        return;
+      }
+      const nav = t.closest && t.closest('.nav-item');
+      if (nav) {
+        setTimeout(() => post({type: 'page', page: nav.dataset.target || ''}), 0);
+        return;
+      }
+      const btn = t.closest && t.closest('button, [role="button"]');
+      if (btn && !btn.classList.contains('window-action')) {
+        const input = btn.closest('.field-line, .status-row')
+          ? btn.closest('.field-line, .status-row').querySelector('input, textarea') : null;
+        post({type: 'click', id: btn.id || '',
+          label: (btn.textContent || '').trim().slice(0, 80),
+          page: pageOf(btn),
+          rid: (btn.closest('[data-rid]') || {dataset:{}}).dataset.rid || '',
+          value: input ? input.value : ''});
+      }
+    });
+    const sliderPayload = (el) => ({
+      type: 'slider', id: el.id || '', out: el.dataset.out || '',
+      label: (el.closest('.switch-row, .slider-row') &&
+        el.closest('.switch-row, .slider-row').querySelector('.switch-copy strong')
+        ? el.closest('.switch-row, .slider-row').querySelector('.switch-copy strong').textContent.trim() : ''),
+      value: el.value, page: pageOf(el)
+    });
+    const sliderQueue = new WeakMap();
+    const queueSlider = (el) => {
+      let state = sliderQueue.get(el);
+      if (!state) {
+        state = {active: false, dirty: false};
+        sliderQueue.set(el, state);
+      }
+      state.dirty = true;
+      if (state.active) return;
+      const tick = () => {
+        if (!state.dirty) { state.active = false; return; }
+        state.dirty = false;
+        state.active = true;
+        // Sliders fire dozens of input events per second.  Updating the
+        // label locally stays instant; backend work is capped to ~12 Hz and
+        // still receives the final value on release.
+        post(sliderPayload(el));
+        setTimeout(tick, 80);
+      };
+      tick();
+    };
+    document.addEventListener('input', (ev) => {
+      const el = ev.target;
+      if (!el || !el.matches || window.__DSH_APPLYING) return;
+      if (el.matches('input[type="range"]')) {
+        queueSlider(el);
+        if (el.closest && el.closest('#localModeSettings')) {
+          updateVramAllocation();
+        }
+      }
+    });
+    document.addEventListener('change', (ev) => {
+      const el = ev.target;
+      if (!el || !el.matches || window.__DSH_APPLYING) return;
+      if (el.matches('input[type="range"]')) {
+        post(sliderPayload(el));
+      }
+      if (el.matches('select, input, textarea')) {
+        post({type: 'change', id: el.id || '', value: el.value,
+          page: pageOf(el),
+          label: (el.closest('.switch-row, .field-line') &&
+            el.closest('.switch-row, .field-line').querySelector('.switch-copy strong')
+            ? el.closest('.switch-row, .field-line').querySelector('.switch-copy strong').textContent.trim() : '')});
+      }
+    });
+    const updateVramAllocation = () => {
+      const root = document.getElementById('localModeSettings');
+      if (!root) return;
+      const accel = document.getElementById('gpuAccelSwitch');
+      const gpuOn = !accel || accel.getAttribute('aria-pressed') === 'true';
+      const readRange = (out) => {
+        const el = root.querySelector('input[data-out="' + out + '"]');
+        return el ? Number(el.value) || 0 : 0;
+      };
+      const capMb = gpuOn ? readRange('gpuMemOut') : readRange('memoryOut');
+      const capGb = Math.round(capMb / 1024 * 10) / 10;
+      const capText = (Number.isInteger(capGb) ? String(capGb)
+        : capGb.toFixed(1)) + ' GB';
+      const usage = window.__dshLocalUsage;
+      const hasUsage = !!(usage && typeof usage === 'object' &&
+        Number.isFinite(Number(usage.textBytes)) &&
+        Number.isFinite(Number(usage.visionBytes)));
+      const textBytes = hasUsage ? Math.max(0, Number(usage.textBytes)) : null;
+      const visionBytes = hasUsage
+        ? Math.max(0, Number(usage.visionBytes)) : null;
+      const totalBytes = hasUsage ? textBytes + visionBytes : null;
+      const fmtUsage = (bytes) => {
+        if (bytes == null) return '—';
+        const value = Math.round(bytes / 1073741824 * 10) / 10;
+        return Number.isFinite(value) ? value.toFixed(1) : '—';
+      };
+      const pctOf = (bytes) => {
+        if (bytes == null || !(capMb > 0)) return null;
+        return bytes / 1048576 / capMb * 100;
+      };
+      root.querySelectorAll('.vram-line').forEach((line) => {
+        let bytes = null;
+        if (line.classList.contains('is-text')) bytes = textBytes;
+        else if (line.classList.contains('is-vision')) bytes = visionBytes;
+        else return;
+        const b = line.querySelector('.vv b');
+        if (b) b.textContent = fmtUsage(bytes);
+        const em = line.querySelector('.vv em');
+        if (em) em.textContent = ' / ' + capText + ' 分配';
+        const pct = pctOf(bytes);
+        const fill = line.querySelector('.vfill');
+        if (fill) fill.style.width =
+          (pct == null ? 0 : Math.min(100, Math.max(0, pct))).toFixed(1) + '%';
+        line.classList.toggle('is-warn', !!(pct != null && pct > 100));
+      });
+      root.querySelectorAll('.vram-line .vk').forEach((el) => {
+        el.textContent = gpuOn ? '显存占用' : '内存占用';
+      });
+      const leg = root.querySelector('.vram-leg');
+      const capEl = leg ? leg.querySelector('.cap') : null;
+      const totalPct = pctOf(totalBytes);
+      if (leg) {
+        const legend = [...leg.querySelectorAll('span')]
+          .filter((el) => !el.classList.contains('cap'));
+        const setLegend = (el, label, bytes) => {
+          if (!el) return;
+          const dot = el.querySelector('i');
+          el.textContent = '';
+          if (dot) el.appendChild(dot);
+          el.appendChild(document.createTextNode(
+            label + ' ' + (bytes == null ? '—' : fmtUsage(bytes) + ' GB')));
+        };
+        setLegend(legend[0], '文案模型', textBytes);
+        setLegend(legend[1], '视觉主模型 + mmproj', visionBytes);
+      }
+      if (capEl) {
+        if (totalPct == null) {
+          capEl.innerHTML = '<b>—</b> · — / ' + capText;
+        } else {
+          capEl.innerHTML = '<b>' + Math.round(totalPct) + '%</b> · ' +
+            fmtUsage(totalBytes) + ' / ' + capText;
+        }
+      }
+      const totalBox = root.querySelector('.vram-total');
+      if (totalBox) {
+        totalBox.classList.remove('is-ok', 'is-warn', 'is-danger');
+        const fill = totalBox.querySelector('.vbar .vfill');
+        if (totalPct == null) {
+          if (fill) fill.style.width = '0%';
+        } else {
+          if (fill) fill.style.width =
+            Math.min(100, Math.max(0, totalPct)).toFixed(1) + '%';
+          totalBox.classList.add(totalPct > 90 ? 'is-danger'
+            : (totalPct >= 70 ? 'is-warn' : 'is-ok'));
+        }
+      }
+      const tag = root.querySelector('.vram-tag');
+      if (tag) {
+        tag.classList.toggle('on', gpuOn);
+        tag.classList.toggle('off', !gpuOn);
+        tag.innerHTML = '<i></i>' + (gpuOn ? 'GPU 已开启' : 'GPU 未开启');
+      }
+      const vramMb = Number(window.__dshSelectedGpuVramMb) || 0;
+      const totalText = vramMb >= 1024
+        ? String(Math.max(1, Math.round(vramMb / 1024))) + ' GB' : '';
+      const gpuTotal = (gpuOn && totalText)
+        ? ' / 所选显卡共 ' + totalText : '';
+      root.querySelectorAll('.note').forEach((note) => {
+        const text = note.textContent || '';
+        if (text.indexOf('计算资源分配') < 0 ||
+            text.indexOf('当前分配') < 0) return;
+        note.textContent = gpuOn
+          ? '占用按「计算资源分配」中的分配量计算（当前分配 ' + capText +
+            gpuTotal + '），不是按模型文件大小；显示「显存」表示已开启 GPU 加速，关闭后此处改为「内存占用」。'
+          : '占用按「计算资源分配」中的分配量计算（当前分配 ' + capText +
+            '），不是按模型文件大小；显示「内存」表示未开启 GPU 加速，开启后此处改为「显存占用」。';
+      });
+    };
+    window.__dshUpdateVramAllocation = updateVramAllocation;
+    const applyLocalUsage = (data) => {
+      const bytes = (value) => {
+        const num = Number(value);
+        return Number.isFinite(num) && num >= 0 ? num : 0;
+      };
+      window.__dshLocalUsage = {
+        textBytes: bytes(data && data.text_bytes),
+        visionBytes: bytes(data && data.vision_bytes),
+      };
+      updateVramAllocation();
+    };
+    const applyVoiceStatus = (data) => {
+      const el = document.getElementById('voiceEngineStatus');
+      if (!el) return;
+      const severity = data && data.severity;
+      const dotClass = severity === 'error' ? 'dot danger'
+        : (severity === 'warn' ? 'dot warn' : 'dot');
+      el.innerHTML = '<span class="' + dotClass + '"></span>' +
+        esc((data && data.text) || '');
+      el.style.color = severity === 'error' ? 'var(--danger)'
+        : (severity === 'warn' ? 'var(--warning)' : '');
+    };
+    const syncDerivedSwitchUi = () => {
+      const switchOn = (selector) => {
+        const el = document.querySelector(selector);
+        return !!(el && el.getAttribute('aria-pressed') === 'true');
+      };
+      const setModuleBadge = (id, on) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('off', !on);
+        el.innerHTML = on ? '<span class="dot"></span>已启用'
+          : '<span class="dot muted"></span>已停用';
+      };
+      const bubbleSwitch = '.switch[aria-label="显示气泡文案"]';
+      if (document.querySelector(bubbleSwitch)) {
+        setModuleBadge('bubbleModuleStatus', switchOn(bubbleSwitch));
+      }
+      const actionSwitch = '.switch[aria-label="自动动作"]';
+      if (document.querySelector(actionSwitch)) {
+        setModuleBadge('actionModuleStatus', switchOn(actionSwitch));
+      }
+      const voiceSwitch = '.switch[aria-label="宠物语音"]';
+      if (document.querySelector(voiceSwitch)) {
+        setModuleBadge('voiceStatus', switchOn(voiceSwitch));
+      }
+      const longSwitch = document.getElementById('longMemorySwitch');
+      if (longSwitch) {
+        const on = longSwitch.getAttribute('aria-pressed') === 'true';
+        const status = document.getElementById('longMemoryStatus');
+        if (status) {
+          status.classList.remove('tone-green', 'tone-gray');
+          status.classList.add(on ? 'tone-green' : 'tone-gray');
+          status.innerHTML = on ? '<span class="dot"></span>已启用'
+            : '<span class="dot muted"></span>已停用';
+        }
+        const body = document.getElementById('longMemorySettings');
+        if (body) body.style.display = on ? 'block' : 'none';
+      }
+      const pSwitch = document.getElementById('proactiveSwitch');
+      const tSwitch = document.getElementById('trialSwitch');
+      if (pSwitch && tSwitch) {
+        const p = pSwitch.getAttribute('aria-pressed') === 'true';
+        const t = tSwitch.getAttribute('aria-pressed') === 'true';
+        const body = document.getElementById('proactiveSettings');
+        if (body) body.style.display = (p || t) ? 'block' : 'none';
+      }
+    };
+    const applyControls = (controls) => {
+      window.__DSH_APPLYING = true;
+      try {
+        Object.keys(controls || {}).forEach((key) => {
+          const el = key.indexOf('css:') === 0
+            ? document.querySelector(key.slice(4))
+            : (key[0] === '#' || key[0] === '.')
+              ? document.querySelector(key) : document.getElementById(key);
+          if (!el) return;
+          const value = controls[key];
+          if (el.classList.contains('switch')) {
+            el.setAttribute('aria-pressed', value ? 'true' : 'false');
+            if (el.id === 'gpuAccelSwitch') {
+              const row = document.getElementById('gpuMemRow');
+              if (row) row.style.display = value ? 'flex' : 'none';
+            }
+            const label = el.getAttribute('aria-label') || '';
+            const moduleId = {'显示气泡文案': 'bubbleModuleBody',
+              '自动动作': 'actionModuleBody', '宠物语音': 'voiceSettings'}[label];
+            if (moduleId) {
+              const moduleEl = document.getElementById(moduleId);
+              if (moduleEl) moduleEl.style.display = value ? '' : 'none';
+            }
+          } else if (el.matches('input[type="checkbox"]')) {
+            el.checked = !!value;
+          } else if (el.matches('input, select, textarea')) {
+            // Never overwrite a field the user is actively editing.  Page
+            // state can arrive while a chat reply is being processed; the
+            // focused input belongs to the user until they finish and save.
+            if (el === document.activeElement) return;
+            el.value = value;
+            el.dispatchEvent(new Event('input', {bubbles: true}));
+            el.dispatchEvent(new Event('change', {bubbles: true}));
+          } else if ('textContent' in el) { el.textContent = value; }
+        });
+        if (window.__dshSyncCustomSelects) window.__dshSyncCustomSelects();
+        syncDerivedSwitchUi();
+        updateVramAllocation();
+      } finally { window.__DSH_APPLYING = false; }
+    };
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => (
+      {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+    const applyStats = (data) => {
+      const lines = [...document.querySelectorAll('.page-section[data-page="overview"] .stat-line')];
+      [data.hunger, data.mood].forEach((raw, i) => {
+        const line = lines[i]; if (!line) return;
+        const v = Math.max(0, Math.min(100, Number(raw) || 0));
+        const value = line.querySelector('.value');
+        const bar = line.querySelector('.bar-track span');
+        if (value) value.textContent = Math.round(v) + ' / 100';
+        if (bar) bar.style.width = v + '%';
+      });
+    };
+    const applyEmotion = (label) => {
+      document.querySelectorAll('.emotion-btn').forEach((btn) => {
+        const on = !!label && btn.textContent.trim() === label;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+    const applyReminders = (items) => {
+      const body = document.querySelector('.page-section[data-page="overview"] .reminder-panel .panel-body');
+      if (!body) return;
+      const list = Array.isArray(items) ? items : [];
+      body.innerHTML = list.length ? list.map((r) => (
+        '<div class="reminder-row" data-rid="' + esc(r.id) + '">' +
+        '<div class="reminder-copy"><strong>' + esc(r.title) + '</strong><span>' + esc(r.mode) + '</span></div>' +
+        '<button class="reminder-delete" data-rid="' + esc(r.id) + '">删除</button>' +
+        '<button class="switch" aria-pressed="' + (r.enabled ? 'true' : 'false') +
+        '" aria-label="启用提醒" data-rid="' + esc(r.id) + '"></button></div>'
+      )).join('') : '<div class="note">暂无提醒</div>';
+    };
+    const applyVersion = (version) => {
+      if (!version) return;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (node.nodeValue && node.nodeValue.indexOf('v1.9.7') >= 0)
+          node.nodeValue = node.nodeValue.replace(/v1\.9\.7/g, version);
+      }
+    };
+    const applyMemoryList = (items, stats) => {
+      const box = document.getElementById('memoryList');
+      const panel = document.querySelector('.memory-panel');
+      const statsLine = panel ? Array.from(panel.querySelectorAll('.status'))
+        .find((el) => (el.textContent || '').includes('已记住')) : null;
+      if (statsLine && stats) {
+        const count = Math.max(0, Number(stats.count) || 0);
+        const daily = Math.max(0, Number(stats.daily) || 0);
+        const hits = Math.max(0, Number(stats.hits) || 0);
+        statsLine.innerHTML = '<span class="dot"></span>已记住 ' + count +
+          ' 条 · 今天学习 ' + daily + ' 条 · 命中 ' + hits + ' 次';
+      }
+      if (!box) return;
+      const list = Array.isArray(items) ? items : [];
+      if (!list.length) {
+        box.innerHTML = '<div class="note">还没有记住的内容；聊聊你的名字、喜好或近况试试。</div>';
+        return;
+      }
+      box.innerHTML = list.map((m) => (
+        '<div class="memory-row" data-rid="' + esc(m.id) + '">' +
+        '<span class="text">' + esc(m.text) + '</span>' +
+        '<span class="badge">' + esc(m.source) + '</span>' +
+        '<span style="color:var(--muted)">' + esc(m.date) + '</span>' +
+        '<button class="memory-delete" data-rid="' + esc(m.id) + '">删除</button></div>'
+      )).join('');
+    };
+    const applyProactiveState = (data) => {
+      const status = document.getElementById('proactiveStatus');
+      if (status && data && data.status_label != null) {
+        const dot = data.status_dot ? 'dot ' + data.status_dot : 'dot';
+        status.innerHTML = '<span class="' + esc(dot) + '"></span>' +
+          esc(data.status_label);
+      }
+      const note = document.getElementById('proactiveModeNote');
+      if (note && data && data.note) {
+        note.textContent = data.note;
+        if (data.note_class) note.className = data.note_class;
+      }
+      const panel = document.querySelector('.proactive-panel');
+      const body = panel ? panel.querySelector('.panel-body') : null;
+      if (!body) return;
+      body.querySelectorAll('.record-row').forEach((row) => row.remove());
+      let box = document.getElementById('proactiveRecords');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'proactiveRecords';
+        body.appendChild(box);
+      }
+      const records = Array.isArray(data && data.records) ? data.records : [];
+      if (!records.length) {
+        box.innerHTML = '<div class="note">还没有记录。</div>';
+        return;
+      }
+      box.innerHTML = records.map((row) => (
+        '<div class="record-row"><span class="time">' + esc(row.time) +
+        '</span><span>' + esc(row.text) + '</span></div>'
+      )).join('');
+    };
+    const controlPerms = [['launch', '启动'], ['focus', '切换'],
+      ['close', '关闭'], ['media', '媒体'], ['volume', '音量']];
+    const applyControlList = (items) => {
+      const box = document.getElementById('controlList');
+      if (!box) return;
+      const list = Array.isArray(items) ? items : [];
+      const count = document.getElementById('whitelistCount');
+      if (count) count.textContent = String(list.length);
+      if (!list.length) {
+        box.innerHTML = '<div class="note">还没有白名单程序。点击右上角“添加程序”。</div>';
+        return;
+      }
+      box.innerHTML = list.map((e) => {
+        const perms = new Set(e.perms || []);
+        const chips = controlPerms.map(([key, label]) =>
+          '<span class="perm' + (perms.has(key) ? ' on' : '') + '">' + label + '</span>').join('');
+        return '<div class="control-row" data-rid="' + esc(e.index) + '" data-name="' + esc(e.name) +
+          '" data-path="' + esc(e.exe) + '"><div class="control-icon">' +
+          (e.icon ? '<img src="' + esc(e.icon) + '" alt="">' :
+            esc((e.name || '?').slice(0, 2).toUpperCase())) + '</div>' +
+          '<div class="control-copy"><div class="control-name"><strong>' + esc(e.name) + '</strong>' +
+          (e.available ? '' : '<span class="badge danger">文件不存在</span>') +
+          '<span class="badge success">已允许</span><span class="control-perms">' + chips + '</span></div>' +
+          '<div class="control-path" title="' + esc(e.exe) + '">' + esc(e.exe) + '</div></div>' +
+          '<div class="control-actions"><button class="btn btn-sm" data-edit>编辑</button>' +
+          '<button class="btn btn-sm danger" data-remove>移除</button></div></div>';
+      }).join('');
+    };
+    const applyControlDialog = (data) => {
+      const overlay = document.getElementById('programDialog');
+      if (!overlay) return;
+      window.__DSH_EDITING = !!(data && data.editing);
+      const title = document.getElementById('programDialogTitle');
+      if (title) title.textContent = window.__DSH_EDITING ? '编辑程序' : '添加程序';
+      const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value == null ? '' : value; };
+      set('programName', data && data.name);
+      set('programAlias', data && data.alias);
+      set('programPath', data && data.path);
+      const perms = new Set((data && data.perms) || []);
+      [['permLaunch', 'launch'], ['permFocus', 'focus'], ['permClose', 'close'],
+       ['permMedia', 'media'], ['permVolume', 'volume']].forEach(([id, key]) => {
+        const el = document.getElementById(id); if (el) el.checked = perms.has(key);
+      });
+      overlay.classList.add('open');
+      overlay.setAttribute('aria-hidden', 'false');
+    };
+    const applyPersonas = (data) => {
+      const body = document.querySelector('.persona-panel .panel-body');
+      if (!body) return;
+      const list = Array.isArray(data.items) ? data.items : [];
+      const active = data.active || '';
+      const out = [];
+      out.push('<div class="persona-row" data-rid="__default__"><span class="name">默认人设</span>' +
+        (!active ? '<span class="badge accent">使用中</span>' : '') +
+        '<button class="btn btn-sm">预览</button>' +
+        '<button class="switch persona-switch" id="personaSwitchDefault" aria-pressed="' +
+        (!active ? 'true' : 'false') + '" aria-label="使用默认人设"></button></div>');
+      list.forEach((p) => {
+        const on = active === p.id;
+        out.push('<div class="persona-row" data-rid="' + esc(p.id) + '"><span class="name">' +
+          esc(p.name) + '</span>' + (on ? '<span class="badge accent">使用中</span>' : '') +
+          '<span class="tiny">' + esc(p.created) + '</span>' +
+          '<button class="btn btn-sm">编辑</button>' +
+          '<button class="btn btn-sm" style="color:var(--danger)">删除</button>' +
+          '<button class="switch persona-switch" aria-pressed="' + (on ? 'true' : 'false') +
+          '" aria-label="' + esc(p.name) + '"></button></div>');
+      });
+      body.innerHTML = out.join('');
+    };
+    const applyPersonaDialog = (data) => {
+      const modal = document.querySelector('.persona-modal');
+      if (modal) modal.style.display = 'flex';
+      window.__DSH_PERSONA_EDITING = !!(data && data.editing);
+      const title = document.querySelector('.pd-head strong');
+      if (title) title.textContent = window.__DSH_PERSONA_EDITING ? '编辑人设' : '添加人设';
+      const name = document.getElementById('personaName');
+      const detail = document.getElementById('personaDetail');
+      if (name) name.value = (data && data.name) || '';
+      if (detail) detail.value = (data && data.detail) || '';
+    };
+    const applyPersonaPreview = (data) => {
+      const modal = document.querySelector('.persona-modal');
+      if (modal) modal.style.display = 'flex';
+      const title = document.querySelector('.pd-head strong');
+      const name = document.querySelector('.pd-name');
+      const detail = document.querySelector('.pd-text');
+      if (title) title.textContent = (data && data.title) || '人设预览';
+      if (name) name.textContent = (data && data.name) || '';
+      if (detail) {
+        detail.textContent = (data && data.detail) || '';
+        window.__DSH_PERSONA_PREVIEW_EDITABLE = !!(data && data.editable);
+        if (window.__DSH_PERSONA_PREVIEW_EDITABLE) detail.contentEditable = 'true';
+      }
+    };
+    const applyModelStatus = (data) => {
+      const setStatus = (id, text, on) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = '<span class="dot' + (on ? '' : ' muted') + '"></span>' + esc(text || '');
+      };
+      if (data.network != null)
+        setStatus('networkStatus', data.network ? '已启用' : '未启用', !!data.network);
+      if (data.online != null)
+        setStatus('onlineModeStatus', data.onlineText || '', !!data.online);
+      if (data.local != null)
+        setStatus('localModeStatus', data.localText || '', !!data.local);
+      const onlineSet = document.getElementById('onlineModeSettings');
+      if (onlineSet) onlineSet.style.display = data.onlineMode ? '' : 'none';
+      const localSet = document.getElementById('localModeSettings');
+      if (localSet) localSet.style.display = data.localMode ? '' : 'none';
+    };
+    const applyOnlineResult = (data) => {
+      const el = document.querySelector('#onlineModeSettings .online-actions .status');
+      if (el) {
+        el.textContent = (data && data.text) || '';
+        el.style.color = data && data.ok ? 'var(--accent)' : 'var(--danger)';
+      }
+      const testBtn = document.getElementById('testOnlineBtn');
+      if (testBtn) testBtn.disabled = /正在测试/.test(String((data && data.text) || ''));
+    };
+    const applyLocalStatus = (text, loading) => {
+      const el = document.querySelector('#localModeSettings .status strong');
+      if (el) el.textContent = text || '';
+      applyLocalModelProgress(!!loading);
+    };
+    let modelProgressActive = false;
+    let modelProgressPct = 0;
+    let modelProgressTimer = null;
+    let modelProgressFinish = null;
+    const modelProgressFields = () => Array.from(
+      document.querySelectorAll('.model-name-field'));
+    const activeModelProgressFields = () => modelProgressFields().filter((field) => {
+      const input = field.querySelector('input');
+      return !!(input && input.value.trim());
+    });
+    const paintModelProgress = (pct) => {
+      activeModelProgressFields().forEach((field) => {
+        const bar = field.querySelector('[data-model-progress]');
+        if (!bar) return;
+        bar.hidden = false;
+        bar.style.width = pct + '%';
+        field.classList.add('is-loading');
+      });
+    };
+    const hideModelProgress = () => {
+      modelProgressFields().forEach((field) => {
+        const bar = field.querySelector('[data-model-progress]');
+        if (bar) { bar.hidden = true; bar.style.width = '0%'; }
+        field.classList.remove('is-loading');
+      });
+    };
+    const finishModelProgress = () => {
+      if (!modelProgressActive) return;
+      modelProgressActive = false;
+      if (modelProgressTimer) {
+        clearInterval(modelProgressTimer); modelProgressTimer = null;
+      }
+      paintModelProgress(100);
+      if (modelProgressFinish) clearTimeout(modelProgressFinish);
+      modelProgressFinish = setTimeout(() => {
+        modelProgressFinish = null;
+        hideModelProgress();
+      }, 360);
+    };
+    const startModelProgress = () => {
+      if (modelProgressActive) return;
+      if (modelProgressFinish) {
+        clearTimeout(modelProgressFinish); modelProgressFinish = null;
+      }
+      modelProgressActive = true;
+      modelProgressPct = 0;
+      paintModelProgress(0);
+      modelProgressTimer = setInterval(() => {
+        modelProgressPct = Math.min(92, modelProgressPct + 7);
+        paintModelProgress(modelProgressPct);
+      }, 220);
+    };
+    const applyLocalModelProgress = (loading) => {
+      if (loading) startModelProgress();
+      else finishModelProgress();
+    };
+    let modelModal = null;
+    let modelItems = [];
+    const modelStateLabels = {missing: '未下载', downloading: '下载中',
+      downloaded: '已下载'};
+    function ensureModelModal() {
+      if (modelModal) return modelModal;
+      modelModal = document.createElement('div');
+      modelModal.className = 'mdl-overlay';
+      modelModal.id = 'realModelDownloadModal';
+      modelModal.setAttribute('aria-hidden', 'true');
+      modelModal.innerHTML =
+        '<div class="mdl-modal" role="dialog" aria-modal="true" aria-labelledby="realMdlTitle">' +
+        '<div class="mdl-head"><div><div class="mdl-title" id="realMdlTitle">下载模型</div>' +
+        '<div class="mdl-sub">勾选需要的模型，可同时下载多个；下载后在本地模式中加载。</div></div>' +
+        '<button class="mdl-close" id="realMdlClose" aria-label="关闭">×</button></div>' +
+        '<div class="mdl-body" id="realMdlBody"></div>' +
+        '<div class="mdl-foot"><div class="mdl-selected"><span>已选 ' +
+        '<b id="realMdlCount">0</b> 个 · <span id="realMdlTotal">0 GB</span></span>' +
+        '<span class="mdl-dest">保存至 models\\文案模型 / models\\视觉模型，缺少目录会自动创建</span></div>' +
+        '<div class="mdl-actions"><button class="btn" id="realMdlCancel">取消</button>' +
+        '<button class="btn btn-primary mdl-download" id="realMdlDownload" disabled>开始下载</button>' +
+        '</div></div></div></div>';
+      document.body.appendChild(modelModal);
+      const close = (ev) => {
+        if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+        modelModal.classList.remove('open');
+        modelModal.setAttribute('aria-hidden', 'true');
+      };
+      modelModal.querySelector('#realMdlClose').addEventListener('click', close);
+      modelModal.querySelector('#realMdlCancel').addEventListener('click', close);
+      modelModal.addEventListener('click', (ev) => {
+        if (ev.target === modelModal) close(ev);
+      });
+      modelModal.querySelector('#realMdlDownload').addEventListener('click', (ev) => {
+        ev.preventDefault(); ev.stopPropagation();
+        const ids = [...modelModal.querySelectorAll(
+          '.mdl-row[data-state="missing"] .mdl-check:checked')].map((box) => {
+            const row = box.closest('.mdl-row');
+            return row ? (row.dataset.id || '') : '';
+          }).filter(Boolean);
+        if (!ids.length) return;
+        close();
+        post({type: 'model-download', ids});
+      });
+      modelModal.addEventListener('change', (ev) => {
+        if (ev.target && ev.target.classList && ev.target.classList.contains('mdl-check')) {
+          ev.stopPropagation();
+          updateModelFooter();
+        }
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && modelModal &&
+            modelModal.classList.contains('open')) {
+          ev.stopImmediatePropagation();
+          close(ev);
+        }
+      }, true);
+      return modelModal;
+    }
+    function updateModelFooter() {
+      if (!modelModal) return;
+      const boxes = [...modelModal.querySelectorAll(
+        '.mdl-row[data-state="missing"] .mdl-check:checked')];
+      const total = boxes.reduce((sum, box) => {
+        const row = box.closest('.mdl-row');
+        return sum + Number((row && row.dataset.size) || 0);
+      }, 0);
+      const count = modelModal.querySelector('#realMdlCount');
+      const totalEl = modelModal.querySelector('#realMdlTotal');
+      const button = modelModal.querySelector('#realMdlDownload');
+      if (count) count.textContent = String(boxes.length);
+      if (totalEl) totalEl.textContent = total.toFixed(2) + ' GB';
+      if (button) button.disabled = boxes.length === 0;
+    }
+    function renderModelCatalog(data) {
+      if (!data) return;
+      ensureModelModal();
+      const groups = Array.isArray(data.groups) ? data.groups : [];
+      modelItems = Array.isArray(data.items) ? data.items : [];
+      const body = modelModal.querySelector('#realMdlBody');
+      if (!body) return;
+      const states = {missing: '未下载', downloading: '下载中', downloaded: '已下载'};
+      let html = '';
+      if (!groups.length) {
+        html += '<div class="note">当前没有可显示的模型信息。</div>';
+      } else {
+        groups.forEach((group) => {
+          const items = Array.isArray(group.items) ? group.items : [];
+          const totalGb = Number(group.size_gb ||
+            items.reduce((sum, it) => sum + Number(it.size_gb || 0), 0));
+          html += '<div class="mdl-group"><div class="mdl-group-head"><div>' +
+            '<strong>' + esc(group.title || '') + '</strong><span>' +
+            esc(group.subtitle || '') + '</span></div>' +
+            '<span class="mdl-group-meta">' +
+            (Number(group.count || items.length)) + ' 个 · 约 ' +
+            totalGb.toFixed(2) + ' GB</span></div>';
+          items.forEach((it) => {
+            const state = String(it.state || 'missing');
+            const disabled = state !== 'missing';
+            const checked = state === 'downloaded' ? ' checked' : '';
+            html += '<label class="mdl-row is-' + esc(state) + '" data-state="' +
+              esc(state) + '" data-id="' + esc(it.id || '') + '" data-size="' +
+              esc(it.size_gb == null ? 0 : it.size_gb) + '">' +
+              '<input class="mdl-check" type="checkbox"' + checked +
+              (disabled ? ' disabled' : '') + '>' +
+              '<span class="mdl-copy"><strong>' + esc(it.name || '') + '</strong>' +
+              '<span>' + esc(it.desc || '') + '</span></span>' +
+              '<span class="mdl-size">' + esc(it.size || '') + '</span>' +
+              '<span class="mdl-state">' + esc(states[state] || state) +
+              '</span></label>';
+          });
+          html += '</div>';
+        });
+      }
+      body.innerHTML = html;
+      updateModelFooter();
+      if (!data.refresh) {
+        modelModal.classList.add('open');
+        modelModal.setAttribute('aria-hidden', 'false');
+      }
+    }
+    function openModelModal() {
+      ensureModelModal();
+      const body = modelModal.querySelector('#realMdlBody');
+      if (body) body.innerHTML = '<div class="note" style="margin:12px 2px">正在读取模型信息…</div>';
+      updateModelFooter();
+      modelModal.classList.add('open');
+      modelModal.setAttribute('aria-hidden', 'false');
+      post({type: 'model-catalog-open'});
+    }
+    const applyServices = (data) => {
+      const panel = document.getElementById('svcPanel');
+      if (!panel) return;
+      const body = panel.querySelector('.panel-body');
+      if (!body) return;
+      const items = Array.isArray(data.items) ? data.items : [];
+      const anchor = body.querySelector('.svc-all') || body.querySelector('.note');
+      // Update the existing rows in place.  The host polls this panel, and
+      // replacing a row between mousedown and mouseup would swallow a real
+      // click; the action button must stay the same DOM node.
+      const rows = new Map();
+      body.querySelectorAll('.svc-row[data-svc]').forEach((row) => {
+        rows.set(row.dataset.svc, row);
+      });
+      const keep = new Set();
+      items.forEach((r) => {
+        const key = String(r.key || '');
+        if (!key) return;
+        keep.add(key);
+        let row = rows.get(key) || null;
+        if (!row) {
+          row = document.createElement('div');
+          row.className = 'svc-row';
+          row.dataset.svc = key;
+          row.innerHTML =
+            '<div class="svc-copy"><strong></strong><span></span></div>' +
+            '<span class="svc-badge idle" data-badge></span>' +
+            '<button class="btn btn-sm" type="button" data-act></button>' +
+            '<span class="svc-progress" data-prog></span>';
+          if (anchor && anchor.parentNode === body) body.insertBefore(row, anchor);
+          else body.appendChild(row);
+        }
+        const cls = r.state === 'ready' ? 'on'
+          : (r.state === 'undeployed' ? 'off' : 'idle');
+        const pct = Math.max(0, Math.min(99, Number(r.percent) || 0));
+        const showBar = r.state === 'deploying' || r.state === 'loading';
+        const nameEl = row.querySelector('.svc-copy strong');
+        if (nameEl) nameEl.textContent = r.name == null ? '' : String(r.name);
+        const descEl = row.querySelector('.svc-copy > span');
+        if (descEl) descEl.textContent = r.desc == null ? '' : String(r.desc);
+        const badge = row.querySelector('[data-badge]');
+        if (badge) {
+          badge.textContent = r.badge == null ? '' : String(r.badge);
+          badge.className = 'svc-badge ' + cls;
+        }
+        const btn = row.querySelector('[data-act]');
+        if (btn) {
+          btn.textContent = r.action == null ? '' : String(r.action);
+          btn.onclick = null;
+        }
+        const prog = row.querySelector('[data-prog]');
+        let track = row.querySelector('[data-prog-track]');
+        if (showBar && !track) {
+          track = document.createElement('span');
+          track.className = 'svc-progress-track';
+          track.setAttribute('data-prog-track', '');
+          if (prog) row.insertBefore(track, prog);
+          else row.appendChild(track);
+        } else if (!showBar && track) {
+          track.remove();
+        }
+        if (prog) {
+          prog.style.width = pct + '%';
+          prog.style.display = showBar ? '' : 'none';
+        }
+      });
+      rows.forEach((row, key) => {
+        if (!keep.has(key)) row.remove();
+      });
+      const count = document.getElementById('svcCount');
+      if (count) count.textContent = (data.ready || 0) + ' 个已就绪';
+      const pending = Number(data.pending || 0);
+      const pendingText = document.getElementById('svcPendingText');
+      if (pendingText) pendingText.textContent = '待部署 ' + pending + ' 个';
+      const deployAll = document.getElementById('svcDeployAll');
+      if (deployAll) deployAll.style.display = pending > 0 ? '' : 'none';
+    };
+    const applyLocalHardware = (data) => {
+      const range = (out) => document.querySelector('#localModeSettings input[data-out="' + out + '"]');
+      const limits = data.limits || {};
+      const setRange = (out, min, max, step) => {
+        const el = range(out);
+        if (!el) return;
+        if (min != null) el.min = min;
+        if (max != null) el.max = max;
+        if (step != null) el.step = step;
+      };
+      if (limits.cpu_max) setRange('cpuCoreOut', 1, limits.cpu_max, 1);
+      if (limits.ram_max) setRange('memoryOut', 1024, limits.ram_max, 512);
+      if (limits.gpu_max) setRange('gpuMemOut', 1024, limits.gpu_max, 512);
+      const devices = Array.isArray(data.devices) ? data.devices : [];
+      const pickRow = document.querySelector('.gpu-pick');
+      const pickNote = pickRow ? pickRow.nextElementSibling : null;
+      if (pickRow) pickRow.style.display = devices.length ? '' : 'none';
+      if (pickNote && pickNote.classList && pickNote.classList.contains('note')) {
+        pickNote.style.display = devices.length ? '' : 'none';
+      }
+      const select = document.getElementById('gpuSelect');
+      if (select) {
+        const opts = devices.map((d) => {
+          const gb = Math.max(1, Math.round((Number(d.vram_mb) || 0) / 1024));
+          return '<option value="' + esc(d.index) + '">' + esc(d.name) + ' · ' + gb + ' GB</option>';
+        });
+        select.innerHTML = opts.join('');
+        if (devices.length) {
+          const wanted = Number(data.selected);
+          const match = devices.find((d) => Number(d.index) === wanted);
+          select.value = String(match ? match.index : devices[0].index);
+        }
+      }
+      const toggle = document.getElementById('gpuAccelSwitch');
+      const row = document.getElementById('gpuMemRow');
+      const memory = range('gpuMemOut');
+      if (toggle) {
+        const hasGpu = devices.length > 0;
+        toggle.disabled = !hasGpu;
+        if (hasGpu) {
+          toggle.removeAttribute('aria-disabled');
+        } else {
+          toggle.setAttribute('aria-disabled', 'true');
+          toggle.setAttribute('aria-pressed', 'false');
+        }
+        if (!toggle.dataset.dshGpuSwitchBound) {
+          toggle.dataset.dshGpuSwitchBound = '1';
+          toggle.addEventListener('click', () => {
+            if (toggle.disabled) return;
+            const on = toggle.getAttribute('aria-pressed') === 'true';
+            const mem = range('gpuMemOut');
+            const gpuRow = document.getElementById('gpuMemRow');
+            if (!on) {
+              if (mem) {
+                const current = Number(mem.value) || 0;
+                if (current > 0) window.__dshGpuMemLast = current;
+              }
+              if (gpuRow) gpuRow.style.display = 'none';
+              updateVramAllocation();
+              return;
+            }
+            if (mem) {
+              const min = Number(mem.min) || 0;
+              const max = Number(mem.max) || 0;
+              let value = Number(window.__dshGpuMemLast) || 0;
+              if (value < min) value = Math.min(4096, Math.max(min, max));
+              if (max && value > max) value = max;
+              if (value > 0) {
+                mem.value = String(value);
+                mem.dispatchEvent(new Event('input', {bubbles: true}));
+              }
+            }
+            if (gpuRow) gpuRow.style.display = 'flex';
+            updateVramAllocation();
+          });
+        }
+        if (row) {
+          row.style.display = (hasGpu &&
+            toggle.getAttribute('aria-pressed') === 'true') ? 'flex' : 'none';
+        }
+        if (hasGpu && memory &&
+            toggle.getAttribute('aria-pressed') === 'true') {
+          const current = Number(memory.value) || 0;
+          if (current > 0) window.__dshGpuMemLast = current;
+        }
+      }
+      if (memory && !memory.dataset.dshGpuMemBound) {
+        memory.dataset.dshGpuMemBound = '1';
+        memory.addEventListener('input', (event) => {
+          if (!event.isTrusted) return;
+          const value = Number(memory.value) || 0;
+          if (value > 0) window.__dshGpuMemLast = value;
+        });
+      }
+      const note = document.getElementById('gpuAccelNote');
+      if (note) {
+        note.textContent = devices.length
+          ? (data.gpu_note || '已检测到独立显卡') : '未检测到独立显卡';
+      }
+      let pickedIndex = Number(data.selected);
+      if (!Number.isFinite(pickedIndex) && select && select.value !== '') {
+        pickedIndex = Number(select.value);
+      }
+      let selectedVramMb = Number(data.selected_vram_mb);
+      if (!Number.isFinite(selectedVramMb) || selectedVramMb <= 0) {
+        const picked = devices.find((d) => Number(d.index) === pickedIndex);
+        selectedVramMb = Number(picked && picked.vram_mb) || 0;
+      }
+      window.__dshSelectedGpuVramMb =
+        selectedVramMb > 0 ? selectedVramMb : null;
+      document.body.dataset.gpu = devices.length ? 'true' : 'false';
+      const info = document.querySelector('#localModeSettings .hw-info');
+      if (info && data.summary) {
+        info.innerHTML = String(data.summary).split('\n').map(esc).join('<br>');
+      }
+      if (window.__dshSyncCustomSelects) window.__dshSyncCustomSelects();
+      updateVramAllocation();
+    };
+    const applyComputeInfo = (text) => {
+      const el = document.querySelector('#localModeSettings .compute-info .status');
+      if (el) el.innerHTML = '<span class="dot"></span>' + esc(text || '');
+    };
+    const applyReminderDialog = (data) => {
+      const modal = document.getElementById('reminderModal');
+      if (modal) modal.style.display = 'grid';
+      const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value == null ? '' : value; };
+      set('reminderName', (data && data.name) || '');
+      set('reminderContent', (data && data.content) || '');
+      set('reminderInterval', (data && data.interval) || '每 60 分钟');
+      set('reminderHour', (data && data.hour) || '09');
+      set('reminderMinute', (data && data.minute) || '00');
+      const mode = (data && data.mode) === 'fixed' ? 'fixed' : 'interval';
+      document.querySelectorAll('.reminder-dialog .segmented button').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+      });
+      const ip = document.getElementById('intervalPane');
+      const fp = document.getElementById('fixedPane');
+      if (ip) ip.style.display = mode === 'interval' ? '' : 'none';
+      if (fp) fp.style.display = mode === 'fixed' ? '' : 'none';
+      if (window.__dshSyncCustomSelects) window.__dshSyncCustomSelects();
+    };
+    const applyGpuDialog = (data) => {
+      const overlay = document.querySelector('.gpu-overlay');
+      if (overlay) overlay.style.display = 'grid';
+      const strongs = document.querySelectorAll('.gpu-modal .gpu-swap strong');
+      if (strongs[0]) strongs[0].textContent = (data && data.current) || '';
+      if (strongs[1]) strongs[1].textContent = (data && data.target) || '';
+      const check = document.querySelector('.gpu-modal .gpu-check');
+      if (check) check.textContent = (data && data.precheck) || '';
+    };
+    const applyGpuProgress = (text) => {
+      const check = document.querySelector('.gpu-modal .gpu-check');
+      if (check) check.textContent = text || '';
+    };
+    const applyLinkState = (data) => {
+      const enabled = !!(data && data.enabled);
+      const serviceOn = !!(data && data.service);
+      const status = document.getElementById('linkModeStatus');
+      if (status) {
+        status.innerHTML = '<span class="dot' + (enabled && serviceOn ? '' : ' muted') + '"></span>' +
+          esc((data && data.status) || (enabled ? '已启用' : '未启用'));
+      }
+      const sw = document.getElementById('linkModeSwitch');
+      if (sw) {
+        sw.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+        sw.disabled = false;
+        sw.removeAttribute('aria-disabled');
+      }
+      const settings = document.getElementById('linkModeSettings');
+      if (settings) settings.style.display = enabled ? '' : 'none';
+      const devices = Array.isArray(data && data.devices) ? data.devices : [];
+      let box = document.getElementById('linkDeviceList');
+      if (!box && settings) {
+        box = document.createElement('div');
+        box.id = 'linkDeviceList';
+        const note = document.getElementById('linkEmptyNote');
+        if (note) settings.insertBefore(box, note);
+        else {
+          const row = settings.querySelector('.button-row');
+          if (row) settings.insertBefore(box, row);
+          else settings.appendChild(box);
+        }
+      }
+      if (box) {
+        const phoneIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg>';
+        const rows = new Map();
+        box.querySelectorAll('.link-dev[data-device-key]').forEach((row) => {
+          rows.set(row.dataset.deviceKey || '', row);
+        });
+        const keep = new Set();
+        devices.forEach((d) => {
+          const safeId = String(d.id || '').replace(/[^A-Za-z0-9_-]/g, '');
+          if (!safeId) return;
+          keep.add(safeId);
+          let row = rows.get(safeId) || null;
+          if (!row) {
+            row = document.createElement('div');
+            row.className = 'link-dev';
+            row.dataset.deviceKey = safeId;
+            row.innerHTML = '<span class="link-dev-icon">' + phoneIcon +
+              '</span><div class="link-dev-copy"><strong></strong><span></span></div>' +
+              '<span class="link-dev-badge"><i></i></span>' +
+              '<button class="link-dev-x" type="button"></button>';
+            box.appendChild(row);
+          }
+          const platform = [d.platform || 'Android', d.platformVersion || '']
+            .filter(Boolean).join(' ');
+          const metaParts = [];
+          if (platform) metaParts.push(platform);
+          if (d.ip) metaParts.push(d.ip);
+          metaParts.push('同一 WiFi');
+          const active = !!d.active;
+          const title = row.querySelector('.link-dev-copy strong');
+          if (title) title.textContent = d.name == null ? '手机' : String(d.name);
+          const detail = row.querySelector('.link-dev-copy > span');
+          if (detail) detail.textContent = metaParts.join(' · ');
+          const badge = row.querySelector('.link-dev-badge');
+          if (badge) {
+            badge.className = 'link-dev-badge' + (active ? '' : ' off');
+            badge.innerHTML = '<i></i>' + (active ? '活跃' : '离线');
+          }
+          const button = row.querySelector('.link-dev-x');
+          if (button) {
+            button.id = 'link-unlink-' + safeId;
+            button.textContent = '解除关联';
+          }
+        });
+        rows.forEach((row, key) => {
+          if (!keep.has(key)) row.remove();
+        });
+      }
+      const note = document.getElementById('linkEmptyNote');
+      if (note) note.style.display = devices.length ? 'none' : '';
+    };
+    const applyActionRanges = (selected) => {
+      const set = new Set(Array.isArray(selected) ? selected.map(String) : []);
+      document.querySelectorAll('.range-card').forEach((btn) => {
+        btn.classList.toggle('on', set.has((btn.textContent || '').trim()));
+      });
+    };
+    const applyToast = (text) => {
+      const el = document.getElementById('toast'); if (!el) return;
+      el.textContent = text || '';
+      el.classList.add('show');
+      clearTimeout(window.__dshToastTimer);
+      window.__dshToastTimer = setTimeout(() => el.classList.remove('show'), 1600);
+    };
+    window.addEventListener('dsh-message', (ev) => {
+      const data = ev.detail;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'state') applyControls(data.controls || {});
+      else if (data.type === 'stats') applyStats(data);
+      else if (data.type === 'emotion') applyEmotion(data.label || '');
+      else if (data.type === 'reminders') applyReminders(data.items);
+      else if (data.type === 'version') applyVersion(data.version);
+      else if (data.type === 'toast') applyToast(data.text);
+      else if (data.type === 'memory') applyMemoryList(data.items, data.stats);
+      else if (data.type === 'control-list') applyControlList(data.items);
+      else if (data.type === 'control-dialog') applyControlDialog(data);
+      else if (data.type === 'personas') applyPersonas(data);
+      else if (data.type === 'persona-dialog') applyPersonaDialog(data);
+      else if (data.type === 'persona-preview') applyPersonaPreview(data);
+      else if (data.type === 'model-status') applyModelStatus(data);
+      else if (data.type === 'online-result') applyOnlineResult(data);
+      else if (data.type === 'local-status') applyLocalStatus(data.text, data.loading);
+      else if (data.type === 'model-catalog') renderModelCatalog(data);
+      else if (data.type === 'services') applyServices(data);
+      else if (data.type === 'local-hardware') applyLocalHardware(data);
+      else if (data.type === 'local-usage') applyLocalUsage(data);
+      else if (data.type === 'compute-info') applyComputeInfo(data.text);
+      else if (data.type === 'reminder-dialog') applyReminderDialog(data);
+      else if (data.type === 'gpu-dialog') applyGpuDialog(data);
+    else if (data.type === 'gpu-progress') applyGpuProgress(data.text);
+    else if (data.type === 'link-state') applyLinkState(data);
+    else if (data.type === 'proactive-state') applyProactiveState(data);
+    else if (data.type === 'action-ranges') applyActionRanges(data.selected);
+    else if (data.type === 'voice-status') applyVoiceStatus(data);
+  });
+    document.addEventListener('click', (ev) => {
+      const save = ev.target.closest && ev.target.closest('#programDialogSave');
+      if (save) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        const val = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+        const perms = [];
+        [['permLaunch', 'launch'], ['permFocus', 'focus'], ['permClose', 'close'],
+         ['permMedia', 'media'], ['permVolume', 'volume']].forEach(([id, key]) => {
+          const el = document.getElementById(id); if (el && el.checked) perms.push(key);
+        });
+        post({type: 'control-save', name: val('programName'), alias: val('programAlias'),
+          path: val('programPath'), perms, editing: !!window.__DSH_EDITING});
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('#programDialogCancel, #programDialogClose')) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        post({type: 'dialog-cancel', dialog: 'control'});
+        return;
+      }
+      const remSave = ev.target.closest && ev.target.closest('#reminderSave');
+      if (remSave) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        const val = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+        const activeMode = document.querySelector('.reminder-dialog .segmented button.active');
+        post({type: 'reminder-save',
+          name: val('reminderName'), content: val('reminderContent'),
+          mode: activeMode ? (activeMode.dataset.mode || 'interval') : 'interval',
+          interval: val('reminderInterval'),
+          hour: val('reminderHour'), minute: val('reminderMinute')});
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('#reminderCancel, #reminderClose')) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        post({type: 'dialog-cancel', dialog: 'reminder'});
+        return;
+      }
+      if (ev.target.id === 'reminderModal') {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        post({type: 'dialog-cancel', dialog: 'reminder'});
+        return;
+      }
+      const gpuBtn = ev.target.closest && ev.target.closest('.gpu-overlay .btn');
+      if (gpuBtn) {
+        const text = (gpuBtn.textContent || '').trim();
+        if (text.indexOf('切换') >= 0) post({type: 'gpu-confirm'});
+        else post({type: 'dialog-cancel', dialog: 'gpu'});
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('.control-path-row .btn')) {
+        post({type: 'browse-control'});
+        return;
+      }
+      if (ev.target.classList && ev.target.classList.contains('control-dialog-overlay')) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        post({type: 'dialog-cancel', dialog: 'control'});
+        return;
+      }
+      const pbtn = ev.target.closest && ev.target.closest('.persona-dialog .pd-foot button, .persona-dialog [data-close-persona]');
+      if (pbtn) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        const txt = (pbtn.textContent || '').trim();
+        const previewPage = !!document.querySelector('.persona-dialog.preview');
+        if (txt === '保存') {
+          if (previewPage) {
+            const detailEl = document.querySelector('.pd-text');
+            post({type: 'persona-preview-save',
+              detail: detailEl ? detailEl.innerText : ''});
+          } else {
+            const nameEl = document.getElementById('personaName');
+            const detailEl = document.getElementById('personaDetail');
+            post({type: 'persona-save',
+              name: nameEl ? nameEl.value : '',
+              detail: detailEl ? detailEl.value : '',
+              editing: !!window.__DSH_PERSONA_EDITING});
+          }
+        } else {
+          post({type: 'dialog-cancel', dialog: 'persona'});
+        }
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('#saveOnlineBtn, #testOnlineBtn')) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        const val = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+        post({type: ev.target.closest('#saveOnlineBtn') ? 'online-save' : 'online-test',
+          base: val('onlineBaseUrl'), model: val('onlineModel'), key: val('onlineApiKey')});
+        return;
+      }
+      const localField = ev.target.closest && ev.target.closest('#localModeSettings .field-line .btn');
+      if (localField && localField.dataset.field) {
+        const input = localField.closest('.field-line').querySelector('input');
+        post({type: 'local-field', action: localField.dataset.field,
+          field: input ? input.id : ''});
+        return;
+      }
+      const modelOpen = ev.target.closest && ev.target.closest('#downloadModelBtn');
+      if (modelOpen) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        openModelModal();
+        return;
+      }
+      const localAction = ev.target.closest && ev.target.closest(
+        '#loadModelBtn, #unloadModelBtn, #downloadModelBtn, #prepareRuntimeBtn, #applyComputeBtn');
+      if (localAction) {
+        const ggufEl = document.getElementById('ggufPath');
+        const visionEl = document.getElementById('visionMainInput');
+        const mmEl = document.getElementById('mmprojInput');
+        const paths = {gguf: ggufEl ? ggufEl.value : '',
+          vision: visionEl ? visionEl.value : '',
+          mmproj: mmEl ? mmEl.value : ''};
+        if (localAction.id === 'applyComputeBtn') {
+          const readOut = (out) => {
+            const el = document.querySelector('#localModeSettings input[data-out="' + out + '"]');
+            return el ? el.value : '';
+          };
+          const accel = document.getElementById('gpuAccelSwitch');
+          const gpu = accel && accel.getAttribute('aria-pressed') === 'true'
+            ? readOut('gpuMemOut') : '0';
+          post({type: 'local-action', action: 'apply-compute',
+            cpu: readOut('cpuCoreOut'), memory: readOut('memoryOut'), gpu, ...paths});
+        } else {
+          post({type: 'local-action', action: localAction.id, ...paths});
+        }
+        return;
+      }
+      const serviceBtn = ev.target.closest && ev.target.closest('#svcPanel .svc-row .btn');
+      if (serviceBtn) {
+        const row = serviceBtn.closest('.svc-row');
+        post({type: 'service-action', key: row ? (row.dataset.svc || '') : '',
+          label: (serviceBtn.textContent || '').trim()});
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('#svcDeployBtn')) {
+        post({type: 'service-deploy-all'});
+        return;
+      }
+      const remove = ev.target.closest && ev.target.closest('#controlList [data-remove]');
+      if (remove) {
+        const row = remove.closest('.control-row');
+        const nm = row ? (row.dataset.name || '') : '';
+        if (!window.confirm('不再允许聊天控制“' + nm + '”？')) {
+          ev.preventDefault(); ev.stopImmediatePropagation();
+        }
+      }
+    }, true);
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape') return;
+      if (document.getElementById('programDialog')) {
+        post({type: 'dialog-cancel', dialog: 'control'});
+      } else if (document.getElementById('reminderModal')) {
+        post({type: 'dialog-cancel', dialog: 'reminder'});
+      }
+    });
+    document.querySelectorAll('.reminder-dialog .segmented button').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const mode = btn.dataset.mode === 'fixed' ? 'fixed' : 'interval';
+        document.querySelectorAll('.reminder-dialog .segmented button').forEach((other) => {
+          other.classList.toggle('active', other === btn);
+        });
+        const ip = document.getElementById('intervalPane');
+        const fp = document.getElementById('fixedPane');
+        if (ip) ip.style.display = mode === 'interval' ? '' : 'none';
+        if (fp) fp.style.display = mode === 'fixed' ? '' : 'none';
+      });
+    });
+    const legacyModelModal = document.getElementById('modelDownloadModal');
+    if (legacyModelModal) legacyModelModal.remove();
+    // Design-draft records must never be shown as the user's data.  The
+    // settings window is filled by the host after it reports ready, so remove
+    // the mock rows here and keep the live modules empty until real state
+    // arrives.
+    if (document.querySelector('.settings-window')) {
+      const dropSamples = (selector) => {
+        document.querySelectorAll(selector).forEach((node) => node.remove());
+      };
+      dropSamples('.reminder-panel .panel-body .reminder-row');
+      dropSamples('#memoryList .memory-row');
+      dropSamples('.persona-panel .panel-body .persona-row');
+      dropSamples('#controlList .control-row');
+      dropSamples('.proactive-panel .record-row');
+      dropSamples('#svcPanel .panel-body .svc-row[data-svc]');
+      dropSamples('.link-dev');
+      dropSamples('#visionPairOptions option');
+      // Remove example URLs / model paths and the example GPU names.  The
+      // host fills these from the real config immediately after "ready".
+      ['onlineBaseUrl', 'onlineModel', 'onlineApiKey', 'ggufPath',
+       'visionMainInput', 'mmprojInput'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+      setText('whitelistCount', '0');
+      setText('svcCount', '0 个已就绪');
+      setText('svcPendingText', '待部署 0 个');
+      const deployAll = document.getElementById('svcDeployAll');
+      if (deployAll) deployAll.style.display = 'none';
+      const legacyDeployAll = document.getElementById('svcDeployBtn');
+      if (legacyDeployAll) legacyDeployAll.onclick = null;
+      // GPU names along with the example picker must not masquerade as real
+      // hardware.  The host fills this row once its background probe reports.
+      const gpuSelect = document.getElementById('gpuSelect');
+      if (gpuSelect) gpuSelect.innerHTML = '';
+      const gpuPick = document.querySelector('.gpu-pick');
+      if (gpuPick) gpuPick.style.display = 'none';
+      const gpuNote = gpuPick ? gpuPick.nextElementSibling : null;
+      if (gpuNote && gpuNote.classList && gpuNote.classList.contains('note')) {
+        gpuNote.style.display = 'none';
+      }
+      const gpuAccel = document.getElementById('gpuAccelSwitch');
+      if (gpuAccel) gpuAccel.disabled = true;
+      const memStats = Array.from(
+        document.querySelectorAll('.memory-panel .status')
+      ).find((el) => (el.textContent || '').includes('已记住'));
+      if (memStats) {
+        memStats.innerHTML = '<span class="dot"></span>' +
+          '已记住 0 条 · 今天学习 0 条 · 命中 0 次';
+      }
+      window.__dshLocalUsage = null;
+      window.__dshSelectedGpuVramMb = null;
+      if (document.getElementById('localModeSettings')) {
+        updateVramAllocation();
+      }
+    }
+    window.DSH.applyControls = applyControls;
+    post({type:'ready', page: document.body.dataset.dshPage || ''});
+  });
+})();
+</script>
+<script>
+(() => {
+  const sliderSteps = {
+    scaleOut: 5, bubbleOut: 5, secondsOut: 5, actionOut: 5, volumeOut: 5,
+    rateOut: 1, halfOut: 1, dailyOut: 1, recallOut: 1,
+    intervalOut: 5, cooldownOut: 5, chanceOut: 5, bonusOut: 5,
+    maxbonusOut: 5, cpuCoreOut: 1, memoryOut: 512, gpuMemOut: 512,
+  };
+  let menu = null;
+  let activeWrapper = null;
+
+  function setupSliderRules() {
+    document.querySelectorAll('input[type="range"][data-out]').forEach((el) => {
+      const step = sliderSteps[el.dataset.out];
+      if (step != null && el.step !== String(step)) el.step = String(step);
+      if (el.dataset.out !== 'rateOut') return;
+      const out = document.getElementById('rateOut');
+      const format = () => {
+        if (!out) return;
+        const value = Number(el.value) || 0;
+        out.textContent = (value >= 0 ? '+' : '') + String(value);
+      };
+      el.addEventListener('input', format);
+      format();
+    });
+  }
+
+  function ensureMenu() {
+    if (menu) return menu;
+    menu = document.createElement('div');
+    menu.id = 'dsh-select-menu';
+    menu.className = 'dropdown-panel custom-portal';
+    menu.setAttribute('role', 'listbox');
+    menu.style.display = 'none';
+    menu.style.zIndex = '1200';
+    document.body.appendChild(menu);
+    return menu;
+  }
+
+  function syncOne(wrapper) {
+    const select = wrapper.querySelector('select');
+    const trigger = wrapper.querySelector(':scope > .custom-select-trigger');
+    if (!select || !trigger) return;
+    const label = trigger.querySelector('span');
+    if (label) {
+      const option = select.selectedIndex >= 0
+        ? select.options[select.selectedIndex] : null;
+      label.textContent = option ? option.textContent : '';
+    }
+    trigger.setAttribute('aria-expanded',
+      menu && menu.style.display === 'block' && activeWrapper === wrapper
+        ? 'true' : 'false');
+  }
+
+  function closeMenu() {
+    if (menu) menu.style.display = 'none';
+    if (activeWrapper) {
+      const trigger = activeWrapper.querySelector(':scope > .custom-select-trigger');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    }
+    activeWrapper = null;
+  }
+
+  function openMenu(wrapper) {
+    const select = wrapper.querySelector('select');
+    const trigger = wrapper.querySelector(':scope > .custom-select-trigger');
+    if (!select || !trigger) return;
+    if (activeWrapper === wrapper && menu && menu.style.display === 'block') {
+      closeMenu();
+      return;
+    }
+    closeMenu();
+    const panel = ensureMenu();
+    panel.textContent = '';
+    Array.from(select.options).forEach((option, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'dropdown-option' +
+        (index === select.selectedIndex ? ' selected' : '');
+      button.setAttribute('role', 'option');
+      const text = document.createElement('span');
+      text.textContent = option.textContent;
+      const tick = document.createElement('span');
+      tick.className = 'tick';
+      tick.textContent = '✓';
+      button.appendChild(text);
+      button.appendChild(tick);
+      button.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        select.selectedIndex = index;
+        select.dispatchEvent(new Event('input', {bubbles: true}));
+        select.dispatchEvent(new Event('change', {bubbles: true}));
+        syncOne(wrapper);
+        closeMenu();
+      });
+      panel.appendChild(button);
+    });
+    const rect = trigger.getBoundingClientRect();
+    panel.style.width = rect.width + 'px';
+    panel.style.left = rect.left + 'px';
+    panel.style.maxHeight = '222px';
+    panel.style.display = 'block';
+    const height = Math.min(panel.offsetHeight, 222);
+    const below = rect.bottom + 4;
+    panel.style.top = (below + height > window.innerHeight - 8
+      ? Math.max(8, rect.top - height - 4) : below) + 'px';
+    activeWrapper = wrapper;
+    trigger.setAttribute('aria-expanded', 'true');
+  }
+
+  function syncAll() {
+    document.querySelectorAll('.custom-select').forEach(syncOne);
+  }
+
+  function initCustomSelects() {
+    document.querySelectorAll('.custom-select').forEach((wrapper) => {
+      const select = wrapper.querySelector('select');
+      if (!select) return;
+      if (!wrapper.dataset.dshCustomSelect) {
+        wrapper.querySelectorAll(':scope > .custom-select-trigger')
+          .forEach((old) => old.remove());
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'custom-select-trigger';
+        trigger.setAttribute('aria-haspopup', 'listbox');
+        trigger.setAttribute('aria-expanded', 'false');
+        const label = document.createElement('span');
+        const chev = document.createElement('span');
+        chev.className = 'chev';
+        chev.textContent = '▾';
+        trigger.appendChild(label);
+        trigger.appendChild(chev);
+        trigger.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          openMenu(wrapper);
+        });
+        wrapper.appendChild(trigger);
+        select.addEventListener('change', () => syncOne(wrapper));
+        new MutationObserver(() => syncOne(wrapper)).observe(select, {
+          childList: true, subtree: true, characterData: true,
+        });
+        wrapper.dataset.dshCustomSelect = '1';
+      }
+      syncOne(wrapper);
+    });
+  }
+
+  window.__dshSyncCustomSelects = syncAll;
+  function init() {
+    setupSliderRules();
+    initCustomSelects();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script><!-- dsh-resize:start -->
+<style id="dsh-resize-style">
+.dsh-resize-grip{position:fixed;z-index:2147483000;background:transparent;touch-action:none}
+.dsh-resize-grip.n{top:0;left:12px;right:12px;height:6px;cursor:ns-resize}
+.dsh-resize-grip.s{bottom:0;left:12px;right:12px;height:6px;cursor:ns-resize}
+.dsh-resize-grip.w{left:0;top:12px;bottom:12px;width:6px;cursor:ew-resize}
+.dsh-resize-grip.e{right:0;top:12px;bottom:12px;width:6px;cursor:ew-resize}
+.dsh-resize-grip.nw{left:0;top:0;width:14px;height:14px;cursor:nwse-resize}
+.dsh-resize-grip.ne{right:0;top:0;width:14px;height:14px;cursor:nesw-resize}
+.dsh-resize-grip.sw{left:0;bottom:0;width:14px;height:14px;cursor:nesw-resize}
+.dsh-resize-grip.se{right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize}
+html body .window.settings-window{width:100vw!important;height:100vh!important;
+  min-width:0!important;max-width:none!important;min-height:0!important;
+  max-height:none!important;left:0!important;top:0!important;transform:none!important}
+html body .window.chat-window{width:100vw!important;height:100vh!important;
+  min-width:0!important;max-width:none!important;min-height:0!important;
+  max-height:none!important}
+</style>
+<script id="dsh-resize-script">
+(function(){
+  if (window.__dshResizeInstalled) return;
+  window.__dshResizeInstalled = true;
+  const post = (payload) => { try {
+    if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(payload);
+  } catch (e) {} };
+  const edges = [["n",6],["s",6],["w",6],["e",6],
+    ["nw",14],["ne",14],["sw",14],["se",14]];
+  edges.forEach(([edge]) => {
+    const grip = document.createElement("div");
+    grip.className = "dsh-resize-grip " + edge;
+    grip.addEventListener("mousedown", (ev) => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      post({type:"window", op:"resizeStart", edge});
+    });
+    grip.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    document.body.appendChild(grip);
+  });
+  const meta = document.querySelector('meta[name="viewport"]');
+  const match = meta
+    ? /width=(\d+)[,;]\s*height=(\d+)/i.exec(meta.content || "") : null;
+  const designW = match ? Number(match[1]) : 0;
+  const designH = match ? Number(match[2]) : 0;
+  const page = (document.body && document.body.dataset
+    && document.body.dataset.dshPage) || "";
+  const gameWindow = document.querySelector(".window.game-window");
+  const wechatWrap = document.querySelector(
+    'body[data-dsh-page^="wechat-reply"] .wrap');
+  const pickerApp = (document.title || "").indexOf("选择微信窗口") >= 0
+    ? document.querySelector(".app") : null;
+  const dialogSelectors = {
+    "settings-gpu-switch": ".gpu-modal",
+    "settings-control-add": ".control-dialog",
+    "settings-persona-add": ".persona-dialog",
+    "settings-persona-preview": ".persona-dialog",
+    "settings-reminder": ".reminder-dialog",
+    "settings-pair-qr": ".link-modal",
+    "settings-pair-confirm": ".link-modal"
+  };
+  const dialog = dialogSelectors[page]
+    ? document.querySelector(dialogSelectors[page]) : null;
+  function fitToViewport(el, w, h, setSize) {
+    if (!el || !w || !h) return;
+    const scale = Math.min(window.innerWidth / w, window.innerHeight / h);
+    const left = Math.max(0, (window.innerWidth - w * scale) / 2);
+    const top = Math.max(0, (window.innerHeight - h * scale) / 2);
+    if (setSize) {
+      el.style.setProperty("width", w + "px", "important");
+      el.style.setProperty("height", h + "px", "important");
+    }
+    el.style.setProperty("position", "fixed", "important");
+    el.style.setProperty("left", left + "px", "important");
+    el.style.setProperty("top", top + "px", "important");
+    el.style.setProperty("transform-origin", "0 0", "important");
+    el.style.setProperty("transform", "scale(" + scale + ")", "important");
+  }
+  function fitDialog(el, w, h) {
+    if (!el || !w || !h) return;
+    const scale = Math.min(window.innerWidth / w, window.innerHeight / h);
+    el.style.setProperty("transform-origin", "center center", "important");
+    el.style.setProperty("transform", "scale(" + scale + ")", "important");
+  }
+  function applyLayout() {
+    if (gameWindow) {
+      fitToViewport(gameWindow, designW || gameWindow.offsetWidth,
+        designH || gameWindow.offsetHeight, true);
+    } else if (wechatWrap) {
+      fitToViewport(wechatWrap, designW || 900, designH || 480, true);
+    } else if (pickerApp) {
+      fitToViewport(pickerApp, designW || 560, designH || 400, true);
+    } else if (dialog) {
+      fitDialog(dialog, designW || 960, designH || 740);
+    }
+  }
+  window.addEventListener("resize", applyLayout);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyLayout);
+  }
+  applyLayout();
+})();
+</script>
+<!-- dsh-resize:end --></body></html>

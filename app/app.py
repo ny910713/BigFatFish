@@ -1,4 +1,4 @@
-"""Application orchestrator: layered window + Tkinter UI + pet behaviour."""
+"""Application orchestrator: layered pet window + WebView2 UI + pet behaviour."""
 from __future__ import annotations
 
 import atexit
@@ -17,7 +17,7 @@ from tkinter import filedialog, messagebox
 
 from PIL import Image, ImageTk
 
-from . import computer_control, hardware, theme, win32_api
+from . import comfyui, computer_control, hardware, win32_api
 from .brain import (
     EMOTION_CHAT_ACTIONS,
     EMOTION_DURATION,
@@ -33,30 +33,30 @@ from .config import (
     MAX_INPUT_CHARS,
 )
 from .llm import LLMService
+from .local_services import LocalServiceManager
+from .link_mode import LinkService
 from .memory import MemoryStore
-from .mini_games import (
-    DiceGame,
-    MinesweeperGame,
-    NumberGuessGame,
-    RockPaperScissorsGame,
-    SudokuGame,
-    TicTacToeGame,
-)
 from .persona import default_persona_text
 from .memes import DEFAULT_SECONDS as MEME_SECONDS
 from .memes import MemePlayer
 from .memes import scan as scan_memes
-from .paths import (APP_TITLE, action_dir,
-                    icon_path, log_dir, meme_dir, project_root, cosyvoice_home)
+from .paths import (APP_TITLE, action_dir, avatar_path,
+                    cache_root, icon_path, log_dir, meme_dir, project_root, cosyvoice_home,
+                    melotts_home, tray_icon_image_path)
 from .proactive import ProactiveChat
-from .renderer import STATE_FRAMES, TOP_H, Renderer
-from .pet_menu import PetContextMenu
+from .renderer import BUBBLE_H, STATE_FRAMES, TOP_H, Renderer, W as PET_W
 from .sound import Sound
 from .tts import VoiceService
 from .study import StudyMode
-from .ui_chat import ChatWindow
-from .floating_tray import FloatingTray
-from .ui_settings import SettingsWindow
+from .webview_ui import WebUIManager
+from .webview_settings import WebSettingsWindow
+from .webview_pet_menu import WebPetMenu
+from .webview_chat import WebChatWindow
+from .webview_bubble import WebPetBubble
+from .webview_games import (WebDiceGame, WebMinesweeperGame,
+                            WebNumberGuessGame, WebRockPaperScissorsGame,
+                            WebSudokuGame, WebTicTacToeGame)
+from .native_tray import NativeFloatingTray
 from .win32_api import (LayeredWindow, get_cursor_pos,
                         pump_messages, virtual_screen, work_area)
 
@@ -82,8 +82,77 @@ ID_SPEECH_TEST = 115
 ID_DRINK = 116
 
 
+class _NullTray:
+    """Placeholder used until the WebView2 tray has opened successfully."""
+
+    def tick(self) -> None:
+        pass
+
+    def place(self) -> None:
+        pass
+
+    def balloon(self, _title: str, _text: str) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+    def poll(self) -> bool:
+        return False
+
+
 def clamp(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
+
+
+
+
+def parse_wechat_candidates(reply: str) -> list[dict]:
+    """Parse the model's JSON, with a tolerant line fallback."""
+    import json as _json
+    import re as _re
+    raw = str(reply or "").strip()
+    if not raw:
+        return []
+    block = raw
+    fence = _re.search(r"```(?:json)?\s*(.*?)```", raw, _re.S | _re.I)
+    if fence:
+        block = fence.group(1).strip()
+    try:
+        data = _json.loads(block)
+        if isinstance(data, dict):
+            data = data.get("candidates") or data.get("replies") or []
+        out = []
+        if isinstance(data, list):
+            for item in data:
+                if isinstance(item, dict):
+                    text = str(item.get("text", "")).strip()
+                    kind = "extra" if item.get("kind") == "extra" else "reply"
+                else:
+                    text = str(item).strip()
+                    kind = "reply"
+                if text:
+                    out.append({"kind": kind, "text": text})
+        if out:
+            return out
+    except Exception:
+        pass
+    out = []
+    for line in raw.splitlines():
+        line = line.strip().lstrip("-* ").strip()
+        if not line or line.startswith("{"):
+            continue
+        if line.endswith(":"):
+            continue
+        if "再补一条" in line[:12]:
+            text = _re.sub(r"^.*?再补一条[：:]\s*", "", line).strip()
+            if text:
+                out.append({"kind": "extra", "text": text})
+            continue
+        match = _re.match(r"^(?:\d+[.、)]|方案\d+[：:])\s*(.+)$", line)
+        if match:
+            out.append({"kind": "reply", "text": match.group(1).strip()})
+    return out
 
 
 class PetApp:
@@ -105,6 +174,9 @@ class PetApp:
         self.sound = Sound(self.cfg)
         self._hardware_summary = ""
         self._hardware_limits = None
+        self._hardware_devices: list[dict] = []
+        self._hardware_devices_known = False
+        self._hardware_warm_running = False
         self._load_hardware_cache()
         self.voice = VoiceService(self.cfg)
         if not self.voice.available:
@@ -122,6 +194,8 @@ class PetApp:
         self.renderer = Renderer(eff)
         self.renderer.set_bubble_scale(float(self.cfg.get("appearance.bubble_scale", 1.0)))
         self.renderer.set_action_interval(float(self.cfg.get("behavior.action_interval", 60.0)))
+        self.renderer.set_auto_action(bool(self.cfg.get("behavior.auto_action", True)))
+        self.renderer.set_show_bubbles(bool(self.cfg.get("appearance.show_bubbles", True)))
         self.renderer.set_action_ranges(list(self.cfg.get("behavior.action_ranges", []) or []))
         if not icon_path().exists():
             try:
@@ -129,13 +203,27 @@ class PetApp:
             except Exception:
                 pass
         self.llm = LLMService(self.cfg)
-        self.chat: ChatWindow | None = None
-        self.settings: SettingsWindow | None = None
-        self._settings_opening = False
+        self.llm.seed_hardware_limits(self._hardware_limits)
+        # 本地服务（FunASR / CosyVoice2 / ComfyUI）与多显卡切换的后端入口：
+        # 设置界面通过 app.local_services / app.gpu_devices() / 本类里的
+        # switch_model_gpu() 使用，具体契约见 app/local_services.py 顶部文档。
+        self.local_services = LocalServiceManager(self)
+        self._gpu_switch_lock = threading.Lock()
+        self._gpu_switching = False
+        self.chat: WebChatWindow | None = None
+        self.settings: WebSettingsWindow | None = None
+        self.webui = WebUIManager(self)
+        self._webview_settings: WebSettingsWindow | None = None
+        self._web_pet_menu: WebPetMenu | None = None
+        self._pet_bubble_overlay: WebPetBubble | None = None
+        self._bubble_press_override = False
         self.game_window = None
         self.sound.enabled = bool(self.cfg.get("behavior.sound", True))
 
         self._ui_queue: queue.Queue = queue.Queue()
+        self.link_mode = LinkService(
+            self, on_pair_request=self._on_link_pair_request,
+            on_change=self._on_link_state_changed)
         self._start = time.time()
         self._last_tick = time.time()
         self._last_key: tuple | None = None
@@ -158,15 +246,12 @@ class PetApp:
         self._meme_menu_cache = None
         self._emotion_job = None
         self._preview_token = 0
+        self.wechat_panel = None
 
         sx, sy, sw, sh = virtual_screen()
         self.brain = PetBrain(self.cfg, self.stats, self.renderer, (sx, sy, sw, sh))
         self.proactive = ProactiveChat(self)
         self._action_categories_cache = None
-        try:
-            threading.Thread(target=self._warm_hardware, daemon=True).start()
-        except Exception:
-            pass
         w, h = self.renderer.size
         wa = work_area()
         pos = self.cfg.get("window.pos")
@@ -185,18 +270,21 @@ class PetApp:
         self.brain.clamp()
         self._initial_pos = (int(self.brain.pos.x), int(self.brain.pos.y))
 
-        tray_icon = project_root() / "icon[256x256].ico"
+        # Prefer the user-editable SysAtlas icon (the same multi-size ICO the
+        # EXE/shortcut uses); never derive or generate a new avatar image here.
+        tray_icon = icon_path()
         if not tray_icon.exists():
-            tray_icon = icon_path()
+            tray_icon = avatar_path()
         self.win = LayeredWindow(w, h, int(self.brain.pos.x), int(self.brain.pos.y),
                                  icon=tray_icon, tooltip="大肥鱼 · 蓝发鱼娘")
         self.win.on_hit = self._on_hit
         self.win.on_mouse = self._on_mouse
         self.win.on_menu = self._on_menu
-        self.tray = FloatingTray(
-            self.root, tray_icon, on_show=self.show_pet,
-            position=self.cfg.get("appearance.tray_pos"),
-            on_move=self._save_tray_position)
+        self.win.on_tray = self._on_tray
+        # The floating icon is a native per-pixel-alpha layered window, so its
+        # transparent PNG corners stay transparent instead of painting a white
+        # circle from a WebView2 window.
+        self.tray = _NullTray()
         try:
             self.win.set_capture_hidden(bool(self.cfg.get("appearance.hide_from_capture", False)))
         except Exception:
@@ -236,11 +324,58 @@ class PetApp:
         if preload_model:
             self.root.after(1400, lambda: self.load_local_model(preload_model))
         self.root.after(250, self._warm_hardware_cache)
+        self.root.after(450, self._prewarm_webview)
+        self.root.after(1450, self._ensure_webview_tray)
+        self.root.after(750, self._start_link_service_if_enabled)
 
     # ------------------------------------------------------------- plumbing
+    def _prewarm_webview(self) -> None:
+        try:
+            self.webui.prewarm()
+        except Exception:
+            pass
+
+    def _ensure_webview_tray(self, attempt: int = 0) -> None:
+        if self._quitting:
+            return
+        if isinstance(self.tray, NativeFloatingTray):
+            return
+        # The floating button consumes a PNG directly.  Using the 512px
+        # master avoids ICO frame selection and guarantees this visible slot
+        # shows the exact default icon image (not a small derived frame).
+        tray_icon = tray_icon_image_path()
+        if not tray_icon.exists():
+            tray_icon = icon_path()
+        if not tray_icon.exists():
+            tray_icon = avatar_path()
+        try:
+            self.tray = NativeFloatingTray(
+                self, tray_icon, on_show=self.show_pet,
+                position=self.cfg.get("appearance.tray_pos"),
+                on_move=self._save_tray_position,
+                on_closed=self._retry_webview_tray)
+            return
+        except Exception:
+            self._log("tray: native floating icon failed (attempt %d)\n%s"
+                      % (attempt + 1, traceback.format_exc()))
+        if attempt < 5:
+            self.root.after(min(5000, 900 * (attempt + 1)),
+                            lambda next_attempt=attempt + 1:
+                            self._ensure_webview_tray(next_attempt))
+
+    def _retry_webview_tray(self) -> None:
+        if self._quitting:
+            return
+        try:
+            self.tray.close()
+        except Exception:
+            pass
+        self.tray = _NullTray()
+        self.root.after(700, self._ensure_webview_tray)
+
     @staticmethod
     def _hardware_cache_path() -> Path:
-        return Path(r"E:\Program\DSH\Cache\hardware.json")
+        return cache_root() / "hardware.json"
 
     def _load_hardware_cache(self) -> None:
         try:
@@ -251,6 +386,12 @@ class PetApp:
             limits = data.get("limits")
             if isinstance(limits, dict) and limits:
                 self._hardware_limits = limits
+            devices = data.get("devices")
+            if isinstance(devices, list):
+                self._hardware_devices = [
+                    dict(item) for item in devices if isinstance(item, dict)
+                ]
+                self._hardware_devices_known = True
             summary = str(data.get("summary", "") or "")
             if summary:
                 self._hardware_summary = summary
@@ -263,30 +404,122 @@ class PetApp:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps({
                 "limits": self._hardware_limits or {},
+                "devices": self._hardware_devices or [],
                 "summary": getattr(self, "_hardware_summary", ""),
             }, ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception:
             pass
 
     def _warm_hardware_cache(self) -> None:
-        """Probe hardware in the background so first Settings open is fast."""
-        if self._hardware_limits:
+        """Fill the hardware cache off the Tk thread.
+
+        The settings page refreshes this state when it becomes ready.  It must
+        never start a WMI/Vulkan probe itself: those probes can take seconds
+        and are what used to freeze the desktop pet while Settings opened.
+        """
+        if self._hardware_limits and self._hardware_devices_known:
             return
+        if self._hardware_warm_running:
+            return
+        self._hardware_warm_running = True
 
         def work() -> None:
             try:
-                limits = self.llm.hardware_limits()
-                self._hardware_limits = limits
+                limits = self._hardware_limits or {}
                 try:
-                    self._hardware_summary = hardware.describe_system(
-                        int(limits.get("gpu_total", 0) or 0))
+                    fresh = self.llm.hardware_limits()
+                    if fresh:
+                        limits = fresh
                 except Exception:
                     pass
+                devices: list[dict] = []
+                known = False
+                try:
+                    devices = list(self.llm.gpu_devices() or [])
+                    known = True
+                except Exception:
+                    pass
+                summary = self._hardware_summary
+                if not summary:
+                    try:
+                        summary = hardware.describe_system(
+                            int(limits.get("gpu_total", 0) or 0))
+                    except Exception:
+                        pass
+                if limits:
+                    self._hardware_limits = dict(limits)
+                if known:
+                    self._hardware_devices = [
+                        dict(item) for item in devices if isinstance(item, dict)
+                    ]
+                    self._hardware_devices_known = True
+                if summary:
+                    self._hardware_summary = summary
                 self._save_hardware_cache()
+                self.post(self._notify_hardware_cache_ready)
             except Exception as exc:
                 self._log(f"hardware cache warm failed: {type(exc).__name__}: {exc}")
+            finally:
+                self._hardware_warm_running = False
 
         threading.Thread(target=work, daemon=True).start()
+
+    def cached_hardware_limits(self) -> dict:
+        """Return known hardware limits without touching WMI/Vulkan."""
+        limits = self._hardware_limits
+        if not limits:
+            try:
+                limits = getattr(self.llm, "_limits", None)
+            except Exception:
+                limits = None
+        return dict(limits) if isinstance(limits, dict) else {}
+
+    def cached_gpu_devices(self) -> list[dict]:
+        """Return the last known GPU list without probing the machine."""
+        if self._hardware_devices:
+            return [dict(item) for item in self._hardware_devices
+                    if isinstance(item, dict)]
+        limits = self.cached_hardware_limits()
+        try:
+            name = str(limits.get("gpu_name") or "")
+            vram = int(limits.get("gpu_total", 0) or 0)
+            if name and vram >= 1024:
+                return [{
+                    "index": int(limits.get("gpu_index", 0) or 0),
+                    "name": name,
+                    "vram_mb": vram,
+                    "free_mb": int(limits.get("gpu_free_mb", 0) or 0),
+                    "discrete": bool(limits.get("gpu_discrete", True)),
+                    "display": False,
+                    "backend": "cache",
+                }]
+        except Exception:
+            pass
+        return []
+
+    def safe_selected_gpu_index(self) -> int:
+        """Resolve the selected GPU from cached data only."""
+        limits = self.cached_hardware_limits()
+        if limits.get("gpu_index") is not None:
+            try:
+                return int(limits.get("gpu_index"))
+            except Exception:
+                pass
+        try:
+            wanted = self.cfg.get("chat.local.gpu_index", -1)
+            return hardware.resolve_gpu_index(self.cached_gpu_devices(), wanted)
+        except Exception:
+            return -1
+
+    def _notify_hardware_cache_ready(self) -> None:
+        """Refresh an open settings page after the background probe finishes."""
+        settings = self._webview_settings
+        if settings is None:
+            return
+        try:
+            settings.refresh_hardware_state()
+        except Exception:
+            pass
 
     def _log(self, text: str) -> None:
         try:
@@ -327,8 +560,27 @@ class PetApp:
             pass
 
     # --------------------------------------------------------------- render
+    def _bubble_overlay_enabled(self) -> bool:
+        return bool(getattr(self.renderer, "show_bubbles", True))
+
+    def _sync_pet_bubble(self, overlay, use_overlay: bool, speech) -> None:
+        if overlay is None:
+            return
+        if not use_overlay or not speech:
+            overlay.hide()
+            return
+        rect = getattr(self.renderer, "last_speech_rect", None)
+        if not rect:
+            overlay.hide()
+            return
+        overlay.show(speech, rect,
+                     (self.brain.pos.x, self.brain.pos.y),
+                     self.renderer.scale, self.renderer.bubble_scale)
+
     def _present(self, force: bool = False) -> None:
         if not self.brain.visible or self._quitting:
+            if self._pet_bubble_overlay is not None:
+                self._pet_bubble_overlay.hide()
             return
         t = time.time() - self._start
         state = self.brain.state
@@ -340,15 +592,29 @@ class PetApp:
         idx = int(t / dur) % n
         speech = self.brain.current_speech
         meme_frame, meme_key = self._meme.frame()
-        key = (state, idx, speech, round(self.renderer.scale, 3), int(t * 12), meme_key)
+        overlay = self._pet_bubble_overlay
+        use_overlay = False
+        if speech and self._bubble_overlay_enabled():
+            if self._pet_bubble_overlay is None:
+                self._pet_bubble_overlay = WebPetBubble(self)
+            overlay = self._pet_bubble_overlay
+            use_overlay = overlay.ensure_open(
+                round(PET_W * self.renderer.scale),
+                round(BUBBLE_H * self.renderer.scale),
+                self.renderer.bubble_scale)
+        key = (state, idx, speech, round(self.renderer.scale, 3),
+               int(t * 12), meme_key, bool(use_overlay))
         if not force and key == self._last_key:
+            self._sync_pet_bubble(overlay, use_overlay, speech)
             return
         bmp = self.renderer.compose(state, t, speech, self.brain.facing,
-                                    meme=meme_frame, meme_key=meme_key)
+                                    meme=meme_frame, meme_key=meme_key,
+                                    draw_speech=False)
         self._bitmap = bmp
         self._last_key = key
         self.win.move(int(round(self.brain.pos.x)), int(round(self.brain.pos.y)))
         self.win.present(bmp)
+        self._sync_pet_bubble(overlay, use_overlay, speech)
 
     def _on_hit(self, lx: int, ly: int) -> bool:
         if not self.brain.visible or self._bitmap is None:
@@ -394,7 +660,10 @@ class PetApp:
             self.proactive.tick(now)
         except Exception:
             self._log("proactive tick error:\n" + traceback.format_exc())
-        if now - self._last_save > 20:
+        # Light periodic checkpoint.  Chat messages/history, reminders and
+        # user actions already save themselves; writing config + stats +
+        # history every 20 seconds was thousands of redundant disk writes a day.
+        if now - self._last_save > 60:
             self._save_state()
             self._last_save = now
         self.root.after(16, self._tick)
@@ -448,6 +717,8 @@ class PetApp:
             pass
 
     def _bubble_hit(self, x: int, y: int) -> bool:
+        if getattr(self, "_bubble_press_override", False):
+            return True
         if self._bitmap is None:
             return False
         lx, ly = x - self.win.x, y - self.win.y
@@ -512,33 +783,26 @@ class PetApp:
         self.post(lambda: self._show_pet_menu(x, y))
 
     def _close_pet_menu(self) -> None:
-        menu = getattr(self, "_pet_menu", None)
-        if menu is not None:
+        web_menu = getattr(self, "_web_pet_menu", None)
+        if web_menu is not None:
             try:
-                menu.close()
+                web_menu.close()
             except Exception:
                 pass
 
     def _show_pet_menu(self, x: int, y: int) -> None:
-        # Non-modal cascading menu. It has no grab and no nested event loop,
-        # so the pet animation keeps running while it is open.
+        # The WebView2 menu has no grab and no nested event loop, so the pet
+        # animation keeps running while it is open.  There is no Tk menu
+        # fallback: an old-style menu must never reappear.
         try:
             self._close_pet_menu()
-            menu = getattr(self, "_pet_menu", None)
-            if menu is None:
-                menu = PetContextMenu(self)
-                self._pet_menu = menu
-            center_x = self.brain.pos.x + self.renderer.size[0] / 2.0
+            if self._web_pet_menu is None:
+                self._web_pet_menu = WebPetMenu(self)
+            if self._web_pet_menu.show(x, y):
+                return
+            self._log("pet menu: WebView2 menu could not open")
         except Exception:
-            center_x = x
-        try:
-            menu.show(x, y, center_x)
-            try:
-                self._present(force=True)
-            except Exception:
-                pass
-        except Exception:
-            self._log("popup menu error:\n" + traceback.format_exc())
+            self._log("pet menu error:\n" + traceback.format_exc())
 
     def menu_feed(self) -> None:
         self._handle_menu(ID_FEED)
@@ -583,18 +847,383 @@ class PetApp:
         self._action_categories_cache = result
         return list(result)
 
-    def _warm_hardware(self) -> None:
-        """Warm the WMI/GPU probe off the UI thread before settings is opened."""
+    # ------------------------------------------------------------ GPU 选择
+    def gpu_devices(self, force: bool = False) -> list[dict]:
+        """可选显卡列表。
+
+        每项字段：``index``(Vulkan 序号) / ``name`` / ``vram_mb`` / ``free_mb``
+        / ``discrete`` / ``display``(是否正在驱动显示器)。结果在 hardware
+        里缓存 ~15 秒；首次或过期时探测约 0.3–1.5 秒，应用启动时已在后台
+        预热，因此设置页正常打开时基本是瞬时返回。
+        """
         try:
-            limits = getattr(self, "_hardware_limits", None)
-            if not limits:
-                limits = self.llm.hardware_limits()
-                self._hardware_limits = limits
-            if not getattr(self, "_hardware_summary", ""):
-                self._hardware_summary = hardware.describe_system(
-                    int(limits.get("gpu_total", 0) or 0))
+            return hardware.gpu_devices(force=bool(force))
+        except Exception as exc:
+            self._log(f"gpu_devices failed: {type(exc).__name__}: {exc}")
+            return []
+
+    def refresh_gpu_devices(self, done=None) -> list[dict]:
+        """强制重新探测显卡（清空显存/限制缓存）；``done(devices)`` 主线程回调。"""
+        devices: list[dict] = []
+        try:
+            devices = hardware.refresh_gpu_devices()
+        except Exception as exc:
+            self._log(f"refresh_gpu_devices failed: {type(exc).__name__}: {exc}")
+        self._invalidate_hardware_cache()
+        if callable(done):
+            self.post(lambda: done(devices))
+        return devices
+
+    def selected_gpu_index(self) -> int:
+        """当前用于本地模型的显卡序号；``-1`` 表示没有可用独显（CPU）。"""
+        try:
+            return int(self.llm.selected_gpu_index())
+        except Exception:
+            return -1
+
+    def selected_gpu_device(self) -> dict | None:
+        try:
+            return self.llm.selected_gpu()
+        except Exception:
+            return None
+
+    def gpu_switch_precheck(self, index: int) -> dict:
+        """切换显卡确认弹窗的预检信息（目标卡空闲 / 本次需要）。"""
+        devices = self.gpu_devices()
+        try:
+            target_index = int(index)
+        except Exception:
+            target_index = -1
+        target = hardware.gpu_by_index(devices, target_index)
+        required_mb = 0
+        try:
+            if self.llm.local_ready and self.llm.allocation:
+                required_mb = int(self.llm.allocation.get("gpu_mb") or 0)
+                if (getattr(self.llm, "vision_server_ready", False)
+                        and self.llm.vision_allocation):
+                    required_mb += int(
+                        self.llm.vision_allocation.get("gpu_mb") or 0)
+            else:
+                paths = [
+                    str(self.cfg.get("chat.local.gguf_path", "") or "").strip(),
+                    str(self.cfg.get("chat.local.vision_gguf_path", "") or "").strip(),
+                ]
+                seen = set()
+                for path in paths:
+                    if not path or path in seen:
+                        continue
+                    seen.add(path)
+                    alloc = self.llm.preview_allocation(path) or {}
+                    required_mb += int(alloc.get("gpu_mb") or 0)
+        except Exception:
+            required_mb = 0
+        if required_mb <= 0:
+            try:
+                required_mb = int(self.llm.hardware_limits().get("gpu_max", 0) or 0)
+            except Exception:
+                required_mb = 0
+        free_mb = int((target or {}).get("free_mb") or 0)
+        ok = bool(target) and (required_mb <= 0 or free_mb >= required_mb)
+        free_gb = free_mb / 1024.0
+        need_gb = required_mb / 1024.0
+        if ok:
+            text = f"预检通过：目标卡空闲 {free_gb:.1f} GB，本次需要 {need_gb:.1f} GB"
+        elif not target:
+            text = f"预检失败：找不到显卡 {target_index}"
+        else:
+            text = f"显存不足：目标卡空闲 {free_gb:.1f} GB，本次需要 {need_gb:.1f} GB"
+        return {
+            "ok": ok,
+            "target_index": target_index,
+            "target_free_mb": free_mb,
+            "required_mb": required_mb,
+            "target": target,
+            "text": text,
+        }
+
+    def _invalidate_hardware_cache(self) -> None:
+        self._hardware_limits = None
+        self._hardware_summary = ""
+        try:
+            self.llm.invalidate_gpu_cache()
         except Exception:
             pass
+
+    def switch_model_gpu(self, index: int, progress=None, done=None) -> bool:
+        """切换本地模型使用的显卡，并按设计稿顺序卸载 / 停服务 / 重载。
+
+        后台线程执行；``progress(text, percent)``、``done(ok, message)`` 都会
+        经 :meth:`post` 投递到 Tk 主线程。立即返回是否已开始切换。
+        """
+        try:
+            target_index = int(index)
+        except Exception:
+            target_index = -1
+        devices = self.gpu_devices()
+        target = hardware.gpu_by_index(devices, target_index)
+        if target is None:
+            message = ("未检测到可用显卡，继续使用 CPU 模式" if not devices
+                       else f"找不到显卡 {target_index}")
+            self._switch_done(done, False, message)
+            return False
+        if self.selected_gpu_index() == target_index:
+            self._switch_done(
+                done, True,
+                f"当前已经在使用 GPU {target_index} · {target.get('name', '')}，无需切换")
+            return True
+        with self._gpu_switch_lock:
+            if self._gpu_switching:
+                self._switch_done(done, False, "正在切换显卡，请稍候…")
+                return False
+            self._gpu_switching = True
+        try:
+            threading.Thread(target=self._switch_gpu_worker,
+                             args=(target_index, target, progress, done),
+                             daemon=True).start()
+        except Exception as exc:  # noqa: BLE001
+            with self._gpu_switch_lock:
+                self._gpu_switching = False
+            self._switch_done(done, False, f"切换显卡失败：{type(exc).__name__}: {exc}")
+            return False
+        return True
+
+    def _switch_progress(self, progress, text: str, percent: int) -> None:
+        if not callable(progress):
+            return
+        text = str(text or "")
+        percent = max(0, min(100, int(percent)))
+
+        def emit() -> None:
+            try:
+                progress(text, percent)
+            except Exception:
+                pass
+
+        self.post(emit)
+
+    def _switch_done(self, done, ok: bool, message: str) -> None:
+        if not callable(done):
+            return
+        ok = bool(ok)
+        message = str(message or "")
+
+        def emit() -> None:
+            try:
+                done(ok, message)
+            except Exception:
+                pass
+
+        self.post(emit)
+
+    def _switch_gpu_worker(self, index: int, target: dict, progress, done) -> None:
+        """切换显卡的实际步骤（后台线程，不碰 Tk）。"""
+        try:
+            target_name = str(target.get("name") or f"GPU {index}")
+            current = self.selected_gpu_device()
+            current_name = str((current or {}).get("name") or "CPU")
+            notes: list[str] = []
+            precheck = self.gpu_switch_precheck(index)
+            self._switch_progress(
+                progress, f"准备从 {current_name} 切换到 {target_name}…", 2)
+            self._switch_progress(progress, precheck.get("text", ""), 5)
+
+            was_loaded = False
+            model_path = ""
+            try:
+                was_loaded = bool(self.llm.local_ready)
+                model_path = str(self.llm.model_path or "")
+                if not model_path:
+                    model_path = str(self.cfg.get("chat.local.gguf_path", "") or "")
+            except Exception:
+                pass
+            tts_running = False
+            try:
+                tts_running = bool(self.local_services.running("tts"))
+            except Exception:
+                pass
+
+            # 1) 卸载 文案 + 视觉 模型（llama-server）
+            self._switch_progress(progress, "卸载 文案 + 视觉 模型（llama-server）…", 8)
+            try:
+                self.llm.unload_local()
+            except Exception as exc:  # noqa: BLE001
+                notes.append(f"卸载模型失败：{type(exc).__name__}: {exc}")
+            self._invalidate_hardware_cache()
+            time.sleep(0.4)
+
+            # 2) 停止 语音合成（CosyVoice2）
+            self._switch_progress(progress, "停止 语音合成（CosyVoice2）…", 22)
+            if tts_running:
+                try:
+                    self.local_services.stop("tts")
+                    deadline = time.time() + 12.0
+                    while time.time() < deadline and self.local_services.running("tts"):
+                        time.sleep(0.4)
+                except Exception as exc:  # noqa: BLE001
+                    notes.append(f"停止语音合成失败：{type(exc).__name__}: {exc}")
+
+            # 3) 等待显存释放，最长 15 秒
+            required_mb = int(precheck.get("required_mb") or 0)
+            self._switch_progress(progress, "等待显存释放，最长 15 秒…", 30)
+            free_mb, released = self._switch_wait_vram(index, required_mb, progress)
+            if required_mb > 0 and not released:
+                notes.append(f"目标卡显存可能不足（空闲 {free_mb / 1024:.1f} GB / "
+                             f"需要 {required_mb / 1024:.1f} GB）")
+
+            # 4) 写入配置
+            self._switch_progress(progress, "保存显卡设置…", 56)
+            try:
+                self.cfg.set_local_gpu(index, target_name)
+                self.cfg.save()
+            except Exception as exc:  # noqa: BLE001
+                self._switch_done(
+                    done, False, f"保存显卡设置失败：{type(exc).__name__}: {exc}")
+                return
+            self._invalidate_hardware_cache()
+
+            reload_ok = True
+            if was_loaded and model_path:
+                self._switch_progress(
+                    progress, f"用新卡重新加载，预计 30–90 秒…（GPU{index}）", 62)
+                reload_ok, reload_message = self._switch_reload_model(model_path, progress)
+                if not reload_ok:
+                    notes.append("模型重载失败：" + str(reload_message))
+            else:
+                self._switch_progress(
+                    progress, "当前没有已加载的模型，跳过重载", 84)
+
+            if tts_running:
+                self._switch_progress(
+                    progress, "在新显卡上重新启动 语音合成（CosyVoice2）…", 88)
+                tts_ok, tts_message = self._switch_restart_service("tts", progress)
+                if not tts_ok:
+                    notes.append("语音合成重启失败：" + str(tts_message))
+
+            message = f"已切换到 GPU {index} · {target_name}"
+            try:
+                if comfyui.online(timeout=0.6):
+                    message += ("。生图服务 ComfyUI 不在本程序管理，"
+                                "需要手动重启才能改用新卡。")
+            except Exception:
+                pass
+            if notes:
+                message += "；" + "；".join(notes)
+            try:
+                self.post(self.refresh_backend_status)
+            except Exception:
+                pass
+            self._switch_progress(progress, message, 100)
+            self._switch_done(done, not notes, message)
+        except Exception as exc:  # noqa: BLE001
+            self._log("switch_model_gpu failed:\n" + traceback.format_exc())
+            self._switch_done(
+                done, False, f"切换显卡失败：{type(exc).__name__}: {exc}")
+        finally:
+            with self._gpu_switch_lock:
+                self._gpu_switching = False
+
+    def _switch_wait_vram(self, index: int, required_mb: int,
+                          progress) -> tuple[int, bool]:
+        started = time.time()
+        free_mb = 0
+        while True:
+            try:
+                devices = hardware.refresh_gpu_devices()
+            except Exception:
+                devices = []
+            try:
+                free_mb = int(
+                    (hardware.gpu_by_index(devices, index) or {}).get("free_mb") or 0)
+            except Exception:
+                free_mb = 0
+            ok = required_mb <= 0 or free_mb >= required_mb
+            elapsed = time.time() - started
+            percent = 30 + int(min(1.0, elapsed / 15.0) * 24)
+            if ok:
+                self._switch_progress(
+                    progress, f"目标卡已空闲 {free_mb / 1024:.1f} GB", max(percent, 54))
+                return free_mb, True
+            if elapsed >= 15.0:
+                self._switch_progress(
+                    progress,
+                    f"等待 15 秒后目标卡空闲 {free_mb / 1024:.1f} GB"
+                    f"（需要 {required_mb / 1024:.1f} GB）", 54)
+                return free_mb, False
+            self._switch_progress(
+                progress,
+                f"等待显存释放…（目标卡空闲 {free_mb / 1024:.1f} GB / "
+                f"需要 {required_mb / 1024:.1f} GB）", percent)
+            time.sleep(1.0)
+
+    def _switch_reload_model(self, model_path: str,
+                             progress) -> tuple[bool, str]:
+        """用新卡重载 llama-server；阻塞等待完成（仅在后台线程调用）。"""
+        finished = threading.Event()
+        outcome = {"ready": False, "error": "", "text": ""}
+        started = time.time()
+
+        def on_progress(text: str) -> None:
+            outcome["text"] = str(text or "")
+
+        def on_ready(text: str) -> None:
+            outcome["ready"] = True
+            outcome["text"] = str(text or "")
+            finished.set()
+
+        def on_error(error: str) -> None:
+            outcome["error"] = str(error or "")
+            finished.set()
+
+        try:
+            self.llm.ensure_local(model_path, on_progress, on_ready, on_error)
+        except Exception as exc:  # noqa: BLE001
+            return False, f"{type(exc).__name__}: {exc}"
+        deadline = started + 360.0
+        while not finished.wait(1.0):
+            elapsed = time.time() - started
+            if time.time() > deadline:
+                try:
+                    self.llm.unload_local()
+                except Exception:
+                    pass
+                return False, "模型重载超时（360 秒）"
+            percent = 62 + int(min(1.0, elapsed / 120.0) * 24)
+            self._switch_progress(
+                progress, outcome["text"] or "用新卡重新加载模型…", percent)
+        if outcome["ready"]:
+            self._switch_progress(
+                progress, outcome["text"] or "模型已在新显卡上加载完成", 88)
+            return True, outcome["text"] or "模型加载完成"
+        return False, outcome["error"] or "模型重载失败"
+
+    def _switch_restart_service(self, key: str,
+                                progress) -> tuple[bool, str]:
+        """按新配置重启一个本地服务并等待就绪（仅在后台线程调用）。"""
+        services = self.local_services
+        started = time.time()
+        try:
+            accepted = services.start(key)
+        except Exception as exc:  # noqa: BLE001
+            return False, f"{type(exc).__name__}: {exc}"
+        deadline = time.time() + 320.0
+        while time.time() < deadline:
+            row = next((item for item in services.snapshot()
+                        if item.get("key") == key), None)
+            if row is None:
+                time.sleep(1.0)
+                continue
+            percent = 88 + int(min(1.0, (time.time() - started) / 120.0) * 8)
+            text = str(row.get("message") or row.get("badge") or "正在启动服务…")
+            self._switch_progress(progress, text, percent)
+            state = row.get("state")
+            if state == "ready":
+                return True, "语音合成已在新显卡上就绪"
+            if state == "error":
+                return False, str(row.get("message") or "启动失败")
+            if not accepted and state != "loading":
+                return False, str(row.get("message") or "无法启动服务")
+            time.sleep(1.0)
+        return False, "等待语音合成就绪超时"
 
     def _cancel_preview_sequence(self) -> None:
         self._preview_token += 1
@@ -650,6 +1279,8 @@ class PetApp:
 
     def show_emotion_sticker(self) -> None:
         """Send a random sticker, avoiding back-to-back images and repeats."""
+        if not bool(self.cfg.get("appearance.chat_stickers", True)):
+            return
         if self.chat is None or not getattr(self.chat, "visible", False):
             return
         try:
@@ -733,9 +1364,14 @@ class PetApp:
         self._present(force=True)
 
     def test_speech_bubble(self) -> None:
-        """Show a test bubble using the configured size and dwell time."""
+        """Show a test bubble using the configured size and dwell time.
+
+        The sample copy follows the design draft's 气泡文案 preview so the
+        user can judge wrap/size against the same three-line reference text.
+        """
         self.brain.clear_speech()
-        self.brain.say("吐字测试：大肥鱼今天也要清清楚楚地说话呀～")
+        self.brain.say(
+            "气泡文案测试：你好，我是你的智能互动宠物大肥鱼，有什么要和我聊的吗？")
         self._present(force=True)
 
     def _on_tray(self, kind: str) -> None:
@@ -750,32 +1386,13 @@ class PetApp:
             self.post(self._on_display_changed)
 
     def _show_tray_menu(self) -> None:
-        x, y = get_cursor_pos()
         try:
-            menu = tk.Menu(self.root, tearoff=0, bg=theme.PANEL, fg=theme.TEXT,
-                           activebackground=theme.ACCENT_DEEP, activeforeground="#061629",
-                           disabledforeground=theme.MUTED, bd=0, relief="flat",
-                           font=theme.font(9))
-            for entry in self._menu_items(tray=True):
-                cmd_id, label, checked = entry[0], entry[1], entry[2]
-                if cmd_id == 0 or label == "-":
-                    menu.add_separator()
-                    continue
-                if checked is None:
-                    menu.add_command(label=label,
-                                     command=lambda c=cmd_id: self._handle_menu(c))
-                else:
-                    var = tk.BooleanVar(value=bool(checked))
-                    menu.add_checkbutton(label=label, variable=var,
-                                         onvalue=True, offvalue=False,
-                                         command=lambda c=cmd_id: self._handle_menu(c))
-            menu.tk_popup(x, y)
-            try:
-                menu.grab_release()
-            except Exception:
-                pass
+            x, y = get_cursor_pos()
         except Exception:
-            self._log("tray menu error:\n" + traceback.format_exc())
+            return
+        # Route OS tray-icon right-clicks through the same WebView2 menu as
+        # the pet; the old Tk menu has been removed.
+        self._show_pet_menu(x, y)
 
     def _on_display_changed(self) -> None:
         sx, sy, sw, sh = virtual_screen()
@@ -790,42 +1407,6 @@ class PetApp:
     def _save_tray_position(self, x: int, y: int) -> None:
         self.cfg.set("appearance.tray_pos", [int(x), int(y)])
         self.cfg.save()
-
-    # ------------------------------------------------------------------ menus
-    def _menu_items(self, tray: bool) -> list:
-        if not tray:
-            return [
-                (ID_CHAT, "和大肥鱼聊天…", None),
-                (ID_SPEECH_TEST, "吐字测试", None),
-                (ID_SETTINGS, "设置…", None),
-                (ID_QUIT, "退出大肥鱼", None),
-            ]
-
-        items = []
-        if self.brain.visible:
-            items.append((ID_HIDE, "隐藏大肥鱼", None))
-        else:
-            items.append((ID_SHOW, "显示大肥鱼", None))
-        items.append((ID_CHAT, "和大肥鱼聊天…", None))
-        items.append((0, "-", None))
-        items.append((ID_FEED, "喂一碗白米饭", None))
-        items.append((ID_PET, "摸摸头", None))
-        items.append((ID_PLAY, "陪它玩 · 小游戏", None, [
-            (ID_GAME_RPS, "猜拳", None),
-            (ID_GAME_DICE, "掷骰子", None),
-            (ID_GAME_TTT, "井字棋", None),
-            (ID_GAME_MINES, "扫雷", None),
-            (ID_GAME_SUDOKU, "数独", None),
-            (ID_GAME_NUMBER, "猜数字", None),
-        ]))
-        items.append((0, "-", None))
-        items.append((ID_SETTINGS, "设置…", None))
-        items.append((ID_NETWORK, "允许联网", bool(self.cfg.get("chat.network_enabled", True))))
-        items.append((ID_AUTOSTART, "开机自启", bool(self.cfg.get("behavior.autostart", False))))
-        items.append((ID_MUTE, "静音", not bool(self.cfg.get("behavior.sound", True))))
-        items.append((0, "-", None))
-        items.append((ID_QUIT, "退出大肥鱼", None))
-        return items
 
     def _handle_menu(self, cmd: int) -> None:
         if not cmd or (self._exit_pending and cmd != ID_QUIT):
@@ -884,7 +1465,7 @@ class PetApp:
     def _open_chat_now(self, log_session: bool = True) -> None:
         was_visible = bool(self.chat is not None and self.chat.visible)
         if self.chat is None:
-            self.chat = ChatWindow(self)
+            self.chat = WebChatWindow(self)
         if log_session and (not was_visible or self.chat.session_log is None):
             self.chat.begin_session()
         self.chat.open()
@@ -894,21 +1475,38 @@ class PetApp:
         self.post(self._open_settings_now)
 
     def _open_settings_now(self) -> None:
-        if self._settings_opening:
+        if self.open_webview2_preview():
+            self._log("settings: opened with WebView2")
             return
-        if self.settings is None:
-            self._settings_opening = True
+        errors = [str(item) for item in (self.webui.errors or [])
+                  if str(item).strip()]
+        detail = "\n".join(errors[-4:]) or "WebView2 宿主未能启动"
+        self._log("settings: WebView2 failed: " + detail)
+        if self._webview_settings is not None:
             try:
-                self.settings = SettingsWindow(self)
-            finally:
-                self._settings_opening = False
-        self.settings.open()
-        # Settings creation can keep Tk busy for a moment; repaint the
-        # layered pet window immediately afterwards to avoid black areas.
+                self._webview_settings.close()
+            except Exception:
+                pass
+            self._webview_settings = None
+        self.settings = None
         try:
-            self._present(force=True)
+            messagebox.showerror(
+                "设置窗口启动失败",
+                "设置窗口的 WebView2 页面启动失败。\n\n"
+                + detail[:1200] +
+                "\n\n请修复或重新安装 Microsoft Edge WebView2 Runtime，"
+                "然后重新启动大肥鱼。",
+                parent=self.root)
         except Exception:
             pass
+
+    def open_webview2_preview(self, page: str = "settings") -> bool:
+        """Open the only settings window (WebView2).  Retained for CLI/callers."""
+        if self._webview_settings is None:
+            self._webview_settings = WebSettingsWindow(self)
+        self.settings = self._webview_settings
+        self._webview_settings.open()
+        return bool(self._webview_settings._opened)
 
     def show_pet(self) -> None:
         self.cfg.set("behavior.hidden", False)
@@ -928,6 +1526,8 @@ class PetApp:
         self.brain.clear_speech()
         self.brain.visible = False
         self.win.hide()
+        if self._pet_bubble_overlay is not None:
+            self._pet_bubble_overlay.hide()
         try:
             self.tray.balloon(
                 "宠物已隐藏",
@@ -941,15 +1541,24 @@ class PetApp:
         self.hide_pet()
 
     def reset_to_initial_position(self) -> None:
-        """Move the pet back to the position it had when the app opened."""
-        x, y = self._initial_pos
+        """Dock the pet at the bottom-right of the current work area."""
+        try:
+            wa = work_area()
+            w, h = self.brain.w, self.brain.h
+            x = wa[0] + wa[2] - w - 60
+            y = wa[1] + wa[3] - h - 48
+        except Exception:
+            x, y = self._initial_pos
         self.brain.pos.x, self.brain.pos.y = float(x), float(y)
         self.brain.pos.vx = self.brain.pos.vy = 0.0
         self.brain.clamp()
         self.win.move(int(self.brain.pos.x), int(self.brain.pos.y))
         self.cfg.set("window.pos", [int(self.brain.pos.x), int(self.brain.pos.y)])
         self.cfg.save()
-        self._present(force=True)
+        if not self.brain.visible:
+            self.show_pet()
+        else:
+            self._present(force=True)
 
     def _startup_hello(self) -> None:
         if self.chat and self.chat.visible:
@@ -968,38 +1577,27 @@ class PetApp:
                   "mines": "扫雷", "sudoku": "数独", "number": "猜数字"}
         if self.game_window is not None:
             try:
-                if self.game_window.win.winfo_exists():
-                    if kind in titles and getattr(self.game_window, "TITLE", "") != titles[kind]:
-                        self.game_window.close()
-                        self.game_window = None
-                    else:
-                        self.game_window.win.deiconify()
-                        self.game_window.win.lift()
-                        self.game_window.win.focus_force()
-                        return
+                if kind in titles and getattr(self.game_window, "TITLE", "") != titles[kind]:
+                    self.game_window.close()
+                    self.game_window = None
+                else:
+                    self.game_window.focus()
+                    return
             except Exception:
                 self.game_window = None
         if kind not in ("rps", "dice", "ttt", "mines", "sudoku", "number"):
             kind = random.choice(("rps", "dice", "ttt", "mines", "sudoku", "number"))
         try:
-            if kind == "rps":
-                self.game_window = RockPaperScissorsGame(self)
-                line = "来猜拳！石头剪刀布～"
-            elif kind == "dice":
-                self.game_window = DiceGame(self)
-                line = "来掷骰子！比谁点数大～"
-            elif kind == "ttt":
-                self.game_window = TicTacToeGame(self)
-                line = "来井字棋！三子连线～"
-            elif kind == "mines":
-                self.game_window = MinesweeperGame(self)
-                line = "来扫雷！7×7 里藏着 7 颗雷～"
-            elif kind == "sudoku":
-                self.game_window = SudokuGame(self)
-                line = "来数独！9×9 慢慢填～"
-            else:
-                self.game_window = NumberGuessGame(self)
-                line = "来猜数字！1 到 100，我藏好啦～"
+            factories = {
+                "rps": (WebRockPaperScissorsGame, "来猜拳！石头剪刀布～"),
+                "dice": (WebDiceGame, "来掷骰子！比谁点数大～"),
+                "ttt": (WebTicTacToeGame, "来井字棋！三子连线～"),
+                "mines": (WebMinesweeperGame, "来扫雷！7×7 里藏着 7 颗雷～"),
+                "sudoku": (WebSudokuGame, "来数独！9×9 慢慢填～"),
+                "number": (WebNumberGuessGame, "来猜数字！1 到 100，我藏好啦～"),
+            }
+            factory, line = factories[kind]
+            self.game_window = factory(self)
         except Exception:
             self.game_window = None
             self._log("mini game failed:\n" + traceback.format_exc())
@@ -1055,8 +1653,204 @@ class PetApp:
             ))
         return reply.rstrip() + " " + question
 
-    def request_chat(self, text: str, chat: ChatWindow) -> None:
+    def maybe_generate_image(self, text: str, chat: WebChatWindow) -> bool:
+        """Handle an explicit image/sticker request locally via ComfyUI."""
+        req = comfyui.parse_request(
+            text, EMOTION_LABELS.get(getattr(self.brain, "emotion_key", ""), "其他"))
+        if req is None:
+            return False
+        if not comfyui.online():
+            def offline() -> None:
+                chat.generated_image_done("", comfyui.OFFLINE_MESSAGE, error=True)
+            self.post(offline)
+            return True
+
+        def worker() -> None:
+            try:
+                if req.mode == "sticker":
+                    path = comfyui.generate_sticker(req.emotion, req.detail)
+                    self._meme_menu_cache = None
+                    message = f"画好了，新的{req.emotion}表情包：{path.name}"
+                else:
+                    path = comfyui.generate_image(req.prompt)
+                    message = f"画好了：{path.name}"
+                self.post(lambda p=path, m=message: chat.generated_image_done(
+                    p, m, sticker=(req.mode == "sticker")))
+            except Exception as exc:
+                self._log("ComfyUI generation error:\n" + traceback.format_exc())
+                def failed() -> None:
+                    message = (comfyui.OFFLINE_MESSAGE if not comfyui.online()
+                               else "生图失败：" + str(exc))
+                    chat.generated_image_done("", message, error=True)
+                self.post(failed)
+
+        threading.Thread(target=worker, daemon=True).start()
+        return True
+
+    def open_wechat(self) -> None:
+        self.post(self._open_wechat_now)
+
+    def _open_wechat_now(self) -> None:
+        if self.wechat_panel is None:
+            from .webview_wechat import WebWeChatPanel
+            self.wechat_panel = WebWeChatPanel(self)
+        try:
+            self.wechat_panel.show()
+        except Exception:
+            self._log("wechat panel open error:\n" + traceback.format_exc())
+
+    def request_wechat_replies(self, messages: list[str], done, failed) -> None:
+        """Ask for exactly three WeChat-only drafts, without persona/tone."""
+        incoming = "\n".join(f"- {line}" for line in messages if line.strip())
+        base_prompt = (
+            "你是微信代回辅助工具，不是聊天角色。\n"
+            "不要使用任何人设、语气词、表情、口头禅或大肥鱼身份。\n"
+            "下面是对方连续发来的消息，其中可能有群聊消息：\n"
+            f"{incoming}\n\n"
+            "必须输出恰好 3 条可以直接发送的中文候选文案，不能只给 2 条。\n"
+            "要求：每一条候选都要覆盖所有未读内容，不要把多条消息拆成互不相关的回复。\n"
+            "如果最后两个问题彼此无关，三条候选中有一条 kind 为 extra，"
+            "内容以“再补一条：”开头；其余两条 kind 为 reply。\n"
+            "只输出一个包含 3 个对象的 JSON 数组，不要输出解释："
+            '[{"kind":"reply","text":"..."},{"kind":"reply","text":"..."},'
+            '{"kind":"extra","text":"再补一条：..."}]\n'
+            "不要加 [大肥鱼代回] 或 [大肥鱼代笔] 前缀。"
+        )
+
+        def emit(candidates: list[dict]) -> None:
+            seen = set()
+            clean = []
+            for item in candidates:
+                text = str(item.get("text", "")).strip()
+                if text and text not in seen:
+                    seen.add(text)
+                    clean.append({"kind": "extra" if item.get("kind") == "extra" else "reply",
+                                  "text": text})
+                if len(clean) == 3:
+                    break
+            fallbacks = [
+                "收到，我先确认一下，稍后回复你。",
+                "我看一下，确认后给你答复。",
+            ]
+            for text in fallbacks:
+                if len(clean) >= 3:
+                    break
+                if text not in seen:
+                    seen.add(text)
+                    clean.append({"kind": "reply", "text": text})
+            self.post(lambda: done(clean[:3]))
+
+        def ask(prompt: str, retry: bool) -> None:
+            def on_done(reply: str) -> None:
+                candidates = parse_wechat_candidates(reply)
+                if len(candidates) >= 3 or not retry:
+                    emit(candidates)
+                    return
+                strict = (prompt + "\n上次返回不足 3 条。这次必须严格返回 3 个对象，"
+                          "不能省略、不能只返回 2 条。")
+                self.post(lambda: ask(strict, False))
+
+            try:
+                self.llm.chat(
+                    [], prompt, {},
+                    lambda _chunk: None,
+                    on_done,
+                    lambda error: self.post(lambda: failed(error)),
+                )
+            except Exception as exc:
+                self.post(lambda: failed(str(exc)))
+
+        ask(base_prompt, True)
+
+    def handle_link_chat(self, messages: list[dict]) -> str:
+        """Generate one reply for a paired phone using the PC's current engine.
+
+        The phone sends the full prompt (including its persona and the memory it
+        selected).  That prompt replaces the PC persona for this request; the
+        PC still chooses the model/engine and its current on/offline state.
+        This method blocks the HTTP thread until the model replies and never
+        touches the PC chat window.
+        """
+        if not isinstance(messages, list):
+            raise ValueError("消息格式不正确")
+        system_prompt = ""
+        conversation: list[dict] = []
+        for item in messages[-40:]:
+            if not isinstance(item, dict):
+                continue
+            role = str(item.get("role") or "")
+            text = str(item.get("content") or item.get("text") or "").strip()
+            if not text:
+                continue
+            if role == "system":
+                system_prompt = text[:8000]
+            elif role in ("assistant", "pet"):
+                conversation.append({"role": "pet", "text": text[:4000]})
+            elif role == "user":
+                conversation.append({"role": "user", "text": text[:4000]})
+        last_user = ""
+        for index in range(len(conversation) - 1, -1, -1):
+            if conversation[index]["role"] == "user":
+                last_user = conversation.pop(index)["text"]
+                break
+        if not last_user:
+            raise ValueError("没有用户消息")
+        if len(conversation) > CHAT_HISTORY_MESSAGES:
+            conversation = conversation[-CHAT_HISTORY_MESSAGES:]
+        result = {"reply": "", "error": ""}
+        done = threading.Event()
+
+        def start() -> None:
+            try:
+                context = self.brain.context()
+                if system_prompt:
+                    # build_system_prompt() wraps persona_detail with the common
+                    # rules; the phone's prompt already contains its memory.
+                    context["persona_name"] = "手机端人设"
+                    context["persona_detail"] = system_prompt
+                else:
+                    memory_ctx = self.memory.recall_context(last_user)
+                    if memory_ctx.get("text"):
+                        context["memory_text"] = memory_ctx["text"]
+                    persona = self.cfg.active_persona_data()
+                    if persona:
+                        context["persona_name"] = str(persona.get("name", ""))
+                        context["persona_detail"] = str(persona.get("detail", ""))
+                    else:
+                        context["persona_name"] = "默认人设"
+                        context["persona_detail"] = default_persona_text()
+
+                def on_delta(_chunk: str) -> None:
+                    return
+
+                def on_done(reply: str) -> None:
+                    result["reply"] = str(reply or "")
+                    done.set()
+
+                def on_error(error: str) -> None:
+                    result["error"] = str(error or "生成回复失败")
+                    done.set()
+
+                self.llm.chat(list(conversation), last_user, context,
+                              on_delta, on_done, on_error)
+            except Exception as exc:
+                result["error"] = str(exc)
+                done.set()
+
+        self.post(start)
+        if not done.wait(115.0):
+            raise RuntimeError("电脑端生成回复超时")
+        if result["error"]:
+            raise RuntimeError(result["error"])
+        reply = result["reply"].strip()
+        if not reply:
+            raise RuntimeError("电脑端返回了空回复")
+        return reply
+
+    def request_chat(self, text: str, chat: WebChatWindow) -> None:
         self.proactive.note_activity()
+        if self.maybe_generate_image(text, chat):
+            return
         try:
             handled, reply = computer_control.handle(text, chat.win)
         except Exception:
@@ -1083,9 +1877,15 @@ class PetApp:
         if history and history[-1].get("role") == "user" and history[-1].get("text") == text:
             history = history[:-1]
         context = self.brain.context()
-        memory_text = self.memory.recall_text(text)
-        if memory_text:
-            context["memory_text"] = memory_text
+        memory_ctx = self.memory.recall_context(text)
+        if memory_ctx.get("text"):
+            context["memory_text"] = memory_ctx["text"]
+        if memory_ctx.get("direct"):
+            context["memory_direct"] = True
+        if memory_ctx.get("answers"):
+            context["memory_answers"] = memory_ctx["answers"]
+        if memory_ctx.get("mode"):
+            context["memory_mode"] = memory_ctx["mode"]
         persona = self.cfg.active_persona_data()
         if persona:
             context["persona_name"] = str(persona.get("name", ""))
@@ -1093,11 +1893,95 @@ class PetApp:
         else:
             context["persona_name"] = "默认人设"
             context["persona_detail"] = default_persona_text()
+        default_persona_active = not bool(persona)
 
-        def on_delta(chunk: str) -> None:
-            self.post(lambda t=chunk: chat.stream_update(t) if self.chat else None)
+        memory_direct = bool(memory_ctx.get("direct"))
+        memory_mode = str(memory_ctx.get("mode") or "")
+        memory_facts = [
+            item for item in (memory_ctx.get("facts") or [])
+            if isinstance(item, dict)
+        ]
+        memory_present = bool(
+            str(memory_ctx.get("text") or "").strip()
+            or memory_ctx.get("answers") or memory_facts
+        )
+        buffer_stream = (
+            memory_direct and memory_mode == "fact" and bool(memory_facts)
+        )
 
-        def on_done(reply: str) -> None:
+        def missing_memory_reply() -> str:
+            if memory_mode == "activity":
+                return "你最近在做什么，我还没有记住呢。"
+            if memory_mode == "preference":
+                return "你喜欢什么，我还没有记住呢。"
+            if memory_mode == "list":
+                return "你之前跟我说过什么，我还没记住呢。"
+            return "这个我还没记住呢，你之前没告诉过我吧？"
+
+        def style_memory_fallback(reply: str) -> str:
+            text = str(reply or "").strip()
+            if not text or not default_persona_active:
+                return text
+            body = text if text.startswith("老大") else "老大，" + text
+            if body.endswith("。"):
+                body = body[:-1]
+            if not body.endswith("~鲸鲸"):
+                body += "~鲸鲸"
+            return body
+
+        def fact_fallback_reply() -> str:
+            parts: list[str] = []
+            for item in memory_facts:
+                reply = str(item.get("reply") or "").strip()
+                if reply and reply not in parts:
+                    parts.append(reply)
+            if not parts:
+                return missing_memory_reply()
+            if len(parts) == 1:
+                return "当然记得：" + parts[0] + "。"
+            return "当然记得：" + "；".join(parts) + "。"
+
+        def alternate_memory_reply() -> str:
+            if memory_mode == "fact" and memory_facts:
+                return fact_fallback_reply()
+            raw_answers = [
+                str(item).strip() for item in (memory_ctx.get("answers") or [])
+                if str(item).strip()
+            ]
+            if not raw_answers:
+                return missing_memory_reply()
+            cleaned: list[str] = []
+            for item in raw_answers:
+                text = (
+                    item.replace("用户之前说过：", "你之前说过：")
+                    .replace("你自己的", "我的")
+                    .replace("用户的名字", "你的名字")
+                    .replace("用户的生日", "你的生日")
+                    .replace("用户住在", "你住在")
+                    .replace("用户养了", "你养了")
+                    .replace("用户的手机号", "你的手机号")
+                    .replace("用户的工作", "你的工作")
+                    .replace("用户的", "你的")
+                    .rstrip("。")
+                )
+                if text and text not in cleaned:
+                    cleaned.append(text)
+            if not cleaned:
+                return missing_memory_reply()
+            if memory_mode == "list":
+                return "我记得这些：" + "；".join(cleaned) + "。"
+            return "我记得：" + "；".join(cleaned) + "。"
+
+        def reply_contains_facts(reply: str) -> bool:
+            if not reply:
+                return False
+            for item in memory_facts:
+                value = str(item.get("value") or "").strip()
+                if value and value not in reply:
+                    return False
+            return True
+
+        def finish_reply(reply: str) -> None:
             def apply() -> None:
                 reply_text = (reply or "").strip() or "（吐了个泡泡）"
                 reply_text = self._with_followup(reply_text, text, context)
@@ -1124,7 +2008,23 @@ class PetApp:
 
             self.post(apply)
 
+        def on_delta(chunk: str) -> None:
+            if buffer_stream:
+                return
+            self.post(lambda t=chunk: chat.stream_update(t) if self.chat else None)
+
+        def on_done(reply: str) -> None:
+            reply_text = (reply or "").strip()
+            if buffer_stream and not reply_contains_facts(reply_text):
+                reply_text = style_memory_fallback(fact_fallback_reply())
+            elif not reply_text and memory_direct:
+                reply_text = style_memory_fallback(alternate_memory_reply())
+            finish_reply(reply_text)
+
         def on_error(err: str) -> None:
+            if memory_direct and (memory_facts or memory_ctx.get("answers")):
+                finish_reply(style_memory_fallback(alternate_memory_reply()))
+                return
             def apply() -> None:
                 if self.chat:
                     self.chat.stream_done("", error=err)
@@ -1132,10 +2032,24 @@ class PetApp:
 
             self.post(apply)
 
+        if memory_direct and not memory_present:
+            finish_reply(style_memory_fallback(missing_memory_reply()))
+            return
+
+        try:
+            memory_engine = self.llm.engine_choice()
+        except Exception:
+            memory_engine = ""
+        if memory_direct and memory_present and memory_engine == "offline":
+            # The offline companion replies are generic by design; exact
+            # memory answers are better served locally in that mode.
+            finish_reply(style_memory_fallback(alternate_memory_reply()))
+            return
+
         self.llm.chat(history, text, context, on_delta, on_done, on_error)
 
     def request_vision_analysis(self, instruction: str, image_path: str,
-                                chat: ChatWindow) -> None:
+                                chat: WebChatWindow) -> None:
         """Ask a vision model to analyze a captured screenshot."""
         instruction = (instruction or "").strip()[:MAX_INPUT_CHARS] or (
             "请详细查看这张截图，提取其中的文字、图标、图表和关键数据，并用中文解释。")
@@ -1194,7 +2108,7 @@ class PetApp:
         self.llm.vision_chat(image_path, prompt, context, on_delta, on_done, on_error)
 
     def request_document_summary(self, instruction: str, document: dict,
-                                 chat: ChatWindow) -> None:
+                                 chat: WebChatWindow) -> None:
         """Ask the current LLM engine to summarize an attached document."""
         instruction = (instruction or "").strip()[:MAX_INPUT_CHARS] or "请总结这份文档的核心内容、关键结论和重要信息。"
         text = str(document.get("text") or "").strip()
@@ -1242,8 +2156,8 @@ class PetApp:
             "===== 文档内容结束 ====="
         )
 
-        def on_delta(_chunk: str) -> None:
-            return None
+        def on_delta(chunk: str) -> None:
+            self.post(lambda: chat.stream_update(chunk))
 
         def on_done(reply: str) -> None:
             def apply() -> None:
@@ -1353,12 +2267,12 @@ class PetApp:
                 pass
         self.brain.say("网络打开啦，大肥鱼可以上网学习了～" if enabled else "网络关掉了，大肥鱼进入省电模式～", 4)
 
-    def start_study_capture(self, chat: ChatWindow) -> None:
+    def start_study_capture(self, chat: WebChatWindow) -> None:
         self.study.select_region(
             self.root, lambda bbox: self._capture_region_for_vision(bbox, chat))
 
     def _capture_region_for_vision(self, bbox: tuple[int, int, int, int],
-                                   chat: ChatWindow) -> None:
+                                   chat: WebChatWindow) -> None:
         self.brain.say("截图收到，鱼鱼看一下…", 3.0)
 
         def worker() -> None:
@@ -1373,7 +2287,7 @@ class PetApp:
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def start_media_analysis(self, chat: ChatWindow) -> None:
+    def start_media_analysis(self, chat: WebChatWindow) -> None:
         """Pick one image or PDF for chat analysis with a preview."""
         if getattr(chat, "_busy", False):
             return
@@ -1418,7 +2332,7 @@ class PetApp:
             return
         messagebox.showinfo("图片解析", "请选择图片或 PDF 文件。", parent=chat.win)
 
-    def start_document_study(self, chat: ChatWindow) -> None:
+    def start_document_study(self, chat: WebChatWindow) -> None:
         if getattr(chat, "_busy", False):
             return
         path = filedialog.askopenfilename(
@@ -1438,7 +2352,7 @@ class PetApp:
             return
         self._attach_document_path(path, chat, "文档")
 
-    def _attach_document_path(self, path: str, chat: ChatWindow,
+    def _attach_document_path(self, path: str, chat: WebChatWindow,
                               label: str = "文档") -> None:
         try:
             if Path(path).stat().st_size > 100 * 1024 * 1024:
@@ -1495,7 +2409,7 @@ class PetApp:
         timer.start()
         threading.Thread(target=worker, daemon=True).start()
 
-    def start_file_study(self, chat: ChatWindow) -> None:
+    def start_file_study(self, chat: WebChatWindow) -> None:
         path = filedialog.askopenfilename(
             parent=chat.win,
             title="选择要学习的文件（图片 / 视频 / 文档）",
@@ -1512,7 +2426,7 @@ class PetApp:
         threading.Thread(target=self._learn_file_worker, args=(path, chat),
                          daemon=True).start()
 
-    def _learn_file_worker(self, path: str, chat: ChatWindow) -> None:
+    def _learn_file_worker(self, path: str, chat: WebChatWindow) -> None:
         try:
             text = self.study.learn_file(path)
         except Exception:
@@ -1520,7 +2434,7 @@ class PetApp:
             text = "【文件学习失败】这个文件我没能读出来，换一个文件或先解压/转换格式再试试吧。"
         self.post(lambda: self._finish_file_learning(text, chat))
 
-    def _finish_file_learning(self, text: str, chat: ChatWindow) -> None:
+    def _finish_file_learning(self, text: str, chat: WebChatWindow) -> None:
         try:
             if chat.win.winfo_exists():
                 chat.post_learning(text)
@@ -1529,12 +2443,12 @@ class PetApp:
         self.brain.set_state("talk", 2.2)
         self.brain.say("文件看完啦，我把学到的内容发到聊天里了～", 5)
 
-    def _learn_region(self, bbox: tuple[int, int, int, int], chat: ChatWindow) -> None:
+    def _learn_region(self, bbox: tuple[int, int, int, int], chat: WebChatWindow) -> None:
         self.brain.say("让我读一下选区里的文字和画面…", 3)
         threading.Thread(target=self._learn_region_worker, args=(bbox, chat),
                          daemon=True).start()
 
-    def _learn_region_worker(self, bbox: tuple[int, int, int, int], chat: ChatWindow) -> None:
+    def _learn_region_worker(self, bbox: tuple[int, int, int, int], chat: WebChatWindow) -> None:
         try:
             text = self.study.learn_region(bbox)
         except Exception:
@@ -1542,7 +2456,7 @@ class PetApp:
             text = "【学习失败】这次没能读取选中的画面，再点一次「学习」试试吧。"
         self.post(lambda: self._finish_region_learning(text, chat))
 
-    def _finish_region_learning(self, text: str, chat: ChatWindow) -> None:
+    def _finish_region_learning(self, text: str, chat: WebChatWindow) -> None:
         try:
             if chat.win.winfo_exists():
                 chat.post_learning(text)
@@ -1587,6 +2501,72 @@ class PetApp:
             self.win.set_topmost(bool(topmost))
         except Exception:
             pass
+        if self._pet_bubble_overlay is not None:
+            self._pet_bubble_overlay.set_topmost(bool(topmost))
+
+    def set_chat_stickers(self, enabled: bool) -> None:
+        self.cfg.set("appearance.chat_stickers", bool(enabled))
+        self.cfg.save()
+
+    # ------------------------------------------------------------ link mode
+    def _start_link_service_if_enabled(self) -> None:
+        if not bool(self.cfg.get("link.enabled", False)):
+            return
+        if self.link_mode.start():
+            return
+        self._log("link: association service failed to start: " +
+                  (self.link_mode.error or "unknown"))
+        self.cfg.set("link.enabled", False)
+        self.cfg.save()
+
+    def _on_link_pair_request(self, request_id: str) -> None:
+        self.post(lambda rid=request_id: self._present_link_pair_request(rid))
+
+    def _present_link_pair_request(self, request_id: str) -> None:
+        ws = self._webview_settings
+        if ws is not None and getattr(ws, "_opened", False):
+            try:
+                ws.show_link_pair_request(request_id)
+                return
+            except Exception:
+                self._log("link: show pair request failed:\n" +
+                          traceback.format_exc())
+        try:
+            self.link_mode.reject_request(request_id, "pc_ui_not_open")
+        except Exception:
+            pass
+
+    def _on_link_state_changed(self) -> None:
+        self.post(self._push_link_state)
+
+    def _push_link_state(self) -> None:
+        ws = self._webview_settings
+        if ws is not None and getattr(ws, "_opened", False):
+            try:
+                ws._send_link_state()
+            except Exception:
+                pass
+
+    def set_link_enabled(self, enabled: bool) -> bool:
+        enabled = bool(enabled)
+        if enabled:
+            self.cfg.set("link.enabled", True)
+            if not self.link_mode.start():
+                self.cfg.set("link.enabled", False)
+                self.cfg.save()
+                return False
+            self.cfg.save()
+            return True
+        self.link_mode.stop()
+        self.cfg.set("link.enabled", False)
+        self.cfg.save()
+        ws = self._webview_settings
+        if ws is not None:
+            try:
+                ws.close_link_overlays()
+            except Exception:
+                pass
+        return True
 
     def set_sound(self, enabled: bool) -> None:
         self.cfg.set("behavior.sound", bool(enabled))
@@ -1606,6 +2586,19 @@ class PetApp:
                 except Exception:
                     pass
 
+    def start_speech_stream(self, on_done=None):
+        """Start an incrementally-fed utterance for a streamed reply."""
+        try:
+            return self.voice.begin_stream(on_done=on_done)
+        except Exception:
+            self._log("tts stream failed:\n" + traceback.format_exc())
+            if callable(on_done):
+                try:
+                    on_done()
+                except Exception:
+                    pass
+            return None
+
     def stop_speech(self) -> None:
         try:
             self.voice.stop()
@@ -1619,14 +2612,18 @@ class PetApp:
 
     def set_voice_backend(self, backend: str) -> None:
         raw = str(backend).lower()
-        if raw in ("piper", "cosyvoice"):
+        if raw in ("piper", "cosyvoice", "melotts"):
             value = raw
         else:
-            value = "sapi"
+            value = "piper"
         self.cfg.set("voice.backend", value)
         self.cfg.save()
         try:
             self.voice.invalidate_cosyvoice_status()
+        except Exception:
+            pass
+        try:
+            self.voice.invalidate_melotts_status()
         except Exception:
             pass
         try:
@@ -1678,6 +2675,38 @@ class PetApp:
         except Exception:
             pass
 
+    def set_melotts_voice(self, voice: str) -> None:
+        """MeloTTS 音色：ZH_FEMALE（中文·女声）/ EN_FEMALE（英文·女声）。"""
+        from .melotts import normalize_voice
+        value = normalize_voice(voice)
+        self.cfg.set("voice.melotts_voice", value)
+        self.cfg.save()
+        try:
+            self.voice.invalidate_melotts_status()
+        except Exception:
+            pass
+        try:
+            self.voice.stop()
+        except Exception:
+            pass
+        try:
+            self.voice.error = ""
+        except Exception:
+            pass
+        try:
+            self.voice.notice = ""
+        except Exception:
+            pass
+
+    def set_melotts_url(self, url: str) -> None:
+        value = str(url or "").strip() or "http://127.0.0.1:50123"
+        self.cfg.set("voice.melotts_url", value)
+        self.cfg.save()
+        try:
+            self.voice.invalidate_melotts_status()
+        except Exception:
+            pass
+
     def set_voice_volume(self, volume: int) -> None:
         value = max(0, min(100, int(volume)))
         self.cfg.set("voice.volume", value)
@@ -1695,6 +2724,12 @@ class PetApp:
         self.cfg.save()
         try:
             ok = bool(self.win.set_capture_hidden(bool(enabled)))
+            bubble = getattr(self, "_pet_bubble_overlay", None)
+            if bubble is not None:
+                try:
+                    bubble.set_capture_hidden(bool(enabled))
+                except Exception:
+                    pass
             self._present(force=True)
             return ok
         except Exception:
@@ -1763,6 +2798,17 @@ class PetApp:
         self.cfg.save()
         self.brain.set_do_not_disturb(bool(enabled))
 
+    def set_auto_action(self, enabled: bool) -> None:
+        self.cfg.set("behavior.auto_action", bool(enabled))
+        self.cfg.save()
+        self.renderer.set_auto_action(bool(enabled))
+
+    def set_show_bubbles(self, enabled: bool) -> None:
+        self.cfg.set("appearance.show_bubbles", bool(enabled))
+        self.cfg.save()
+        self.renderer.set_show_bubbles(bool(enabled))
+        self._present(force=True)
+
     def set_bubble_scale(self, value: float) -> None:
         value = clamp(float(value), 0.3, 2.0)
         self.cfg.set("appearance.bubble_scale", round(value, 2))
@@ -1771,7 +2817,7 @@ class PetApp:
         self._present(force=True)
 
     def set_bubble_seconds(self, value: float) -> None:
-        value = clamp(float(value), 10.0, 200.0)
+        value = clamp(float(value), 10.0, 120.0)
         self.cfg.set("appearance.bubble_seconds", round(value, 1))
         self.cfg.save()
         self.brain.set_bubble_seconds(value)
@@ -1823,12 +2869,14 @@ class PetApp:
         if self.settings:
             self.settings.set_compute_values(cpu, memory_mb, gpu_mb)
         path = (self.cfg.get("chat.local.gguf_path", "") or "").strip()
-        if reload and path and self.llm.local_ready:
+        vision_path = (self.cfg.get("chat.local.vision_gguf_path", "") or "").strip()
+        if reload and (path or vision_path) and self.llm.local_ready:
             if self.settings:
                 self.settings.on_local_progress("正在应用新分配并重载模型…")
             self.load_local_model(path)
         elif self.settings:
-            preview = self.llm.preview_allocation(path) if path else None
+            preview_path = path or vision_path
+            preview = self.llm.preview_allocation(preview_path) if preview_path else None
             self.settings.alloc_label.configure(text="计算模式：" + self.llm.allocation_text(preview))
         self.refresh_backend_status()
 
@@ -1841,6 +2889,15 @@ class PetApp:
 
     # ----------------------------------------------------------------- models
     def load_local_model(self, path: str) -> None:
+        if getattr(self.llm, "loading", False):
+            message = "模型正在加载中，请稍候…"
+            try:
+                if self.settings:
+                    self.settings.on_local_progress(message)
+            except Exception:
+                pass
+            self.brain.say(message, 3)
+            return
         self.cfg.set("chat.local.gguf_path", path)
         self.cfg.save()
         self.brain.say("正在加载聪明的大脑...", 3600)
@@ -2033,9 +3090,16 @@ class PetApp:
             cosyvoice_home() / "cache" / "cosyvoice_server.pid",
             50121, "CosyVoice2")
 
+    def _stop_melotts_service(self) -> None:
+        self._stop_local_service(
+            melotts_home() / "cache" / "melotts_server.pid",
+            50123, "MeloTTS")
+
     def _stop_funasr_service(self) -> None:
-        home = Path(os.environ.get("FUNASR_HOME", "")
-                    or (project_root().parent / "FunASRsound"))
+        home = Path(os.environ.get("FUNASR_HOME", "") or "")
+        if not home:
+            pet = project_root().parent.parent / "PetProgram" / "FunASRsound"
+            home = pet if pet.is_dir() else (project_root().parent / "FunASRsound")
         self._stop_local_service(
             home / "logs" / "funasr_server.pid", 50122, "FunASR")
 
@@ -2045,17 +3109,52 @@ class PetApp:
         self._quitting = True
         self._save_state()
         try:
+            if self._pet_bubble_overlay is not None:
+                self._pet_bubble_overlay.close()
+        except Exception:
+            pass
+        try:
+            if self._webview_settings is not None:
+                self._webview_settings.close_link_overlays()
+        except Exception:
+            pass
+        try:
+            self.link_mode.stop()
+        except Exception:
+            pass
+        try:
+            self.webui.shutdown()
+        except Exception:
+            pass
+        try:
             self.llm.shutdown()
         except Exception:
             pass
+        # 先收掉本程序拉起并跟踪的本地服务，再执行下面的兜底清理
+        # （保留原有退出行为：CosyVoice2 / FunASR / ComfyUI 都会被停掉）。
+        try:
+            self.local_services.shutdown()
+        except Exception as exc:
+            self._log(f"local services shutdown failed: {type(exc).__name__}: {exc}")
         try:
             self.voice.close()
         except Exception:
             pass
         self._stop_cosyvoice_service()
+        self._stop_melotts_service()
         # FunASR is started manually, but exiting the pet stops it as part of
         # the application shutdown; opening the microphone is still manual.
         self._stop_funasr_service()
+        try:
+            if comfyui.stop_server():
+                self._log("ComfyUI: stopped on exit")
+        except Exception as exc:
+            self._log(f"ComfyUI: stop failed {type(exc).__name__}: {exc}")
+        try:
+            if self.wechat_panel is not None:
+                self.wechat_panel.close()
+        except Exception:
+            pass
         try:
             self.tray.close()
         except Exception:

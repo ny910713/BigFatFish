@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>微信群回复面板</title>
+<meta name="viewport" content="width=900,height=480">
+<style>
+:root {
+  --bg: #f5f8ff;
+  --surface: #ffffff;
+  --surface-warm: #eaf1ff;
+  --fg: #101828;
+  --fg-2: #344054;
+  --muted: #667085;
+  --meta: #2563eb;
+  --border: #d7e0ef;
+  --border-soft: #edf2f8;
+  --line-strong: #cbd5e1;
+  --shadow-window: 0 16px 48px rgba(15, 23, 42, 0.14);
+  --accent: #2563eb;
+  --accent-on: #ffffff;
+  --accent-hover: color-mix(in oklab, var(--accent), black 8%);
+  --success: #16a34a;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --font-display: Inter, -apple-system, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-body: Inter, -apple-system, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 10px; /* 与设置窗口的外圆角统一 */
+  --radius-pill: 9999px;
+  --elev-ring: 0 0 0 1px var(--border);
+  --focus-ring: 0 0 0 4px rgba(37, 99, 235, 0.22);
+  --motion-fast: 150ms;
+  --motion-base: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+:root[data-theme="dark"] {
+  --bg: #0b1020;
+  --surface: #121a2b;
+  --surface-warm: #17233a;
+  --fg: #e8eef8;
+  --fg-2: #c3cfe0;
+  --muted: #8b9ab0;
+  --meta: #7ba2ff;
+  --border: #26344c;
+  --border-soft: #1b2740;
+  --line-strong: #33465f;
+  --shadow-window: 0 24px 64px rgba(0, 0, 0, 0.42);
+  --accent: #5b8cff;
+  --accent-on: #081022;
+  --accent-hover: color-mix(in oklab, var(--accent), white 8%);
+  --success: #34d399;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --elev-ring: 0 0 0 1px var(--border);
+  --focus-ring: 0 0 0 4px rgba(91, 140, 255, 0.28);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+/* 面板宽度由运行时决定：选好微信窗口后设为本窗口宽度，左右两栏按 4:6 分配 */
+.wrap { position: relative; width: 100%; max-width: 1800px; height: 480px; }
+.app {
+  width: 100%;
+  height: 480px;
+  padding: 14px;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.10),
+              0 4px 10px rgba(15, 23, 42, 0.10),
+              var(--shadow-window),
+              0 0 0 1px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.mark {
+  width: 22px; height: 22px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--accent-on);
+  display: grid; place-items: center;
+}
+.mark svg { width: 13px; height: 13px; }
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-warm);
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+.spacer { margin-left: auto; }
+
+.head-tools { display: flex; align-items: center; gap: 4px; }
+/* 功能级关闭：图标规格对齐设置窗口右上角的 × */
+.window-action {
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  font: 400 16px / 1 var(--font-body);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard),
+              color var(--motion-fast) var(--ease-standard);
+}
+.window-action:hover { background: var(--surface-warm); color: var(--fg); }
+.window-action:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--fg-2);
+  font: 600 12px / 1 var(--font-body);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard),
+              border-color var(--motion-fast) var(--ease-standard),
+              color var(--motion-fast) var(--ease-standard);
+}
+.tab:hover { border-color: var(--accent); color: var(--accent); }
+.tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-on); }
+.tab .badge {
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-warm);
+  color: var(--meta);
+  font: 700 10px / 15px var(--font-mono);
+  text-align: center;
+}
+.tab[aria-selected="true"] .badge {
+  background: color-mix(in oklab, var(--accent-on), transparent 76%);
+  color: var(--accent-on);
+}
+.tab .at {
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--danger), transparent 86%);
+  color: var(--danger);
+  font: 700 9px / 1.5 var(--font-body);
+  letter-spacing: 0;
+}
+.tab[aria-selected="true"] .at {
+  background: color-mix(in oklab, var(--accent-on), transparent 78%);
+  color: var(--accent-on);
+}
+.tab .done {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--success), transparent 86%);
+  color: var(--success);
+}
+.tab[aria-selected="true"] .done {
+  background: color-mix(in oklab, var(--accent-on), transparent 76%);
+  color: var(--accent-on);
+}
+.tab .x {
+  display: none;
+  width: 14px; height: 14px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.tab .x svg { width: 9px; height: 9px; }
+.tab:hover .x, .tab[aria-selected="true"] .x { display: inline-flex; }
+.tab .x:hover { background: color-mix(in oklab, currentColor, transparent 80%); }
+.more {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font: 700 11px / 1 var(--font-mono);
+  cursor: pointer;
+}
+.more:hover { border-color: var(--accent); color: var(--accent); }
+
+
+.body {
+  display: grid;
+  grid-template-columns: 4fr 6fr;
+  gap: 10px;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+.body[hidden] { display: none; }
+.col { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.card.warm { background: var(--surface-warm); border-color: transparent; }
+.card-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--meta);
+  margin-bottom: 8px;
+  flex: 0 0 auto;
+}
+.card-label .tag {
+  margin-left: auto;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* 消息：带发言人 */
+.msgs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.msgs::-webkit-scrollbar { width: 0; height: 0; display: none; }
+/* 滚动渐隐：有更多内容的那一侧才淡出 */
+.msgs {
+  --fade: 24px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade), #000 calc(100% - var(--fade)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade), #000 calc(100% - var(--fade)), transparent 100%);
+}
+.msgs.at-top {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--fade)), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--fade)), transparent 100%);
+}
+.msgs.at-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade), #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade), #000 100%);
+}
+.msgs.at-top.at-bottom {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.bubble {
+  padding: 7px 10px 8px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  color: var(--fg-2);
+}
+.bubble .who {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--meta);
+  letter-spacing: 0;
+}
+.bubble .who .tm { margin-left: auto; color: var(--muted); font-weight: 600; }
+.bubble.latest { border-color: var(--border); color: var(--fg); }
+.bubble.at {
+  border-color: color-mix(in oklab, var(--danger), transparent 62%);
+  background: color-mix(in oklab, var(--danger), transparent 94%);
+  color: var(--fg);
+  font-weight: 600;
+}
+.bubble.at .who { color: var(--danger); }
+.mention {
+  display: inline-block;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--danger), transparent 80%);
+  color: var(--danger);
+  font-weight: 700;
+}
+.wait {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-size: 11px;
+  color: var(--muted);
+}
+.wait svg { width: 12px; height: 12px; }
+
+/* 回复对象 */
+.targets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  margin-bottom: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+.targets .lb {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+.tchip {
+  flex: 0 0 auto;
+  min-height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--fg-2);
+  font: 600 11px / 1 var(--font-body);
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-standard),
+              background-color var(--motion-fast) var(--ease-standard),
+              color var(--motion-fast) var(--ease-standard);
+}
+.tchip:hover { border-color: var(--accent); color: var(--accent); }
+.tchip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.tchip[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
+}
+
+/* 候选 */
+.cands { display: flex; flex-direction: column; gap: 7px; flex: 1 1 auto; min-height: 0; }
+.cand {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.42;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-standard),
+              background-color var(--motion-fast) var(--ease-standard),
+              box-shadow var(--motion-fast) var(--ease-standard);
+}
+.cand:hover { border-color: var(--accent); }
+.cand:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.cand[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--surface-warm);
+  box-shadow: var(--elev-ring);
+}
+.cand .pfx { color: var(--meta); font-weight: 700; }
+
+.custom { flex: 0 0 auto; margin-top: 7px; display: flex; gap: 8px; }
+.entry {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  transition: border-color var(--motion-fast) var(--ease-standard),
+              box-shadow var(--motion-fast) var(--ease-standard);
+}
+.entry:focus-within { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.entry input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+}
+.entry input::placeholder { color: var(--muted); }
+.entry .chip {
+  flex: 0 0 auto;
+  font: 700 11px / 1 var(--font-mono);
+  color: var(--meta);
+  white-space: nowrap;
+}
+.entry .chip[hidden] { display: none; }
+
+.actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border-soft);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: 700 12px / 1 var(--font-body);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard),
+              border-color var(--motion-fast) var(--ease-standard),
+              color var(--motion-fast) var(--ease-standard),
+              transform var(--motion-fast) var(--ease-standard),
+              box-shadow var(--motion-fast) var(--ease-standard);
+}
+.btn svg { width: 13px; height: 13px; }
+.btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.btn-primary { background: var(--accent); color: var(--accent-on); }
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
+.btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-send {
+  background: var(--surface);
+  color: var(--danger);
+  border-color: color-mix(in oklab, var(--danger), transparent 55%);
+}
+.btn-send:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  color: var(--muted);
+  border-color: var(--border);
+}
+.hint {
+  margin-right: auto;
+  font-size: 11px;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.hint svg { width: 12px; height: 12px; flex: 0 0 auto; }
+
+/* ---------- mark toggle ---------- */
+.switch {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+.switch:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-pill); }
+.track {
+  width: 26px;
+  height: 15px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  position: relative;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.track::after {
+  content: "";
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.switch[aria-checked="true"] { color: var(--accent); }
+.switch[aria-checked="true"] .track { background: var(--accent); }
+.switch[aria-checked="true"] .track::after { transform: translateX(11px); }
+
+.toast {
+  position: absolute;
+  right: 16px;
+  bottom: 58px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity var(--motion-base) var(--ease-standard),
+              transform var(--motion-base) var(--ease-standard);
+  pointer-events: none;
+  z-index: 6;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast svg { width: 12px; height: 12px; }
+
+/* ============================================================
+   PC 帧统一规则：滚动条隐藏，但继续保留滚动能力
+   （任何 overflow:auto / scroll 的容器都适用，包括弹窗 .mdl-body）
+   ============================================================ */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { width: 0; height: 0; display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="app">
+
+    <header class="head">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.9 9.9 0 0 1-3.9-.8L3 21l1.9-4.6A8.1 8.1 0 0 1 3.6 11a8.4 8.4 0 0 1 8.5-8.4A8.4 8.4 0 0 1 21 11.5z"/>
+          </svg>
+        </span>
+        微信群回复面板
+      </div>
+      <span class="status"><span class="dot"></span><span>已连接</span></span>
+      <div class="spacer"></div>
+      <div class="head-tools">
+        <button class="btn btn-ghost" id="switchBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>
+          </svg>
+          切换窗口
+        </button>
+        <button class="window-action" id="closeFeatureBtn" type="button" aria-label="关闭微信代回" title="关闭微信代回">×</button>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs" role="tablist" aria-label="待回复群聊"></nav>
+
+        <div class="body" id="bodyWrap">
+
+          <section class="card warm col" aria-label="最新消息">
+            <div class="card-label">
+              最新消息
+              <span class="tag" id="unreadTag">12 条</span>
+            </div>
+            <div class="msgs" id="msgs"></div>
+            <div class="wait">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <span id="waitText">@你 已等待 4 分钟</span>
+            </div>
+          </section>
+
+          <section class="card col" aria-label="候选回复">
+            <div class="card-label">
+              候选回复
+              <button class="switch" id="markBtn" type="button" role="switch" aria-checked="false">
+                <span class="track" aria-hidden="true"></span>
+                标注来源
+              </button>
+            </div>
+            <div class="targets" id="targets"></div>
+            <div class="cands" id="cands"></div>
+            <div class="custom">
+              <div class="entry">
+                <span class="chip" id="customPfx" hidden>[大肥鱼代笔]</span>
+                <input id="customInput" type="text" placeholder="或者自己写一句" autocomplete="off">
+              </div>
+            </div>
+            <div class="actions">
+              <span class="hint">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+                <span id="hintText">填入后自己按回车</span>
+              </span>
+              <button class="btn btn-primary" id="fillBtn" type="button" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+                填入微信
+              </button>
+              <button class="btn btn-send" id="sendBtn" type="button" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z"/></svg>
+                直接发送
+              </button>
+            </div>
+          </section>
+
+        </div>
+
+        <div class="toast" id="toast">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+          <span id="toastText">已填入</span>
+        </div>
+
+      </div>
+    </div>
+<script>
+const PREFIX = '[大肥鱼代回] ';
+const PREFIX_USER = '[大肥鱼代笔] ';
+
+const groups = [
+  {
+    id: 'product',
+    name: '产品讨论群',
+    unread: 12,
+    wait: '@你 已等待 4 分钟',
+    msgs: [
+      { s: '张三', t: '周末谁有空', time: '14:02' },
+      { s: '李四', t: '我有空', time: '14:03' },
+      { s: '王五', t: '我也行，去哪', time: '14:05' },
+      { s: '张三', t: '@你 你来不来', time: '14:06', at: true },
+      { s: '李四', t: '听说美术馆有新展', time: '14:09' },
+      { s: '王五', t: '那个要提前订票', time: '14:11' },
+      { s: '张三', t: '我看了还有票', time: '14:13' },
+      { s: '张三', t: '定周六上午吧', time: '14:14' }
+    ],
+    cands: [
+      { r: '确认', t: '我来，地点你们定' },
+      { r: '拒绝', t: '这周末有事，你们玩' },
+      { r: '待定', t: '我看看安排，晚上答复' }
+    ]
+  },
+  {
+    id: 'family',
+    name: '家人群',
+    unread: 6,
+    wait: '@你 已等待 18 分钟',
+    msgs: [
+      { s: '妈', t: '这周日回家吃饭吗', time: '13:40' },
+      { s: '姐', t: '我回，带点水果', time: '13:45' },
+      { s: '妈', t: '@你 你呢', time: '13:48', at: true },
+      { s: '姐', t: '上次做的红烧肉不错', time: '13:52' },
+      { s: '妈', t: '那我提前炖上', time: '13:55' },
+      { s: '妈', t: '你几点能到', time: '13:56' }
+    ],
+    cands: [
+      { r: '确认', t: '回，周日上午到' },
+      { r: '拒绝', t: '这周加班，下周回' },
+      { r: '待定', t: '我看下加班安排再定' }
+    ]
+  },
+  {
+    id: 'project',
+    name: '项目交付群',
+    unread: 5,
+    wait: '@你 已等待 6 分钟',
+    msgs: [
+      { s: '刘经理', t: '文档今天能给吗', time: '14:20' },
+      { s: '陈工', t: '我这边数据已经到位', time: '14:22' },
+      { s: '刘经理', t: '@你 你那部分呢', time: '14:24', at: true },
+      { s: '陈工', t: '需要我先发一版吗', time: '14:26' },
+      { s: '刘经理', t: '等你确认', time: '14:28' }
+    ],
+    cands: [
+      { r: '确认', t: '今晚下班前发你' },
+      { r: '拒绝', t: '今天做不完，明天上午给' },
+      { r: '待定', t: '我先看下剩余量，一小时后定' }
+    ]
+  }
+];
+
+const state = { active: groups[0].id, choice: null, text: '', mark: false, target: '不提醒' };
+const $ = (id) => document.getElementById(id);
+const toast = $('toast');
+const toastText = $('toastText');
+const fillBtn = $('fillBtn');
+const sendBtn = $('sendBtn');
+const input = $('customInput');
+const markBtn = $('markBtn');
+
+function showToast(msg) {
+  toastText.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(showToast.t);
+  showToast.t = setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+function current() {
+  return groups.find((g) => g.id === state.active) || groups[0];
+}
+
+function renderTabs() {
+  const nav = $('tabs');
+  nav.innerHTML = '';
+  groups.forEach((g) => {
+    const b = document.createElement('div');
+    b.className = 'tab';
+    b.setAttribute('role', 'tab');
+    b.tabIndex = 0;
+    b.setAttribute('aria-selected', String(g.id === state.active));
+    b.dataset.id = g.id;
+    b.innerHTML = '<span>' + g.name + '</span>'
+      + '<span class="at">@我</span>'
+      + '<span class="badge">' + g.unread + '</span>'
+      + '<span class="x" data-close="' + g.id + '" role="button" aria-label="暂时忽略">'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>'
+      + '</span>';
+    nav.appendChild(b);
+  });
+}
+
+function updateFade(el) {
+  if (!el) return;
+  const atTop = el.scrollTop <= 2;
+  const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+  el.classList.toggle('at-top', atTop);
+  el.classList.toggle('at-bottom', atBottom);
+}
+
+function renderMsgs() {
+  const g = current();
+  const box = $('msgs');
+  box.innerHTML = '';
+  g.msgs.forEach((m, i) => {
+    const d = document.createElement('div');
+    const last = i === g.msgs.length - 1;
+    d.className = 'bubble' + (m.at ? ' at' : '') + (last && !m.at ? ' latest' : '');
+    let text = m.t.replace('@你', '<span class="mention">@你</span>');
+    d.innerHTML = '<div class="who"><span>' + m.s + '</span><span class="tm">' + m.time + '</span></div>' + text;
+    box.appendChild(d);
+  });
+  $('unreadTag').textContent = g.unread + ' 条';
+  box.scrollTop = box.scrollHeight;
+  updateFade(box);
+  $('waitText').textContent = g.wait;
+}
+
+function renderTargets() {
+  const g = current();
+  const names = ['不提醒'];
+  g.msgs.forEach((m) => { if (!names.includes(m.s)) names.push(m.s); });
+  if (!names.includes(state.target)) state.target = '不提醒';
+  const box = $('targets');
+  box.innerHTML = '<span class="lb">提醒谁</span>';
+  names.forEach((n) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tchip';
+    b.textContent = n;
+    b.dataset.target = n;
+    b.setAttribute('aria-pressed', String(n === state.target));
+    box.appendChild(b);
+  });
+}
+
+function renderCands() {
+  const g = current();
+  const box = $('cands');
+  box.innerHTML = '';
+  g.cands.forEach((item) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cand';
+    b.dataset.text = item.t;
+    b.setAttribute('aria-pressed', String(state.choice === item.t && document.activeElement !== input));
+    const pfx = state.mark ? '<span class="pfx">' + PREFIX + '</span>' : '';
+    const at = state.target !== '不提醒' ? '<span class="pfx">@' + state.target + ' </span>' : '';
+    b.innerHTML = '<span class="txt">' + pfx + at + item.t + '</span>';
+    box.appendChild(b);
+  });
+}
+
+function syncButtons() {
+  const has = !!state.text.trim();
+  fillBtn.disabled = !has;
+  sendBtn.disabled = !has;
+}
+
+function syncCustomPfx() {
+  const pfx = $('customPfx');
+  const focused = document.activeElement === input;
+  const has = !!input.value.trim();
+  pfx.hidden = !(state.mark && (focused || has));
+  $('hintText').textContent = state.target !== '不提醒'
+    ? '填入后自动带 @' + state.target
+    : '填入后自己按回车';
+}
+
+function renderAll() {
+  renderTabs();
+  renderMsgs();
+  renderTargets();
+  renderCands();
+  syncButtons();
+  syncCustomPfx();
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#closeFeatureBtn')) {
+    // 功能级关闭：关闭整个微信代回，不是暂时忽略当前会话
+    clearTimeout(showToast.t);
+    document.querySelector('.wrap').hidden = true;
+    return;
+  }
+
+  const closeBtn = e.target.closest('[data-close]');
+  if (closeBtn) {
+    e.stopPropagation();
+    const i = groups.findIndex((g) => g.id === closeBtn.dataset.close);
+    if (i >= 0) {
+      groups.splice(i, 1);
+      if (!groups.length) { renderAll(); return; }
+      if (state.active === closeBtn.dataset.close) state.active = groups[Math.min(i, groups.length - 1)].id;
+      renderAll();
+      showToast('已暂时忽略该群');
+    }
+    return;
+  }
+
+  const tab = e.target.closest('.tab');
+  if (tab) {
+    state.active = tab.dataset.id;
+    state.choice = null;
+    state.text = '';
+    state.target = '不提醒';
+    input.value = '';
+    renderAll();
+    return;
+  }
+
+  const tchip = e.target.closest('.tchip');
+  if (tchip) {
+    state.target = tchip.dataset.target;
+    renderTargets();
+    renderCands();
+    syncCustomPfx();
+    return;
+  }
+
+  const cand = e.target.closest('.cand');
+  if (cand) {
+    state.choice = cand.dataset.text;
+    state.text = (state.mark ? PREFIX : '') + (state.target !== '不提醒' ? '@' + state.target + ' ' : '') + cand.dataset.text;
+    input.value = '';
+    renderCands();
+    syncButtons();
+    syncCustomPfx();
+    return;
+  }
+
+  if (e.target.closest('#markBtn')) {
+    state.mark = !state.mark;
+    markBtn.setAttribute('aria-checked', String(state.mark));
+    renderCands();
+    syncCustomPfx();
+    showToast(state.mark ? '发送时会带上来源标注' : '已关闭来源标注');
+    return;
+  }
+
+  if (e.target.closest('#fillBtn')) {
+    showToast('已填入微信输入框');
+    return;
+  }
+
+  if (e.target.closest('#sendBtn')) {
+    showToast('已发送');
+    return;
+  }
+
+  if (e.target.closest('#switchBtn')) {
+    showToast('请点击微信窗口');
+    return;
+  }
+});
+
+if (input) input.addEventListener('input', () => {
+  state.text = input.value;
+  if (input.value.trim()) state.choice = null;
+  renderCands();
+  syncButtons();
+  syncCustomPfx();
+});
+
+if (input) input.addEventListener('focus', syncCustomPfx);
+if (input) input.addEventListener('blur', () => setTimeout(syncCustomPfx, 120));
+
+if ($('customPfx')) $('customPfx').textContent = PREFIX_USER.trim();
+if ($('msgs')) $('msgs').addEventListener('scroll', () => updateFade($('msgs')));
+updateFade($('msgs'));
+
+renderAll();
+</script>
+</body>
+</html>

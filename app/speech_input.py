@@ -11,16 +11,99 @@ import json
 import os
 import threading
 import urllib.request
+from pathlib import Path
 
 FUNASR_URL = os.environ.get("BLUEFISH_FUNASR_URL", "http://127.0.0.1:50122").rstrip("/")
+FUNASR_PORT = 50122
+# 部署目录：本轮安装脚本默认放 <程序>\..\PetProgram\FunASRsound。
+_FUNASR_HOME_ENV = "FUNASR_HOME"
 
 
-def funasr_service_available(timeout: float = 0.25) -> bool:
+def funasr_health(timeout: float = 0.3) -> dict | None:
+    """Reach the service's ``/health`` endpoint; ``None`` when nothing listens.
+
+    During the first model load the endpoint answers with ``ok=False`` but the
+    HTTP server is already up, which lets the launcher tell "starting" apart
+    from "not launched".
+    """
     try:
         with urllib.request.urlopen(FUNASR_URL + "/health", timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8", "replace"))
-        return bool(data.get("ok")) and bool(data.get("ready", True))
+        return data if isinstance(data, dict) else {}
     except Exception:
+        return None
+
+
+def funasr_service_available(timeout: float = 0.25) -> bool:
+    data = funasr_health(timeout=timeout)
+    if not data:
+        return False
+    return bool(data.get("ok")) and bool(data.get("ready", True))
+
+
+def find_funasr_home() -> Path | None:
+    """Locate the deployed FunASR service folder (venv + tools + caches)."""
+    candidates = []
+    override = str(os.environ.get(_FUNASR_HOME_ENV, "") or "").strip()
+    if override:
+        candidates.append(Path(override))
+    try:
+        from .paths import BASE_DIR
+        candidates.append(BASE_DIR.parent.parent / "PetProgram" / "FunASRsound")
+        candidates.append(BASE_DIR.parent / "FunASRsound")
+        candidates.append(BASE_DIR / "runtime" / "funasr")
+    except Exception:
+        pass
+    candidates.append(Path(r"E:\Program\PetProgram\FunASRsound"))
+    for candidate in candidates:
+        try:
+            if candidate.is_dir():
+                return candidate
+        except OSError:
+            continue
+    return candidates[0] if candidates else None
+
+
+def funasr_python(home: Path | None = None) -> Path | None:
+    home = home or find_funasr_home()
+    if home is None:
+        return None
+    for relative in ((".venv", "Scripts", "python.exe"),
+                     ("venv", "Scripts", "python.exe")):
+        candidate = home.joinpath(*relative)
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def funasr_server_script(home: Path | None = None) -> Path | None:
+    home = home or find_funasr_home()
+    if home is not None:
+        candidate = home / "tools" / "funasr_server.py"
+        if candidate.is_file():
+            return candidate
+    try:
+        from .paths import BASE_DIR
+        project = BASE_DIR / "tools" / "funasr_server.py"
+        if project.is_file():
+            return project
+    except Exception:
+        pass
+    return None
+
+
+def funasr_installed(home: Path | None = None) -> bool:
+    """True when the venv, service script and FunASR package are all present."""
+    home = home or find_funasr_home()
+    if home is None or funasr_python(home) is None \
+            or funasr_server_script(home) is None:
+        return False
+    try:
+        site = home / ".venv" / "Lib" / "site-packages"
+        if any(site.glob("funasr-*.dist-info")):
+            return True
+        return (site / "funasr").is_dir()
+    except OSError:
         return False
 
 

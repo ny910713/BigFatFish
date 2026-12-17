@@ -1,4 +1,4 @@
-﻿"""Path helpers for Blue Fish Pet."""
+"""Path helpers for Blue Fish Pet."""
 from __future__ import annotations
 
 import os
@@ -9,7 +9,7 @@ from pathlib import Path
 APP_NAME = "大肥鱼"
 APP_TITLE = "大肥鱼 · 蓝发鱼娘"
 APP_ID = "BlueFishPet"
-APP_VERSION = "1.8.7"
+APP_VERSION = "2.0.0"
 DEVELOPER = "炒麵南瓜粥"
 
 FROZEN = bool(getattr(sys, "frozen", False))
@@ -79,25 +79,36 @@ def json_dir() -> Path:
     return path
 
 
+V2_CACHE_DIR = Path(r"E:\Program\PetProgram\Cache")
+
+
 def cache_root() -> Path:
-    """Shared development/runtime cache beside the program folder."""
+    """Shared v2.0 cache root (screenshot study, icons, hardware, …).
+
+    The 2.0 cache is deliberately kept beside the program folder instead of
+    inside it.  ``BLUEFISH_CACHE_DIR`` remains available as an explicit
+    override for tests and advanced users.
+    """
     override = str(os.environ.get("BLUEFISH_CACHE_DIR", "") or "").strip()
-    candidates = []
+    candidates: list[Path] = []
     if override:
         candidates.append(Path(override))
-    candidates.append(BASE_DIR.parent / "Cache")
-    candidates.append(Path(r"E:\Program\DSH\Cache"))
+    else:
+        candidates.append(V2_CACHE_DIR)
+    # Last-resort fallback only if the shared cache directory cannot be
+    # created (for example when the program is copied to a read-only drive).
+    candidates.append(data_dir() / "cache")
     for path in candidates:
         try:
             path.mkdir(parents=True, exist_ok=True)
             return path
         except OSError:
             continue
-    return BASE_DIR.parent / "Cache"
+    return data_dir() / "cache"
 
 
 def study_dir() -> Path:
-    """Screenshot-learning cache; deliberately outside the program folder."""
+    """Screenshot-learning cache; lives in this program's cache folder."""
     path = cache_root() / "study"
     path.mkdir(parents=True, exist_ok=True)
     return path
@@ -147,9 +158,13 @@ def cosyvoice_home() -> Path:
     override = os.environ.get("BLUEFISH_COSYVOICE_HOME") or os.environ.get("BLUEFISH_COSYVOICE_DIR")
     if override:
         return Path(override)
-    candidates = [BASE_DIR.parent / "CosyVoice2TTS"]
+    candidates = [
+        BASE_DIR.parent.parent / "PetProgram" / "CosyVoice2TTS",
+        BASE_DIR.parent / "CosyVoice2TTS",
+    ]
     if FROZEN:
-        candidates.insert(0, Path(sys.executable).resolve().parent.parent / "CosyVoice2TTS")
+        candidates.insert(0, Path(sys.executable).resolve().parent.parent / "PetProgram" / "CosyVoice2TTS")
+        candidates.insert(1, Path(sys.executable).resolve().parent.parent / "CosyVoice2TTS")
     candidates.append(BASE_DIR / "runtime" / "cosyvoice")
     for candidate in candidates:
         if candidate.is_dir():
@@ -162,6 +177,41 @@ def cosyvoice_server_script() -> Path:
     candidates = [BASE_DIR / "tools" / "cosyvoice_server.py"]
     if FROZEN:
         candidates.insert(0, _exe_dir() / "tools" / "cosyvoice_server.py")
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return candidates[0]
+
+
+def melotts_home() -> Path:
+    r"""MeloTTS 的独立运行目录（源码、模型缓存、venv）。
+
+    默认落点是 PetProgram\MeloTTS（与本程序并列），不随主程序打包：
+    模型首次下载与 torch 都落在该目录，真正的服务由 tools/melotts_server.py
+    拉起。可用 BLUEFISH_MELOTTS_HOME / BLUEFISH_MELOTTS_DIR 覆盖。
+    """
+    override = os.environ.get("BLUEFISH_MELOTTS_HOME") or os.environ.get("BLUEFISH_MELOTTS_DIR")
+    if override:
+        return Path(override)
+    candidates = [
+        BASE_DIR.parent.parent / "PetProgram" / "MeloTTS",
+        BASE_DIR.parent / "MeloTTS",
+    ]
+    if FROZEN:
+        candidates.insert(0, Path(sys.executable).resolve().parent.parent / "PetProgram" / "MeloTTS")
+        candidates.insert(1, Path(sys.executable).resolve().parent.parent / "MeloTTS")
+    candidates.append(BASE_DIR / "runtime" / "melotts")
+    for candidate in candidates:
+        if candidate.is_dir():
+            return candidate
+    return candidates[0]
+
+
+def melotts_server_script() -> Path:
+    """随源码分发的 MeloTTS 服务启动脚本。"""
+    candidates = [BASE_DIR / "tools" / "melotts_server.py"]
+    if FROZEN:
+        candidates.insert(0, _exe_dir() / "tools" / "melotts_server.py")
     for candidate in candidates:
         if candidate.is_file():
             return candidate
@@ -246,7 +296,17 @@ def system_static_dir() -> Path:
 
 
 def icon_path() -> Path:
-    return system_atlas_dir() / "图标" / "pet.ico"
+    return system_atlas_dir() / "全图标库" / "图标" / "pet.ico"
+
+
+def tray_icon_image_path() -> Path:
+    """512px PNG artwork for the floating bottom-right tray button."""
+    return system_atlas_dir() / "全图标库" / "图标" / "icon.png"
+
+
+def avatar_path() -> Path:
+    """Canonical pet avatar used by every visible avatar/icon slot."""
+    return system_atlas_dir() / "全图标库" / "PC" / "avatar.png"
 
 
 def chat_dir() -> Path:
@@ -270,21 +330,20 @@ def chat_dir() -> Path:
 
 
 def log_dir() -> Path:
-    """Runtime logs live outside the program directory."""
+    """Runtime logs belong to this program, never to an older installation."""
     override = str(os.environ.get("BLUEFISH_LOG_DIR", "") or "").strip()
-    candidates = []
+    candidates: list[Path] = []
     if override:
         candidates.append(Path(override))
     candidates.append(BASE_DIR / "logs")
-    candidates.append(Path(r"E:\Program\DSH\Cache\logs"))
-    candidates.append(BASE_DIR.parent / "Cache" / "logs")
+    candidates.append(data_dir() / "logs")
     for path in candidates:
         try:
             path.mkdir(parents=True, exist_ok=True)
             return path
         except OSError:
             continue
-    return Path(r"E:\Program\DSH\Cache\logs")
+    return data_dir() / "logs"
 
 
 def ensure_dirs() -> None:

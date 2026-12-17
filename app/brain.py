@@ -121,7 +121,7 @@ class PetBrain:
         self._last_play = 0.0
         self._next_rest = 0.0
         self._last_bark = 0.0
-        self.bubble_seconds = max(10.0, min(200.0, float(cfg.get("appearance.bubble_seconds", 10.0))))
+        self.bubble_seconds = max(10.0, min(120.0, float(cfg.get("appearance.bubble_seconds", 60.0))))
         self.do_not_disturb = bool(cfg.get("behavior.do_not_disturb", False))
         self.speak_interval = max(0, min(len(SPEAK_INTERVALS) - 1,
                                          int(cfg.get("behavior.speak_interval", 1))))
@@ -211,7 +211,7 @@ class PetBrain:
         return float(low), float(high)
 
     def set_bubble_seconds(self, seconds: float) -> None:
-        self.bubble_seconds = max(10.0, min(200.0, float(seconds)))
+        self.bubble_seconds = max(10.0, min(120.0, float(seconds)))
         if self.speech_text:
             self.speech_until = time.time() + self.bubble_seconds
 

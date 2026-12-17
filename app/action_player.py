@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import random
+import threading
 from pathlib import Path
 
 from PIL import Image
@@ -25,8 +26,9 @@ class ActionFrames:
     """Loads action PNG sequences lazily and composites them on the pet canvas.
 
     Only the current frame is read from disk; frames seen once are cached.
-    At most two clips remain in memory, so idle transitions do not freeze while
-    preloading a full 120-frame sequence.
+    At most two clips remain in the active cache; the next planned idle/range
+    action is decoded in one temporary background slot so the animation thread
+    does not stall on its first frame.
     """
 
     IDLE_SECONDS = 10.0
@@ -86,15 +88,22 @@ class ActionFrames:
         self._idle_next_blink = 0.0
         self._idle_blink_until = 0.0
         self._idle_blink_pending = False
+        self._idle_planned: str | None = None
         self._range_categories: set[str] = set()
         self._range_playlist: list[str] = []
         self._clips: dict[tuple[str, float], dict] = {}
         self._order: list[tuple[str, float]] = []
         self._bbox_cache: dict[str, tuple[int, int, int, int] | None] = {}
+        self._prefetch_lock = threading.Lock()
+        self._prefetch: dict | None = None
+        self._prefetch_token = 0
+        self._prefetch_thread: threading.Thread | None = None
+        self._prefetch_failed: tuple | None = None
         for directory in self.directories:
             self._load_manifest(directory)
         for directory in self.directories:
             self._scan(directory)
+        self._plan_next_idle()
 
     def _load_manifest(self, directory: Path) -> None:
         path = directory / "actions.json"
@@ -231,7 +240,10 @@ class ActionFrames:
             return
         self._range_categories = new
         self._range_playlist = []
+        self._clear_prefetch()
+        self._idle_planned = None
         if not new:
+            self._plan_next_idle()
             return
         # Any changed selection starts a fresh shuffled table containing every
         # action from every selected folder exactly once.
@@ -314,6 +326,21 @@ class ActionFrames:
                 return action
         return None
 
+    def _idle_candidates(self) -> list[str]:
+        candidates = [action for action in self.IDLE_ACTIONS if self.has(action)]
+        if not candidates:
+            candidates = list(self._idle)
+        return candidates
+
+    def _plan_next_idle(self, candidates: list[str] | None = None) -> str | None:
+        candidates = list(candidates) if candidates is not None else self._idle_candidates()
+        if not candidates:
+            self._idle_planned = None
+            return None
+        pool = [action for action in candidates if action != self._idle_last] or candidates
+        self._idle_planned = random.choice(pool)
+        return self._idle_planned
+
     def _choose_idle(self, t: float) -> str | None:
         if self._range_categories:
             choice = self._next_range_action()
@@ -325,17 +352,18 @@ class ActionFrames:
                 if self._idle_next_blink <= 0.0:
                     self._idle_next_blink = t + self.BLINK_INTERVAL_SECONDS
                 return choice
-        candidates = [action for action in self.IDLE_ACTIONS if self.has(action)]
-        if not candidates:
-            candidates = list(self._idle)
+        candidates = self._idle_candidates()
         if not candidates:
             return None
         pool = [action for action in candidates if action != self._idle_last] or candidates
-        choice = random.choice(pool)
+        choice = self._idle_planned
+        if not choice or choice not in candidates or choice == self._idle_last:
+            choice = random.choice(pool)
         self._idle_current = choice
         self._idle_last = choice
         self._idle_phase = "play"
         self._idle_phase_until = t + self._action_duration(choice)
+        self._plan_next_idle(candidates)
         if self._idle_next_blink <= 0.0:
             self._idle_next_blink = t + self.BLINK_INTERVAL_SECONDS
         return choice
@@ -405,9 +433,20 @@ class ActionFrames:
         if not info or not self.has(action):
             return None
         key = (action, round(scale, 3))
+        full_key = (action, round(scale, 3), int(width), int(height),
+                    int(bottom_pad))
         clip = self._clips.get(key)
         if clip is None:
-            clip = self._new_clip(action, info, width, height, scale, bottom_pad)
+            prefetched = None
+            with self._prefetch_lock:
+                entry = self._prefetch
+                if entry and entry.get("key") == full_key:
+                    prefetched = entry.get("clip")
+                    self._prefetch = None
+            clip = prefetched
+            if clip is None:
+                clip = self._new_clip(action, info, width, height, scale,
+                                      bottom_pad)
             if clip is None:
                 return None
             self._clips[key] = clip
@@ -435,7 +474,87 @@ class ActionFrames:
                 frame = self._render_frame(clip, clip["files"][index])
             if frame is not None:
                 clip["frames"][index] = frame
+            # Once every frame of a packed sheet is cached, the huge source
+            # sheet is no longer needed.  Dropping it releases 100-300 MB while
+            # keeping the decoded frames hot for loops and the next action's
+            # background prefetch.
+            if (clip.get("sheet") is not None and count > 0
+                    and len(clip["frames"]) >= count):
+                clip["sheet"] = None
+        self._maybe_prefetch_next(width, height, scale, bottom_pad)
         return frame
+
+    # ------------------------------------------------------------ prefetching
+    def _clear_prefetch(self) -> None:
+        with self._prefetch_lock:
+            self._prefetch_token += 1
+            self._prefetch = None
+            self._prefetch_failed = None
+
+    def _maybe_prefetch_next(self, width: int, height: int,
+                             scale: float, bottom_pad: int) -> None:
+        """Prepare the next range action away from the animation thread.
+
+        The large 5120px action sheets take hundreds of milliseconds to decode
+        and scan.  Decoding the next action while the current one is playing
+        removes that synchronous stall from the idle transition.  Only the
+        next range action is prepared, so memory grows by at most one sheet.
+        """
+        if self._range_categories:
+            if not self._range_playlist:
+                return
+            action = self._range_playlist[0]
+        else:
+            if not self._idle_planned:
+                self._plan_next_idle()
+            action = self._idle_planned
+            if not action:
+                return
+        info = self.meta.get(action)
+        if not info or not self.has(action):
+            return
+        key = (action, round(scale, 3))
+        if key in self._clips:
+            return
+        full_key = (action, round(scale, 3), int(width), int(height),
+                    int(bottom_pad))
+        thread = self._prefetch_thread
+        if thread is not None and thread.is_alive():
+            return
+        with self._prefetch_lock:
+            if self._prefetch_failed == full_key:
+                return
+            entry = self._prefetch
+            if entry is not None and entry.get("key") == full_key:
+                return
+            if entry is not None:
+                self._prefetch = None
+                self._prefetch_token += 1
+            token = self._prefetch_token + 1
+            self._prefetch_token = token
+            self._prefetch = None
+
+        def work() -> None:
+            try:
+                clip = self._new_clip(action, info, int(width), int(height),
+                                      scale, int(bottom_pad))
+            except Exception:
+                clip = None
+            with self._prefetch_lock:
+                if token != self._prefetch_token:
+                    return
+                if clip is None:
+                    self._prefetch_failed = full_key
+                    return
+                self._prefetch = {"key": full_key, "clip": clip}
+
+        try:
+            thread = threading.Thread(target=work, name="bf-action-prefetch",
+                                      daemon=True)
+            self._prefetch_thread = thread
+            thread.start()
+        except Exception:
+            self._prefetch_thread = None
 
     def _new_clip(self, action: str, info: dict, width: int, height: int,
                   scale: float, bottom_pad: int) -> dict | None:

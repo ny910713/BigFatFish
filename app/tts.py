@@ -1,8 +1,9 @@
-"""Native Windows text-to-speech through the SAPI COM voice.
+"""Text-to-speech engines used by the desktop pet.
 
-The packaged app does not bundle pywin32/comtypes, so this module talks to the
-SAPI SpVoice automation object directly with ctypes. It only speaks final chat
-replies and due reminders; UI deltas and ambient chatter stay visual.
+The packaged app does not bundle pywin32/comtypes, so native fallback talks to
+the SAPI SpVoice automation object directly with ctypes.  Piper, CosyVoice2
+and MeloTTS replies can start playing as soon as a completed first sentence
+has arrived from the LLM; ambient chatter stays visual.
 """
 from __future__ import annotations
 
@@ -180,6 +181,196 @@ def _split_for_speech(text: str, split_over: int = 36,
     return parts or [text]
 
 
+class StreamSpeechChunker:
+    """Incrementally cut a streaming reply into speakable pieces.
+
+    The first sentence is emitted as soon as a natural boundary appears so
+    TTS can start while the LLM is still writing.  Later pieces wait for a
+    little more text so the local TTS engines' fixed per-request cost is not
+    paid for every very short sentence.  The normal (non-streaming) speaking
+    path keeps using ``_split_for_speech``.
+    """
+
+    _HARD = "。！？；!?;\n…"
+    _SOFT = "，,、：:"
+    _CLOSE = "”’」』）)]】》〉\"'"
+    _FIRST_MAX = 28
+    _FIRST_SOFT_AFTER = 16
+    _FIRST_SOFT_MIN = 6
+    _NEXT_MIN = 24
+    _NEXT_MAX = 80
+
+    def __init__(self) -> None:
+        self._buffer = ""
+        self._first = True
+        self._in_code = False
+        self._fence_tail = ""
+
+    def feed(self, delta: str) -> list[str]:
+        """Append a text delta and return any pieces now ready for speech."""
+        text = self._filter_code_fences(str(delta or ""))
+        if not text:
+            return []
+        self._buffer += text
+        pieces: list[str] = []
+        while True:
+            piece = self._take(final=False)
+            if piece is None:
+                break
+            pieces.append(piece)
+        return pieces
+
+    def flush(self) -> list[str]:
+        """Flush the remainder when the reply has finished streaming."""
+        pieces: list[str] = []
+        while True:
+            piece = self._take(final=True)
+            if piece is None:
+                break
+            pieces.append(piece)
+        self._buffer = ""
+        # A held partial fence consists only of backticks, which the regular
+        # text cleaner would remove anyway.  An unclosed code block is never
+        # read aloud.
+        self._fence_tail = ""
+        return pieces
+
+    def _filter_code_fences(self, delta: str) -> str:
+        """Drop triple-backtick fenced blocks as they stream in.
+
+        ``_clean_text`` strips complete fenced blocks from the final text.
+        While streaming, a block may span several deltas, so track the fence
+        state here and only pass its visible text to the sentence splitter.
+        """
+        if not self._in_code and not self._fence_tail and "`" not in delta:
+            return delta
+        data = self._fence_tail + delta
+        self._fence_tail = ""
+        visible: list[str] = []
+        while data:
+            if self._in_code:
+                pos = data.find("```")
+                if pos < 0:
+                    tail = re.search(r"`+$", data)
+                    if tail and len(tail.group(0)) < 3:
+                        self._fence_tail = tail.group(0)
+                    break
+                data = data[pos + 3:]
+                self._in_code = False
+                visible.append(" ")
+                continue
+            pos = data.find("```")
+            if pos < 0:
+                tail = re.search(r"`+$", data)
+                if tail and len(tail.group(0)) < 3:
+                    self._fence_tail = tail.group(0)
+                    data = data[:tail.start()]
+                visible.append(data)
+                break
+            visible.append(data[:pos])
+            data = data[pos + 3:]
+            self._in_code = True
+        return "".join(visible)
+
+    def _sentence_ends(self, text: str, allow_trailing_dot: bool = False) -> list[int]:
+        """Return exclusive end positions of complete sentence terminators."""
+        ends: list[int] = []
+        n = len(text)
+        i = 0
+        while i < n:
+            ch = text[i]
+            if ch in self._HARD:
+                j = i + 1
+                while j < n and (text[j] in self._HARD or text[j] in self._CLOSE):
+                    j += 1
+                ends.append(j)
+                i = j
+                continue
+            if ch == ".":
+                j = i + 1
+                while j < n and text[j] in self._CLOSE:
+                    j += 1
+                # A dot is a sentence end only before whitespace (or at the
+                # very end when flushing), so decimals and URLs are safe.
+                if (j < n and text[j].isspace()) or (allow_trailing_dot and j == n):
+                    ends.append(j)
+                    i = j
+                    continue
+            i += 1
+        return ends
+
+    @staticmethod
+    def _natural_cut(text: str, limit: int, floor: int) -> int:
+        limit = max(1, min(len(text), int(limit)))
+        for i in range(limit - 1, max(0, floor) - 1, -1):
+            if text[i] in StreamSpeechChunker._SOFT or text[i].isspace():
+                return i + 1
+        return limit
+
+    def _take(self, final: bool = False) -> str | None:
+        text = self._buffer.lstrip()
+        if not text:
+            self._buffer = ""
+            return None
+
+        if final:
+            if len(text) <= self._NEXT_MAX:
+                end = len(text)
+            else:
+                ends = self._sentence_ends(text, allow_trailing_dot=True)
+                if ends:
+                    end = ends[0]
+                else:
+                    end = self._natural_cut(
+                        text, self._NEXT_MAX, max(1, self._NEXT_MAX // 2))
+            piece = text[:end]
+            self._buffer = text[end:].lstrip()
+            if piece.strip():
+                self._first = False
+                return piece.strip()
+            return None
+
+        ends = self._sentence_ends(text)
+        if self._first:
+            candidates = [e for e in ends if e >= 2]
+            if candidates:
+                end = candidates[0]
+            elif len(text) >= self._FIRST_SOFT_AFTER:
+                soft = -1
+                for i, ch in enumerate(text):
+                    if i + 1 >= self._FIRST_SOFT_MIN and ch in self._SOFT:
+                        soft = i + 1
+                        break
+                if soft > 0:
+                    end = soft
+                elif len(text) >= self._FIRST_MAX:
+                    end = self._natural_cut(
+                        text, self._FIRST_MAX, max(1, self._FIRST_MAX // 2))
+                else:
+                    return None
+            elif len(text) >= self._FIRST_MAX:
+                end = self._natural_cut(
+                    text, self._FIRST_MAX, max(1, self._FIRST_MAX // 2))
+            else:
+                return None
+        else:
+            candidates = [e for e in ends if e >= self._NEXT_MIN]
+            if candidates:
+                end = candidates[-1]
+            elif len(text) >= self._NEXT_MAX:
+                end = self._natural_cut(
+                    text, self._NEXT_MAX, max(1, self._NEXT_MAX // 2))
+            else:
+                return None
+
+        piece = text[:end]
+        self._buffer = text[end:].lstrip()
+        if piece.strip():
+            self._first = False
+            return piece.strip()
+        return None
+
+
 def _tts_cache_dir() -> Path:
     from .paths import cosyvoice_home
     return cosyvoice_home() / "cache" / "TTS"
@@ -345,6 +536,59 @@ def _bootstrap_pywin32() -> None:
         pass
 
 
+class SpeechStream:
+    """Incremental speech handle returned by :meth:`VoiceService.begin_stream`.
+
+    The UI pushes sentence pieces as they become available from the LLM
+    stream, then calls :meth:`finish` with the stream sentinel.  Playback runs
+    in the service's worker so the UI thread never blocks on model calls.
+    """
+
+    def __init__(self, service, stop_event: threading.Event, token: int,
+                 on_done=None) -> None:
+        self._service = service
+        self._stop_event = stop_event
+        self._token = token
+        self._on_done = on_done
+        self._queue: queue.Queue = queue.Queue()
+        self._closed = False
+        self._thread = threading.Thread(
+            target=self._run, daemon=True, name="bf-speech-stream")
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def feed(self, piece: str) -> None:
+        """Queue one already-split speakable piece."""
+        if self._closed:
+            return
+        text = _clean_text(str(piece or ""))
+        if text:
+            self._queue.put(("piece", text))
+
+    def finish(self) -> None:
+        """Mark that no more text will arrive; queued audio still finishes."""
+        if self._closed:
+            return
+        self._closed = True
+        self._queue.put(("end", None))
+
+    def pieces(self):
+        """Yield queued pieces until finish() or cancellation."""
+        while not self._stop_event.is_set():
+            try:
+                kind, payload = self._queue.get(timeout=0.1)
+            except queue.Empty:
+                continue
+            if kind == "end":
+                break
+            if kind == "piece":
+                yield payload
+
+    def _run(self) -> None:
+        self._service._run_stream_worker(self)
+
+
 class VoiceService:
     def __init__(self, cfg) -> None:
         self.cfg = cfg
@@ -370,6 +614,8 @@ class VoiceService:
         self.notice = ""
         # 统计：本次进程内命中磁盘缓存的片段数
         self.cache_hits = 0
+        # MeloTTS 探活短时缓存，与 CosyVoice 的 _cosy_cache 同一策略
+        self._melo_cache: tuple[float, dict | None] = (0.0, None)
         self._init_win32com()
 
     def _init(self) -> None:
@@ -475,6 +721,11 @@ class VoiceService:
             if cached:
                 return "cosyvoice"
             return "piper" if self.piper_available else "sapi"
+        if value == "melotts":
+            cached = getattr(self, "_melo_cache", (0.0, None))[1]
+            if cached and cached.get("ready") and not cached.get("error"):
+                return "melotts"
+            return "piper" if self.piper_available else "sapi"
         return "sapi"
 
     def _current_backend(self) -> str:
@@ -490,6 +741,13 @@ class VoiceService:
             # backend that will fail on the first sentence.
             if self.cosyvoice_status(max_age=1.5):
                 return "cosyvoice"
+            return "piper" if self.piper_available else "sapi"
+        if value == "melotts":
+            # 与 CosyVoice2 同策略：MeloTTS 服务在线且模型加载完成才用，
+            # 否则回退 Piper / SAPI，避免第一句就失败。
+            info = self.melotts_status(max_age=1.5)
+            if info and info.get("ready") and not info.get("error"):
+                return "melotts"
             return "piper" if self.piper_available else "sapi"
         return "sapi"
 
@@ -548,6 +806,60 @@ class VoiceService:
             value = "cpu"
         return "gpu" if value == "gpu" else "cpu"
 
+    def melotts_client(self):
+        """返回一个按当前配置构造的 MeloTTS 客户端。"""
+        from .melotts import MeloTTSClient, DEFAULT_URL
+        try:
+            url = str(self.cfg.get("voice.melotts_url", DEFAULT_URL) or DEFAULT_URL)
+        except Exception:
+            url = DEFAULT_URL
+        return MeloTTSClient(url)
+
+    @property
+    def melotts_info(self) -> dict | None:
+        """MeloTTS 服务的自述信息；离线时 None。"""
+        try:
+            return self.melotts_client().health()
+        except Exception:
+            return None
+
+    def melotts_status(self, max_age: float = 3.0) -> dict | None:
+        """界面用的探活结果：短时缓存，避免每次刷新都卡 0.5 秒。"""
+        now = time.time()
+        cached_ts, cached = getattr(self, "_melo_cache", (0.0, None))
+        if now - cached_ts < max_age:
+            return cached
+        value = self.melotts_info
+        self._melo_cache = (now, value)
+        return value
+
+    def invalidate_melotts_status(self) -> None:
+        self._melo_cache = (0.0, None)
+
+    @property
+    def melotts_available(self) -> bool:
+        """MeloTTS 服务是否已就绪（模型加载完成且无错误）。"""
+        info = self.melotts_info
+        return bool(info and info.get("ready") and not info.get("error"))
+
+    @property
+    def melotts_deployed(self) -> bool:
+        """MeloTTS 是否已经部署（venv + melo 包 + 服务脚本），纯文件系统检查。"""
+        try:
+            from .melotts import melotts_installed
+            return bool(melotts_installed())
+        except Exception:
+            return False
+
+    def melotts_voice(self) -> str:
+        """当前配置的 MeloTTS 音色：ZH_FEMALE / EN_FEMALE。"""
+        from .melotts import DEFAULT_VOICE, normalize_voice
+        try:
+            value = self.cfg.get("voice.melotts_voice", DEFAULT_VOICE)
+        except Exception:
+            value = DEFAULT_VOICE
+        return normalize_voice(value)
+
     @property
     def available(self) -> bool:
         backend = self._current_backend()
@@ -557,7 +869,69 @@ class VoiceService:
             # 服务在线就直接用；不在线时只要本地 Piper 可用，
             # 仍然允许进入合成流程，由工作线程回退到 Piper 出声。
             return self.cosyvoice_available or self.piper_available
+        if backend == "melotts":
+            # 与 CosyVoice2 一致：服务未就绪时只要 Piper 可用，
+            # 仍允许进入合成流程，由工作线程回退到 Piper 出声。
+            return self.melotts_available or self.piper_available
         return bool(self._win32_ready)
+
+    def streaming_enabled(self) -> bool:
+        """Whether the selected voice backend can start before the reply ends."""
+        if not self.enabled:
+            return False
+        try:
+            value = str(self.cfg.get("voice.backend", "sapi") or "sapi").lower()
+        except Exception:
+            return False
+        return value in ("piper", "cosyvoice", "melotts")
+
+    def begin_stream(self, on_done=None) -> SpeechStream | None:
+        """Start an incrementally-fed speech utterance.
+
+        Text pieces are queued by the chat window while the LLM is still
+        streaming.  Backend selection and any fallback happen inside the
+        speech worker, so the UI thread is never blocked.
+        """
+        if not self.enabled:
+            return None
+        self.stop()
+        stop_event = threading.Event()
+        with self._state_lock:
+            self._speech_generation += 1
+            token = self._speech_generation
+            self._active_stop = stop_event
+            self.is_speaking = True
+        stream = SpeechStream(self, stop_event, token, on_done)
+        stream.start()
+        return stream
+
+    def _run_stream_worker(self, stream: SpeechStream) -> None:
+        """Speech worker for an incremental (streaming) utterance."""
+        stop_event = stream._stop_event
+        token = stream._token
+        with self._worker_lock:
+            self.error = ""
+            self.notice = ""
+            try:
+                if stop_event.is_set():
+                    return
+                backend = self._current_backend()
+                pieces = stream.pieces()
+                if backend == "cosyvoice":
+                    self._speak_cosyvoice("", stop_event, pieces=pieces)
+                elif backend == "melotts":
+                    self._speak_melotts("", stop_event, pieces=pieces)
+                elif backend == "piper":
+                    self._speak_piper_pieces(pieces, stop_event)
+                else:
+                    self._speak_sapi_pieces(pieces, stop_event)
+            except Exception as exc:  # noqa: BLE001
+                self.error = f"{type(exc).__name__}: {exc}"
+            finally:
+                with self._state_lock:
+                    if token == self._speech_generation:
+                        self.is_speaking = False
+                self._finish_callback(stream._on_done)
 
     def speak(self, text: str, force: bool = False, on_done=None) -> None:
         if not self.enabled and not force:
@@ -612,6 +986,20 @@ class VoiceService:
                         return
                     if not self.error:
                         self.error = "CosyVoice 合成失败，且无可用备用语音"
+                    return
+                if backend == "melotts":
+                    if self._speak_melotts(text, stop_event):
+                        return
+                    if stop_event.is_set():
+                        return
+                    # MeloTTS 服务不可用时退回本地 Piper，保证还能出声
+                    if self.piper_available and self._speak_piper(text, stop_event):
+                        reason = self.error or "MeloTTS 服务不可用"
+                        self.error = ""
+                        self.notice = f"{reason}，已用 Piper 代读"
+                        return
+                    if not self.error:
+                        self.error = "MeloTTS 合成失败，且无可用备用语音"
                     return
                 if backend == "piper":
                     if self._speak_piper(text, stop_event):
@@ -703,7 +1091,7 @@ class VoiceService:
         return audio
 
     def _speak_cosyvoice(self, text: str,
-                         stop_event: threading.Event) -> bool:
+                         stop_event: threading.Event, pieces=None) -> bool:
         """调用本地 CosyVoice2 服务合成并播放。
 
         流水线：生产者按片段合成（带缓存），消费者边取边播；
@@ -724,8 +1112,8 @@ class VoiceService:
             except Exception:
                 speaker = ""
             volume = max(0, min(100, int(self.volume))) / 100.0
-            chunks = _split_for_speech(text)
-            if not chunks:
+            chunks = pieces if pieces is not None else _split_for_speech(text)
+            if pieces is None and not chunks:
                 return True
 
             pipe: queue.Queue = queue.Queue()
@@ -788,9 +1176,186 @@ class VoiceService:
             self.error = f"{type(exc).__name__}: {exc}"
             return False
 
-    def _speak_piper(self, text: str,
-                     stop_event: threading.Event) -> bool:
-        """Synthesize with the bundled Piper Plus runtime and play the WAV."""
+    def _speak_melotts(self, text: str,
+                       stop_event: threading.Event, pieces=None) -> bool:
+        """调用本地 MeloTTS 服务合成并播放。
+
+        按句切分（``_split_for_speech``）、磁盘缓存（key 带 ``melo:<voice>``
+        前缀）后逐段交给 ``_play_wav_bytes``，可被 stop_event 随时打断。
+        语速沿用 rate → speed 映射（0.6–1.6），与 CosyVoice2 保持一致。
+        """
+        try:
+            from .melotts import MeloTTSError
+        except Exception as exc:  # noqa: BLE001
+            self.error = f"{type(exc).__name__}: {exc}"
+            return False
+        try:
+            client = self.melotts_client()
+            info = client.health()
+            if info is None:
+                self.error = "MeloTTS 服务不可用"
+                return False
+            if info.get("error"):
+                self.error = f"MeloTTS 模型加载失败：{info.get('error')}"
+                return False
+            if not info.get("ready"):
+                self.error = "MeloTTS 模型正在加载"
+                return False
+            if stop_event.is_set():
+                return True
+            speed = 1.0 + max(-10, min(10, int(self.rate))) * 0.05
+            speed = max(0.6, min(1.6, speed))
+            voice = self.melotts_voice()
+            cache_prefix = f"melo:{voice}"
+            volume = max(0, min(100, int(self.volume))) / 100.0
+            chunks = pieces if pieces is not None else _split_for_speech(text)
+            if pieces is None and not chunks:
+                return True
+
+            pipe: queue.Queue = queue.Queue()
+
+            def produce() -> None:
+                try:
+                    for piece in chunks:
+                        if stop_event.is_set():
+                            break
+                        key = _cache_key(piece, speed, cache_prefix)
+                        audio = _cache_read(key)
+                        if audio is not None:
+                            self.cache_hits += 1
+                        else:
+                            audio = client.synthesize(
+                                piece, speed=speed, voice=voice)
+                            _cache_write(key, audio)
+                        if stop_event.is_set():
+                            break
+                        pipe.put(("audio", audio))
+                except MeloTTSError as exc:
+                    pipe.put(("error", str(exc) or "MeloTTS 合成失败"))
+                except Exception as exc:  # noqa: BLE001
+                    pipe.put(("error", f"{type(exc).__name__}: {exc}"))
+                finally:
+                    pipe.put(("end", None))
+
+            # Synthesise the next piece while the current one is playing.
+            # This keeps sentence gaps small and works for the final
+            # two-piece reply path as well as early streaming pieces.
+            threading.Thread(target=produce, daemon=True).start()
+            while True:
+                if stop_event.is_set():
+                    return True
+                try:
+                    kind, payload = pipe.get(timeout=180)
+                except queue.Empty:
+                    self.error = "MeloTTS 合成超时"
+                    return False
+                if kind == "end":
+                    return True
+                if kind == "error":
+                    self.error = str(payload)
+                    return False
+                if not self._play_wav_bytes(payload, stop_event, volume):
+                    return False
+        except MeloTTSError as exc:
+            self.error = str(exc) or "MeloTTS 合成失败"
+            return False
+        except Exception as exc:  # noqa: BLE001
+            self.error = f"{type(exc).__name__}: {exc}"
+            return False
+
+    def _speak_piper_pieces(self, pieces,
+                            stop_event: threading.Event) -> bool:
+        """Speak incrementally delivered pieces, prefetching the next one.
+
+        Piper starts one short-lived process per piece.  A producer thread
+        synthesises piece N+1 while the worker plays piece N, so the sentence
+        boundary does not add the full Piper process startup to every gap.
+        """
+        try:
+            pipe: queue.Queue = queue.Queue()
+            volume = max(0, min(100, int(self.volume))) / 100.0
+
+            def produce() -> None:
+                try:
+                    for piece in pieces:
+                        if stop_event.is_set():
+                            break
+                        data = self._piper_synthesize(piece, stop_event)
+                        if data is None:
+                            if stop_event.is_set():
+                                break
+                            pipe.put(("error", self.error or "Piper 语音合成失败"))
+                            return
+                        if stop_event.is_set():
+                            break
+                        pipe.put(("audio", data))
+                except Exception as exc:  # noqa: BLE001
+                    pipe.put(("error", f"{type(exc).__name__}: {exc}"))
+                finally:
+                    pipe.put(("end", None))
+
+            threading.Thread(target=produce, daemon=True).start()
+            while True:
+                if stop_event.is_set():
+                    return True
+                try:
+                    kind, payload = pipe.get(timeout=180)
+                except queue.Empty:
+                    self.error = "Piper 合成超时"
+                    return False
+                if kind == "end":
+                    return True
+                if kind == "error":
+                    self.error = str(payload)
+                    return False
+                if not self._play_wav_bytes(payload, stop_event, volume):
+                    return False
+        except Exception as exc:  # noqa: BLE001
+            self.error = f"{type(exc).__name__}: {exc}"
+            return False
+
+    def _speak_sapi_pieces(self, pieces,
+                           stop_event: threading.Event) -> bool:
+        """Fallback for an incremental utterance: SAPI / PowerShell."""
+        try:
+            for piece in pieces:
+                if stop_event.is_set():
+                    return True
+                if self._speak_win32com_async(piece, stop_event):
+                    continue
+                if stop_event.is_set():
+                    return True
+                if self._speak_powershell(piece, stop_event):
+                    self.error = ""
+                    continue
+                if not self.error:
+                    self.error = "win32com SAPI 朗读失败"
+                return False
+            return True
+        except Exception as exc:  # noqa: BLE001
+            self.error = f"{type(exc).__name__}: {exc}"
+            return False
+
+    def _new_piper_workdir(self) -> Path:
+        """Create a Piper work folder on the shared cache drive.
+
+        The bundled 2023 Piper build can silently miss its output when given
+        an absolute path on a different Windows drive than its working
+        directory (for example TEMP on C: while Piper runs from E:).  Prefer
+        the portable cache root; fall back to the system temp if unavailable.
+        """
+        try:
+            from .paths import cache_root
+            root = cache_root() / "tts-tmp"
+            root.mkdir(parents=True, exist_ok=True)
+            return Path(tempfile.mkdtemp(prefix="bf_piper_", dir=str(root)))
+        except Exception:
+            return Path(tempfile.mkdtemp(prefix="bf_piper_"))
+
+    def _piper_synthesize(self, text: str,
+                          stop_event: threading.Event) -> bytes | None:
+        """Run Piper for one piece; return WAV bytes (None on stop/failure)."""
+        workdir: Path | None = None
         try:
             from .paths import piper_runtime_dir, piper_voice_path
             runtime = piper_runtime_dir()
@@ -799,92 +1364,77 @@ class VoiceService:
             config = Path(str(model) + ".json")
             if not exe.is_file() or not model.is_file() or not config.is_file():
                 self.error = "Piper 运行时或音色文件缺失"
-                return False
+                return None
             if stop_event.is_set():
-                return True
+                return None
             rate = max(-10, min(10, int(self.rate)))
             length_scale = max(0.60, min(1.60, 1.0 - rate * 0.05))
-            workdir = Path(tempfile.mkdtemp(prefix="bf_piper_"))
+            workdir = self._new_piper_workdir()
             raw_wav = workdir / "speech.wav"
-            play_wav = workdir / "play.wav"
+            cmd = [
+                str(exe), "-m", str(model), "-c", str(config),
+                "-f", str(raw_wav),
+                "--length_scale", f"{length_scale:.3f}",
+                "--sentence_silence", "0.18",
+                "--espeak_data", str(runtime / "espeak-ng-data"),
+                "--quiet",
+            ]
+            proc = subprocess.Popen(
+                cmd, cwd=str(runtime),
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=0x08000000)
+            self._piper_proc = proc
             try:
-                cmd = [
-                    str(exe), "-m", str(model), "-c", str(config),
-                    "-f", str(raw_wav),
-                    "--length_scale", f"{length_scale:.3f}",
-                    "--sentence_silence", "0.18",
-                    "--espeak_data", str(runtime / "espeak-ng-data"),
-                    "--quiet",
-                ]
-                proc = subprocess.Popen(
-                    cmd, cwd=str(runtime),
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    creationflags=0x08000000)
-                self._piper_proc = proc
-                try:
-                    if proc.stdin is not None:
-                        proc.stdin.write((text.replace("\r\n", "\n").strip() + "\n").encode("utf-8"))
-                        proc.stdin.close()
-                except Exception:
-                    pass
-                while proc.poll() is None:
-                    if stop_event.is_set():
-                        try:
-                            proc.terminate()
-                        except Exception:
-                            pass
-                        break
-                    time.sleep(0.05)
-                try:
-                    code = proc.wait(timeout=30)
-                except Exception:
-                    code = -1
-                self._piper_proc = None
-                if stop_event.is_set() or not raw_wav.is_file():
-                    return True
-                if code != 0:
-                    self.error = f"Piper 合成进程退出码 {code}"
-                    return False
-                volume = max(0, min(100, int(self.volume))) / 100.0
-                if volume < 0.999:
-                    with wave.open(str(raw_wav), "rb") as src:
-                        params = src.getparams()
-                        frames = src.readframes(src.getnframes())
-                    if params.sampwidth == 2:
-                        values = struct.unpack("<" + "h" * (len(frames) // 2), frames)
-                        scaled = [max(-32768, min(32767, round(v * volume))) for v in values]
-                        frames = struct.pack("<" + "h" * len(scaled), *scaled)
-                    with wave.open(str(play_wav), "wb") as dst:
-                        dst.setnchannels(params.nchannels)
-                        dst.setsampwidth(params.sampwidth)
-                        dst.setframerate(params.framerate)
-                        dst.writeframes(frames)
-                else:
-                    play_wav = raw_wav
-                with wave.open(str(play_wav), "rb") as audio:
-                    duration = audio.getnframes() / max(1, audio.getframerate())
-                if volume <= 0.001:
-                    return True
-                winsound.PlaySound(
-                    str(play_wav),
-                    winsound.SND_FILENAME | winsound.SND_ASYNC)
-                deadline = time.time() + max(0.05, duration)
-                while time.time() < deadline and not stop_event.is_set():
-                    time.sleep(0.05)
-                try:
-                    winsound.PlaySound(None, winsound.SND_PURGE)
-                except Exception:
-                    pass
-                return True
-            finally:
-                self._piper_proc = None
+                if proc.stdin is not None:
+                    proc.stdin.write((text.replace("\r\n", "\n").strip() + "\n").encode("utf-8"))
+                    proc.stdin.close()
+            except Exception:
+                pass
+            while proc.poll() is None:
+                if stop_event.is_set():
+                    try:
+                        proc.terminate()
+                    except Exception:
+                        pass
+                    break
+                time.sleep(0.05)
+            try:
+                code = proc.wait(timeout=30)
+            except Exception:
+                code = -1
+            self._piper_proc = None
+            if stop_event.is_set():
+                return None
+            if code != 0:
+                self.error = f"Piper 合成进程退出码 {code}"
+                return None
+            if not raw_wav.is_file():
+                self.error = "Piper 未生成音频文件"
+                return None
+            return raw_wav.read_bytes()
+        except Exception as exc:  # noqa: BLE001
+            self.error = f"{type(exc).__name__}: {exc}"
+            return None
+        finally:
+            self._piper_proc = None
+            if workdir is not None:
                 try:
                     shutil.rmtree(workdir, ignore_errors=True)
                 except Exception:
                     pass
-        except Exception as exc:
+
+    def _speak_piper(self, text: str,
+                     stop_event: threading.Event) -> bool:
+        """Synthesize with the bundled Piper runtime and play the WAV."""
+        try:
+            data = self._piper_synthesize(text, stop_event)
+            if data is None:
+                return stop_event.is_set()
+            volume = max(0, min(100, int(self.volume))) / 100.0
+            return self._play_wav_bytes(data, stop_event, volume)
+        except Exception as exc:  # noqa: BLE001
             self.error = f"{type(exc).__name__}: {exc}"
             return False
 

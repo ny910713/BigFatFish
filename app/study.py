@@ -1,8 +1,9 @@
-﻿"""One-shot screenshot learning with a user-selected screen region."""
+"""One-shot screenshot learning with a user-selected screen region."""
 from __future__ import annotations
 
 import colorsys
 import ctypes
+import gzip
 import io
 import json
 import os
@@ -18,11 +19,11 @@ from pathlib import Path
 
 from PIL import Image, ImageFilter, ImageGrab, ImageStat
 
-from . import theme
+from . import theme, ui_kit
 from .config import DOCUMENT_MAX_CHARS
 from .theme_light import LightTheme
 from .ocr import Ocr
-from .paths import study_dir
+from .paths import cache_root, study_dir
 
 # The region picker follows the light palette.
 theme = LightTheme()
@@ -65,6 +66,104 @@ MAX_OOXML_XML_BYTES = 16 * 1024 * 1024
 MAX_TEXT_BYTES = 1024 * 1024
 MAX_PDF_BYTES = 100 * 1024 * 1024
 MAX_XLSX_BYTES = 100 * 1024 * 1024
+
+
+def _video_decoder_dirs() -> list[Path]:
+    """Directories where the bundled imageio-ffmpeg binary can live."""
+    dirs: list[Path] = []
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        dirs.append(Path(meipass) / "imageio_ffmpeg" / "binaries")
+    try:
+        import imageio_ffmpeg  # type: ignore
+        module_file = str(getattr(imageio_ffmpeg, "__file__", "") or "")
+        if module_file:
+            dirs.append(Path(module_file).resolve().parent / "binaries")
+    except Exception:
+        pass
+    dirs.append(Path(sys.executable).resolve().parent
+                / "_internal" / "imageio_ffmpeg" / "binaries")
+    unique: list[Path] = []
+    seen: set[str] = set()
+    for directory in dirs:
+        key = str(directory)
+        if key not in seen:
+            seen.add(key)
+            unique.append(directory)
+    return unique
+
+
+def _gzip_uncompressed_size(path: Path) -> int:
+    """Read gzip's trailing ISIZE without unpacking the whole file."""
+    try:
+        with path.open("rb") as handle:
+            handle.seek(-4, os.SEEK_END)
+            return int.from_bytes(handle.read(4), "little")
+    except Exception:
+        return 0
+
+
+def _extract_video_decoder(gz_path: Path) -> str:
+    """Unpack the compressed study decoder into the shared cache once."""
+    if not gz_path.is_file() or not gz_path.name.lower().endswith(".gz"):
+        return ""
+    target_dir = cache_root() / "ffmpeg"
+    target = target_dir / gz_path.name[:-3]
+    expected = _gzip_uncompressed_size(gz_path)
+    try:
+        target_dir.mkdir(parents=True, exist_ok=True)
+        if target.is_file():
+            actual = target.stat().st_size
+            if expected <= 0 or actual == expected:
+                return str(target)
+    except OSError:
+        pass
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(
+                dir=target_dir, prefix=target.name + ".", suffix=".tmp",
+                delete=False) as handle:
+            temp = Path(handle.name)
+        with gzip.open(gz_path, "rb") as source, temp.open("wb") as dest:
+            shutil.copyfileobj(source, dest, 1024 * 1024)
+        if expected > 0 and temp.stat().st_size != expected:
+            raise OSError("视频解码器解压大小不符")
+        os.replace(temp, target)
+        temp = None
+        return str(target)
+    except Exception:
+        try:
+            if temp is not None:
+                temp.unlink()
+        except OSError:
+            pass
+        return ""
+
+
+def _find_video_decoder() -> str:
+    """Find or unpack ffmpeg for video learning, then fall back to PATH."""
+    dirs = _video_decoder_dirs()
+    for directory in dirs:
+        if not directory.is_dir():
+            continue
+        for raw in sorted(directory.glob("ffmpeg*.exe")):
+            try:
+                if raw.is_file() and raw.stat().st_size > 1_000_000:
+                    return str(raw)
+            except OSError:
+                continue
+        for packed in sorted(directory.glob("ffmpeg*.exe.gz")):
+            unpacked = _extract_video_decoder(packed)
+            if unpacked:
+                return unpacked
+    try:
+        import imageio_ffmpeg  # type: ignore
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        if exe and Path(exe).is_file():
+            return str(exe)
+    except Exception:
+        pass
+    return shutil.which("ffmpeg") or ""
 
 
 class StudyMode:
@@ -226,7 +325,7 @@ class StudyMode:
             raise FileNotFoundError(path)
         size_mb = p.stat().st_size / (1024 * 1024)
         suffix = p.suffix.lower()
-        color = "#888888"
+        color = theme.MUTED
         detail = 0.0
         if suffix in VIDEO_EXTS:
             text = self._learn_video(p, size_mb)
@@ -360,12 +459,7 @@ class StudyMode:
         return f"{h:02d}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
 
     def _video_frames(self, p: Path) -> tuple[list[Image.Image], dict]:
-        ffmpeg = ""
-        try:
-            import imageio_ffmpeg  # type: ignore
-            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-        except Exception:
-            ffmpeg = shutil.which("ffmpeg") or ""
+        ffmpeg = _find_video_decoder()
         if not ffmpeg:
             return [], {}
         info: dict = {}
@@ -403,11 +497,7 @@ class StudyMode:
 
     @staticmethod
     def _video_subtitles(p: Path) -> str:
-        try:
-            import imageio_ffmpeg  # type: ignore
-            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-        except Exception:
-            ffmpeg = shutil.which("ffmpeg") or ""
+        ffmpeg = _find_video_decoder()
         if not ffmpeg:
             return ""
         try:
@@ -442,7 +532,7 @@ class StudyMode:
                 "我的理解：我读取了文件类型和基本信息，但正文内容无法直接解析；"
                 "可以把关键页面截图后用「截图学习」，或换一个可复制文字的版本。\n"
                 "说明：只在本机读取文件，不保存副本、不上传。"
-            ), "#888888", 0.0
+            ), theme.MUTED, 0.0
         preview = text[:300].replace("\n", " ")
         return (
             f"【文件学习完成】文档：{p.name}（{kind} · {size_mb:.2f} MB）\n"
@@ -450,7 +540,7 @@ class StudyMode:
             f"我的理解：这看起来是一份{kind}，内容主要围绕上述文字展开；"
             f"{self._doc_insight(kind, text)}；从文字看，{self._text_insight(text)}。\n"
             "说明：文档文字只在本机提取和分析，不保存副本、不上传。"
-        ), "#888888", min(45.0, len(text) / 200.0)
+        ), theme.MUTED, min(45.0, len(text) / 200.0)
 
     def extract_document_for_summary(self, path: str) -> tuple[str, str]:
         """Extract a larger, clean text representation for an LLM summary."""
@@ -958,12 +1048,14 @@ class RegionSelector:
         self.bbox: tuple[int, int, int, int] | None = None
         self._start: tuple[int, int] | None = None
         self._rect_id = None
+        self._size_id = None
 
         self.sw = parent.winfo_screenwidth()
         self.sh = parent.winfo_screenheight()
 
-        # Only the veil is translucent. The hint/buttons card lives in its own
-        # opaque window so its light-theme colours stay readable.
+        # Only the veil is translucent (design-system dark mask). The
+        # hint/buttons card lives in its own opaque window so the light-theme
+        # colours and ui_kit buttons stay readable.
         self.win = tk.Toplevel(parent)
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
@@ -981,26 +1073,24 @@ class RegionSelector:
         self.bar = tk.Toplevel(self.win)
         self.bar.overrideredirect(True)
         self.bar.attributes("-topmost", True)
-        self.bar.configure(bg=theme.BORDER)
-        card = tk.Frame(self.bar, bg=theme.PANEL, padx=16, pady=10)
-        card.pack(padx=1, pady=1)
+        self.bar.configure(bg=theme.PANEL)
+        # 设计体系卡片：白底 + 1px BORDER 边框。
+        card = ui_kit.card(self.bar, padx=16, pady=10)
+        card.pack(fill="both", expand=True)
         self.hint = tk.Label(
             card, text=self.HINT_IDLE,
-            bg=theme.PANEL, fg=theme.TEXT, font=theme.font(10, bold=True))
+            bg=theme.PANEL, fg=theme.ACCENT,
+            font=ui_kit.font("title", bold=True))
         self.hint.pack()
         self.buttons = tk.Frame(card, bg=theme.PANEL)
-        self.ok_button = tk.Button(
-            self.buttons, text="确认", command=self._confirm,
-            bg=theme.ACCENT, fg="#FFFFFF", activebackground=theme.ACCENT_DEEP,
-            activeforeground="#FFFFFF", disabledforeground=theme.MUTED,
-            relief="flat", font=theme.font(10, bold=True), cursor="hand2",
-            padx=20, pady=4)
+        self.ok_button = ui_kit.Button(
+            self.buttons, text="确认", command=self._confirm, kind="primary",
+            width=88, height=32, bg=theme.PANEL, font_role="title", bold=True)
         self.ok_button.pack(side="left", padx=(0, 8))
-        tk.Button(
-            self.buttons, text="取消", command=self._cancel,
-            bg=theme.PANEL_2, fg=theme.TEXT, activebackground=theme.BORDER,
-            activeforeground=theme.ACCENT, relief="flat", font=theme.font(10),
-            cursor="hand2", padx=18, pady=4).pack(side="left")
+        ui_kit.Button(
+            self.buttons, text="取消", command=self._cancel, kind="ghost",
+            width=76, height=32, bg=theme.PANEL,
+            font_role="title").pack(side="left")
         self._set_ok_state(False)
         self._place_card()
 
@@ -1059,16 +1149,9 @@ class RegionSelector:
             pass
 
     def _set_ok_state(self, enabled: bool) -> None:
-        """Accent when armed, neutral when there is no usable selection."""
+        """主按钮在有可用选区时可用，否则显示禁用态（由 ui_kit 统一绘制）。"""
         try:
-            if enabled:
-                self.ok_button.configure(state="normal", bg=theme.ACCENT,
-                                         fg="#FFFFFF",
-                                         activebackground=theme.ACCENT_DEEP,
-                                         activeforeground="#FFFFFF")
-            else:
-                self.ok_button.configure(state="disabled", bg=theme.PANEL_2,
-                                         fg=theme.MUTED)
+            self.ok_button.set_enabled(bool(enabled))
         except Exception:
             pass
 
@@ -1082,6 +1165,7 @@ class RegionSelector:
         if self._rect_id is not None:
             self.canvas.delete(self._rect_id)
             self._rect_id = None
+        self._clear_size_badge()
 
     def _drag(self, event) -> None:
         if not self._start:
@@ -1091,12 +1175,14 @@ class RegionSelector:
         if self._rect_id is None:
             self._rect_id = self.canvas.create_rectangle(
                 x0, y0, x1, y1, outline=theme.ACCENT, width=2,
-                fill=theme.ACCENT, stipple="gray25",
+                fill=theme.ACCENT_SOFT, stipple="gray25",
             )
         else:
             self.canvas.coords(self._rect_id, x0, y0, x1, y1)
         self._set_hint(f"选区 {abs(x1 - x0)} × {abs(y1 - y0)} · {self.HINT_SUFFIX}")
-        self._place_card((min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)))
+        box = (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+        self._draw_size_badge(box)
+        self._place_card(box)
 
     def _release(self, event) -> None:
         if not self._start:
@@ -1111,12 +1197,43 @@ class RegionSelector:
             self._show_buttons(False)
             self._set_hint("选区太小，请重新拖动框选 · ESC关闭截图")
             self._place_card()
+            self._clear_size_badge()
             return
         self.bbox = (left, top, right, bottom)
         self._show_buttons(True)
         self._set_ok_state(True)
         self._set_hint(f"选区 {right - left} × {bottom - top} · {self.HINT_SUFFIX}")
+        self._draw_size_badge(self.bbox)
         self._place_card(self.bbox)
+
+    # ------------------------------------------------------------- veil HUD
+    def _draw_size_badge(self, bbox: tuple[int, int, int, int]) -> None:
+        """在深色遮罩上直接显示选区尺寸（OVERLAY_TEXT 只用于蒙版上的文字）。"""
+        self._clear_size_badge()
+        left, top, right, bottom = bbox
+        width, height = max(0, right - left), max(0, bottom - top)
+        if width < 20 or height < 20:
+            return
+        x = min(max(8, left), max(8, self.sw - 120))
+        y = max(8, top - 22)
+        if top - 22 < 8:
+            y = min(self.sh - 26, bottom + 8)
+        try:
+            self._size_id = self.canvas.create_text(
+                x, y, anchor="nw", text=f"{width} × {height}",
+                fill=theme.OVERLAY_TEXT,
+                font=ui_kit.font("small", bold=True))
+        except Exception:
+            self._size_id = None
+
+    def _clear_size_badge(self) -> None:
+        if self._size_id is None:
+            return
+        try:
+            self.canvas.delete(self._size_id)
+        except Exception:
+            pass
+        self._size_id = None
 
     def _confirm(self) -> None:
         if not self.bbox:
@@ -1132,4 +1249,3 @@ class RegionSelector:
         except Exception:
             pass
         self.win.destroy()
-

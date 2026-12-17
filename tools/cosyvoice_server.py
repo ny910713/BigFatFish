@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 r"""CosyVoice2 本地语音服务。
 
 大肥鱼主程序只通过 HTTP 调用本服务，自己不导入 torch。所以：
@@ -25,7 +25,7 @@ r"""CosyVoice2 本地语音服务。
 
 ::
 
-    E:\Program\DSH\CosyVoice2TTS\
+    CosyVoice2TTS/（默认在 v2.0 程序旁的部署目录）
       CosyVoice\                        官方源码
       pretrained_models\CosyVoice2-0.5B 模型权重
       .venv\                            含 torch 的独立 Python 环境
@@ -52,12 +52,36 @@ from pathlib import Path
 
 DEFAULT_PORT = 50121
 DEFAULT_MODEL_NAME = "CosyVoice2-0.5B"
-DEFAULT_HOME = Path(r"E:\Program\DSH\CosyVoice2TTS")
+DEFAULT_HOME = Path(r"E:\Program\PetProgram\CosyVoice2TTS")
 
 
 def _cosyvoice_home() -> Path:
     env = str(os.environ.get("BLUEFISH_COSYVOICE_HOME", "") or "").strip()
     return Path(env) if env else DEFAULT_HOME
+
+
+def _prepare_runtime_dirs() -> None:
+    """Keep torch/transformers temporary files inside the deployment.
+
+    Some Windows accounts have an unusable or missing system TEMP directory.
+    Transformers imports fail in that state, which made the service look like
+    it had failed to start without any log entry.  The launcher also sets
+    these variables; doing it here keeps the standalone .bat path working too.
+    """
+    try:
+        cache = _cosyvoice_home() / "cache"
+        tmp = cache / "tmp"
+        mpl = cache / "matplotlib"
+        hf = cache / "huggingface"
+        for folder in (tmp, mpl, hf):
+            folder.mkdir(parents=True, exist_ok=True)
+        os.environ["TMP"] = str(tmp)
+        os.environ["TEMP"] = str(tmp)
+        os.environ["TMPDIR"] = str(tmp)
+        os.environ.setdefault("MPLCONFIGDIR", str(mpl))
+        os.environ.setdefault("HF_HOME", str(hf))
+    except Exception:
+        pass
 
 
 def _pid_path() -> Path:
@@ -437,6 +461,7 @@ def main() -> int:
     parser.add_argument("--mock", action="store_true",
                         help="自检模式：用 Piper 冒充，验证大肥鱼到服务的链路")
     args = parser.parse_args()
+    _prepare_runtime_dirs()
 
     device = args.device or _device_from_pet_config() or "cpu"
     if not args.device:

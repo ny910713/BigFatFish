@@ -1,0 +1,80 @@
+﻿{
+    "screens":  {
+                    "m-pet.html":  {
+                                       "original":  {
+                                                        "kind":  "app",
+                                                        "size":  "390x844"
+                                                    }
+                                   },
+                    "m-chat.html":  {
+                                        "original":  {
+                                                         "kind":  "app",
+                                                         "size":  "390x844"
+                                                     }
+                                    },
+                    "m-chat-room.html":  {
+                                             "original":  {
+                                                              "kind":  "app",
+                                                              "size":  "390x844"
+                                                          }
+                                         },
+                    "m-game.html":  {
+                                        "original":  {
+                                                         "kind":  "app",
+                                                         "size":  "390x844"
+                                                     }
+                                    },
+                    "m-settings.html":  {
+                                            "original":  {
+                                                             "kind":  "app",
+                                                             "size":  "390x844"
+                                                         }
+                                        },
+                    "m-voice.html":  {
+                                         "original":  {
+                                                          "kind":  "app",
+                                                          "size":  "390x844"
+                                                      }
+                                     },
+                    "m-persona.html":  {
+                                           "original":  {
+                                                            "kind":  "app",
+                                                            "size":  "390x844"
+                                                        }
+                                       },
+                    "m-reminder.html":  {
+                                            "original":  {
+                                                             "kind":  "app",
+                                                             "size":  "390x844"
+                                                         }
+                                        },
+                    "m-proactive.html":  {
+                                             "original":  {
+                                                              "kind":  "app",
+                                                              "size":  "390x844"
+                                                          }
+                                         },
+                    "m-memory.html":  {
+                                          "original":  {
+                                                           "kind":  "app",
+                                                           "size":  "390x844"
+                                                       }
+                                      },
+                    "m-about.html":  {
+                                         "original":  {
+                                                          "kind":  "app",
+                                                          "size":  "390x844"
+                                                      }
+                                     },
+                    "settings-control.html":  {
+                                                  "original":  {
+                                                                   "kind":  "web",
+                                                                   "size":  "1280x800"
+                                                               }
+                                              }
+                },
+    "devices":  [
+                    "1440x900"
+                ],
+    "format":  "dsh-design-studio/page-settings@1"
+}

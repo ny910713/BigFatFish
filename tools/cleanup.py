@@ -1,15 +1,16 @@
 """Remove dev/test artifacts from the workspace, keep the release intact."""
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LOGS = Path(r"E:\Program\大肥鱼 BigFatFish\版本记录\logs")
+CACHE = Path(os.environ.get("BLUEFISH_CACHE_DIR", str(ROOT / ".cache")))
 DIRS = [
     ROOT / "build",
-    LOGS / "build" / "pyinstaller",
+    CACHE / "build" / "pyinstaller",
     ROOT / "dist" / "BigFatFishBuild",
     ROOT / "dist" / "BlueFishPetConsole",
 ]

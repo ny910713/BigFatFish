@@ -1,4 +1,4 @@
-﻿@echo off
+@echo off
 setlocal EnableExtensions
 chcp 65001 >nul
 cd /d "%~dp0"
@@ -6,6 +6,7 @@ set "BFF=%~dp0"
 for %%I in ("%BFF%.") do set "BFF=%%~fI"
 for %%I in ("%BFF%\..") do set "PARENT=%%~fI"
 set "TARGET=%PARENT%\CosyVoice2TTS"
+if exist "%PARENT%\..\PetProgram" set "TARGET=%PARENT%\..\PetProgram\CosyVoice2TTS"
 if defined BLUEFISH_COSYVOICE_HOME set "TARGET=%BLUEFISH_COSYVOICE_HOME%"
 
 echo ==================================================
@@ -21,22 +22,12 @@ echo   - CosyVoice official source and Matcha-TTS
 echo   - CosyVoice2-0.5B model weights
 echo   - local HTTP service on port 50121
 echo.
-echo Requires Python 3.10-3.12, internet access and about 10 GB free space.
+echo Uses the bundled Python 3.11 runtime; internet access and about 10 GB free space.
 echo.
 
-set "PY="
-py -3.12 -c "import sys" >nul 2>nul
-if not errorlevel 1 set "PY=py -3.12"
-if not defined PY py -3.11 -c "import sys" >nul 2>nul
-if not defined PY if not errorlevel 1 set "PY=py -3.11"
-if not defined PY py -3.10 -c "import sys" >nul 2>nul
-if not defined PY if not errorlevel 1 set "PY=py -3.10"
-if not defined PY (
-    where python >nul 2>nul
-    if not errorlevel 1 set "PY=python"
-)
-if not defined PY goto :no_python
-%PY% -c "import sys; raise SystemExit(0 if (3,10)<=sys.version_info[:2]<=(3,12) else 1)" >nul 2>nul
+set "PY=%~dp0runtime\python311\python.exe"
+if not exist "%PY%" goto :no_python
+"%PY%" -c "import sys; raise SystemExit(0 if (3,10)<=sys.version_info[:2]<=(3,12) else 1)" >nul 2>nul
 if errorlevel 1 goto :bad_python
 
 set "TORCH_CHOICE=1"
@@ -50,12 +41,13 @@ for %%I in ("%TARGET%") do set "TARGET=%%~fI"
 if not exist "%TARGET%" mkdir "%TARGET%"
 if not exist "%TARGET%\cache\huggingface" mkdir "%TARGET%\cache\huggingface"
 if not exist "%TARGET%\cache\matplotlib" mkdir "%TARGET%\cache\matplotlib"
+if not exist "%TARGET%\cache\tmp" mkdir "%TARGET%\cache\tmp"
 if not exist "%TARGET%\pretrained_models" mkdir "%TARGET%\pretrained_models"
 if not exist "%TARGET%\tools" mkdir "%TARGET%\tools"
 
 if not exist "%TARGET%\.venv\Scripts\python.exe" (
     echo [1/5] Creating Python virtual environment...
-    %PY% -m venv "%TARGET%\.venv"
+    "%PY%" -m venv "%TARGET%\.venv"
     if errorlevel 1 goto :fail
 ) else (
     echo [1/5] Reusing existing virtual environment.
@@ -65,6 +57,9 @@ if not exist "%VPY%" goto :fail
 
 set "HF_HOME=%TARGET%\cache\huggingface"
 set "MPLCONFIGDIR=%TARGET%\cache\matplotlib"
+set "TMP=%TARGET%\cache\tmp"
+set "TEMP=%TARGET%\cache\tmp"
+set "TMPDIR=%TARGET%\cache\tmp"
 set "PYTHONIOENCODING=utf-8"
 
 echo [2/5] Installing PyTorch...
@@ -114,14 +109,14 @@ pause
 exit /b 0
 
 :no_python
-echo [X] Python was not found.
-echo     Install Python 3.10, 3.11 or 3.12 from https://www.python.org/downloads/
-echo     Select "Add Python to PATH" during installation.
+echo [X] Bundled Python runtime was not found.
+echo     Run this installer from the complete BigFatFish program folder.
+echo     Expected: %~dp0runtime\python311\python.exe
 goto :fail
 
 :bad_python
-echo [X] Unsupported Python version.
-echo     CosyVoice2 installer requires Python 3.10, 3.11 or 3.12.
+echo [X] Bundled Python runtime has an unsupported version.
+echo     Expected Python 3.11 (supported range 3.10-3.12).
 goto :fail
 
 :missing_files

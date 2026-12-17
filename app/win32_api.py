@@ -875,6 +875,53 @@ def apply_dark_titlebar(tk_hwnd: int) -> None:
         pass
 
 
+def apply_light_titlebar(tk_hwnd: int) -> None:
+    """Ask DWM for a light title bar that matches the design system.
+
+    v2.0 的所有窗口都使用设计稿的浅色体系，因此不再强制深色标题栏；
+    在 Windows 11 上还会把标题栏颜色设为设计稿的 ``--bg``，让原生窗口
+    边缘和窗口内容连成一体（Windows 10 上相关属性会被系统忽略，无副作用）。
+    """
+    try:
+        hwnd = user32.GetAncestor(tk_hwnd, 2) or tk_hwnd  # GA_ROOT
+        dwmapi = ctypes.WinDLL("dwmapi")
+        dark = ctypes.c_int(0)
+        for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (new/old)
+            if dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(dark),
+                                            ctypes.sizeof(dark)) == 0:
+                break
+        try:
+            from .theme_light import LightTheme
+            light = LightTheme()
+
+            def colorref(value: str) -> int:
+                text = str(value or "").lstrip("#")
+                if len(text) != 6:
+                    return 0
+                r, g, b = int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
+                return (b << 16) | (g << 8) | r
+
+            # DWMWA_BORDER_COLOR=34, CAPTION_COLOR=35, TEXT_COLOR=36
+            for attr, color in ((34, light.BORDER),
+                                (35, light.BG),
+                                (36, light.TEXT)):
+                value = ctypes.c_int(colorref(color))
+                try:
+                    dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(value),
+                                                 ctypes.sizeof(value))
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        pref = ctypes.c_int(2)  # DWMWCP_ROUND
+        try:
+            dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(pref), ctypes.sizeof(pref))
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+
 def popup_menu(hwnd: int, items: list, x: int, y: int) -> int:
     """items: (id,label,checked[,children]); use (0,'-',None) separators."""
     menu = user32.CreatePopupMenu()

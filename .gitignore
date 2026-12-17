@@ -17,6 +17,7 @@ __pycache__/
 *.py[cod]
 *.log
 *.tmp
+.cache/
 
 # User data
 data/

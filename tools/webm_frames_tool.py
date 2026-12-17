@@ -43,7 +43,9 @@ FPS = 12
 WIDTH = 640
 APP_TITLE = "Big fat fish · 动作资源转帧工具"
 try:
-    _TEMP_ROOT = Path(os.environ.get("BLUEFISH_CACHE_DIR", r"E:\Program\DSH\Cache")) / "webm"
+    _TEMP_ROOT = Path(os.environ.get(
+        "BLUEFISH_CACHE_DIR", str(Path(__file__).resolve().parents[1] / ".cache")
+    )) / "webm"
     _TEMP_ROOT.mkdir(parents=True, exist_ok=True)
 except Exception:
     _TEMP_ROOT = Path(__file__).resolve().parents[1]
@@ -1018,7 +1020,10 @@ class ConverterApp:
 def run_gui(action_dir: Path) -> None:
     root = tk.Tk()
     try:
-        root.iconbitmap(default=str(Path(__file__).resolve().parents[1] / "icon[256x256].ico"))
+        icon = tk.PhotoImage(file=str(
+            Path(__file__).resolve().parents[1] / "SysAtlas" / "全图标库" / "PC" / "avatar.png"))
+        root.iconphoto(True, icon)
+        root._dsh_icon = icon
     except Exception:
         pass
     ConverterApp(root, action_dir)

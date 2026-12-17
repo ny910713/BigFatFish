@@ -49,12 +49,52 @@ def build_system_prompt(context: dict) -> str:
         f"醒着，现在{context.get('time_of_day')}。"
     )
     memory_text = str(context.get("memory_text") or "").strip()
+    memory_direct = bool(context.get("memory_direct"))
+    memory_mode = str(context.get("memory_mode") or "")
+    memory_answers = [
+        str(item).strip() for item in (context.get("memory_answers") or [])
+        if str(item).strip()
+    ]
     if memory_text:
+        if memory_direct:
+            prompt += (
+                "\n\n【你以前记住的信息】下面是你在过去对话里确认并保存的事实，带有日期；"
+                "它们不是用户这一轮刚说的话。标【关于用户】的是对方的事，其中的“我”指对方；"
+                "标【关于你自己】的是关于你自己的事。\n"
+                + memory_text
+            )
+        else:
+            prompt += (
+                "\n\n【长期记忆】以下是你以前记住的内容，带有日期；它们可能已经过时，"
+                "只在自然合适时参考，不要逐条复述，也不要把它们当成这一轮用户刚说的话：\n"
+                + memory_text
+            )
+    if memory_direct:
+        if memory_answers:
+            if memory_mode == "list":
+                prompt += (
+                    "\n\n【你记得并向用户复述的事实清单】\n"
+                    + "\n".join(f"- {item}" for item in memory_answers)
+                )
+            else:
+                prompt += (
+                    "\n\n【与本轮问题直接相关的准确事实】\n"
+                    + "\n".join(f"- {item}" for item in memory_answers)
+                )
         prompt += (
-            "\n\n【长期记忆】以下是你以前记住的内容，带有日期；它们可能已经过时，"
-            "只在自然合适时参考，不要逐条复述，也不要把它们当成这一轮用户刚说的话：\n"
-            + memory_text
+            "\n\n【记忆问答要求】用户正在询问你以前记住的信息。"
+            "如果上面的记忆或准确事实中有对应内容，必须直接用自然的语气完整、明确地回答，"
+            "保留姓名、日期、地点、号码等原值，不要含糊，不要只回答“我记得”，"
+            "不要反问用户，也不要编造记忆里没有的信息。"
+            "“用户…”的事实回答时用“你”，“你自己的…”或【关于你自己】的事实回答时用“我”。"
+            "如果这些信息里确实没有相关记录，就诚实地说你不记得或对方没告诉过你，不要猜测。"
         )
+        if memory_mode == "list":
+            prompt += (
+                "\n\n【复述记忆】用户是在问以前跟你讲过什么。请根据上面的记忆清单，"
+                "用自然的语气逐条说出清单里的事项，不要漏项，"
+                "不要只回答“记得”或“不记得”。"
+            )
     if context.get("proactive"):
         prompt += (
             "\n\n【主动搭话】现在没有人对你说话。你可以主动找她搭一句话，"
@@ -201,10 +241,21 @@ class LLMService:
         self._local_ready = False
         self._vision_ready = False
         self._stop_requested = False
+        self._download_running = False
+        self._loading = False
+        self._load_lock = threading.Lock()
         self.allocation: dict | None = None
         self._gpu_summary: str | None = None
         self._gpu_vram_mb: int | None = None
         self._limits: dict | None = None
+        # A second local server can hold the dedicated vision model while the
+        # main server keeps serving text chat.
+        self.vision_proc: subprocess.Popen | None = None
+        self.vision_port: int | None = None
+        self.vision_model_path: str | None = None
+        self.vision_allocation: dict | None = None
+        self._vision_server_ready = False
+        self._vision_log_handle = None
 
     # ------------------------------------------------------------- status
     @property
@@ -216,8 +267,18 @@ class LLMService:
         return bool(self.proc and self.proc.poll() is None and self._local_ready)
 
     @property
+    def loading(self) -> bool:
+        return bool(self._loading)
+
+    @property
+    def vision_server_ready(self) -> bool:
+        return bool(self.vision_proc and self.vision_proc.poll() is None
+                    and self._vision_server_ready)
+
+    @property
     def vision_ready(self) -> bool:
-        return bool(self._vision_ready and self.local_ready)
+        return bool((self._vision_ready and self.local_ready)
+                    or self.vision_server_ready)
 
     def vision_available(self) -> bool:
         kind = self.engine_choice()
@@ -249,7 +310,7 @@ class LLMService:
                 name = name[:24] + "…"
             gpu = self.allocation and self.allocation.get("backend") == "vulkan"
             return (f"本地 GGUF · {name}" + (" · GPU" if gpu else "")
-                    + (" · 视觉" if self._vision_ready else ""))
+                    + (" · 视觉" if self.vision_ready else ""))
         if kind == "online":
             if not self.network_on:
                 return "在线引擎 · 网络已关闭"
@@ -284,6 +345,46 @@ class LLMService:
                 if exe.is_file():
                     return exe
         return None
+
+    # ------------------------------------------------------- GPU selection
+    # 「GPU 选择」由 hardware.gpu_devices() 提供（index 即 Vulkan 序号），
+    # 这里只负责：缓存、按配置选择、把选择结果换算成显存上限和 --device。
+    def gpu_devices(self) -> list[dict]:
+        try:
+            return hardware.gpu_devices()
+        except Exception:
+            return []
+
+    def selected_gpu_index(self) -> int:
+        """Resolved card index (``-1`` = no usable discrete GPU → CPU only)."""
+        devices = self.gpu_devices()
+        try:
+            wanted = self.cfg.get("chat.local.gpu_index", -1)
+        except Exception:
+            wanted = -1
+        return hardware.resolve_gpu_index(devices, wanted)
+
+    def selected_gpu(self) -> dict | None:
+        devices = self.gpu_devices()
+        return hardware.gpu_by_index(devices, self.selected_gpu_index())
+
+    def gpu_free_mb(self, fresh: bool = False) -> int:
+        """Free VRAM of the selected card (fresh=True re-probes the runtime)."""
+        try:
+            devices = hardware.gpu_devices(force=bool(fresh))
+        except Exception:
+            devices = []
+        device = hardware.gpu_by_index(devices, self.selected_gpu_index())
+        try:
+            return max(0, int((device or {}).get("free_mb") or 0))
+        except Exception:
+            return 0
+
+    def invalidate_gpu_cache(self) -> None:
+        """Forget cached VRAM/limits after the selected card was switched."""
+        self._gpu_summary = None
+        self._gpu_vram_mb = None
+        self._limits = None
 
     @staticmethod
     def validate_gguf(path: str | Path) -> tuple[bool, str]:
@@ -354,6 +455,10 @@ class LLMService:
                 per_layer = max(1.0, model_mb / max(1, layers))
                 ngl = min(layers, max(0, int((gpu_mb * 0.85) // per_layer)))
         backend = "vulkan" if ngl > 0 and not force_cpu else "cpu"
+        try:
+            gpu_index = int(limits.get("gpu_index", -1)) if backend == "vulkan" else -1
+        except Exception:
+            gpu_index = -1
         return {
             "backend": backend,
             "threads": threads,
@@ -363,6 +468,8 @@ class LLMService:
             "ngl": ngl if backend == "vulkan" else 0,
             "layers": layers,
             "model_mb": round(model_mb, 1),
+            "gpu_index": gpu_index,
+            "gpu_name": str(limits.get("gpu_name") or ""),
         }
 
     def allocation_text(self, alloc: dict | None = None) -> str:
@@ -370,7 +477,12 @@ class LLMService:
         if not a:
             return "加载模型后显示计算模式"
         if a.get("backend") == "vulkan":
-            return (f"Vulkan GPU · CPU {a['threads']} 线程 · 上下文 {a['ctx']}"
+            try:
+                gpu_index = int(a.get("gpu_index", -1))
+            except Exception:
+                gpu_index = -1
+            gpu_tag = f"Vulkan GPU{gpu_index}" if gpu_index >= 0 else "Vulkan GPU"
+            return (f"{gpu_tag} · CPU {a['threads']} 线程 · 上下文 {a['ctx']}"
                     f"（内存预算 {a['memory_mb']} MB）· GPU {a['gpu_mb']} MB"
                     f"（{a['ngl']}/{a['layers']} 层）")
         return (f"CPU · {a['threads']} 线程 · 上下文 {a['ctx']}"
@@ -388,6 +500,12 @@ class LLMService:
     def gpu_summary(self) -> str:
         if self._gpu_summary is not None:
             return self._gpu_summary
+        device = self.selected_gpu()
+        if device is not None:
+            self._gpu_summary = (
+                f"Vulkan{device.get('index', 0)}: {device.get('name', '')} "
+                f"({device.get('vram_mb', 0)} MiB, {device.get('free_mb', 0)} MiB free)")
+            return self._gpu_summary
         exe = self.find_server("vulkan")
         if not exe:
             self._gpu_summary = "Vulkan 运行时未安装（启用 GPU 时会自动下载）"
@@ -402,6 +520,12 @@ class LLMService:
         return self._gpu_summary
 
     def gpu_vram_mb(self) -> int:
+        device = self.selected_gpu()
+        if device is not None:
+            try:
+                return max(0, int(device.get("vram_mb") or 0))
+            except Exception:
+                return 0
         if self._gpu_vram_mb is not None:
             return self._gpu_vram_mb
         m = re.search(r"\((\d+)\s*MiB", self.gpu_summary())
@@ -416,8 +540,13 @@ class LLMService:
         cpu_max = max(1, physical or logical)
         ram_total = hardware.total_ram_mb()
         ram_max = max(1024, hardware.floor_step(ram_total, 1024, 512))
+        device = self.selected_gpu()
         gpu_total = self.gpu_vram_mb()
         gpu_max = hardware.floor_step(gpu_total, 1024, 512) if gpu_total >= 1024 else 0
+        try:
+            gpu_index = int(device.get("index", -1)) if device else -1
+        except Exception:
+            gpu_index = -1
         self._limits = {
             "cpu_max": cpu_max,
             "cpu_logical": logical,
@@ -427,8 +556,16 @@ class LLMService:
             "gpu_total": gpu_total,
             "gpu_max": gpu_max,
             "gpu_discrete": hardware.has_discrete_gpu(),
+            "gpu_index": gpu_index,
+            "gpu_name": str((device or {}).get("name") or ""),
+            "gpu_free_mb": int((device or {}).get("free_mb") or 0),
         }
         return dict(self._limits)
+
+    def seed_hardware_limits(self, limits: dict | None) -> None:
+        """Reuse the app-level hardware cache instead of probing on a UI thread."""
+        if self._limits is None and isinstance(limits, dict) and limits:
+            self._limits = dict(limits)
 
     def _github_asset(self, backend: str = "cpu") -> tuple[str, str, int]:
         url = "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20"
@@ -494,12 +631,14 @@ class LLMService:
         return self._download_runtime(progress, backend)
 
     # ------------------------------------------------------------- loading
-    def _open_server_log(self, model_path: str) -> None:
-        log_path = data_dir() / "logs" / "llama-server.log"
+    def _open_server_log(self, model_path: str, suffix: str = ""):
+        name = f"llama-server-{suffix}.log" if suffix else "llama-server.log"
+        log_path = data_dir() / "logs" / name
         log_path.parent.mkdir(parents=True, exist_ok=True)
-        self._log_handle = open(log_path, "a", encoding="utf-8", errors="replace")
-        self._log_handle.write(f"\n\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} {model_path} =====\n")
-        self._log_handle.flush()
+        handle = open(log_path, "a", encoding="utf-8", errors="replace")
+        handle.write(f"\n\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} {model_path} =====\n")
+        handle.flush()
+        return handle
 
     def _server_cmd(self, exe: Path, model_path: str, port: int, alloc: dict,
                     mmproj_path: str = "") -> list[str]:
@@ -511,72 +650,148 @@ class LLMService:
             "-ngl", str(alloc["ngl"]),
             "-np", "1", "--no-webui",
         ]
+        # Pin llama.cpp to the card picked in Settings. Without --device the
+        # Vulkan backend may pick the display GPU (or split across cards).
+        try:
+            gpu_index = int(alloc.get("gpu_index", -1))
+        except Exception:
+            gpu_index = -1
+        if gpu_index >= 0 and int(alloc.get("ngl") or 0) > 0 \
+                and alloc.get("backend") == "vulkan":
+            cmd.extend(["--device", f"Vulkan{gpu_index}"])
         if mmproj_path:
             cmd.extend(["--mmproj", str(mmproj_path)])
         return cmd
 
+    @staticmethod
+    def _stop_local_proc(proc, handle) -> None:
+        if proc is not None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=5)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+        if handle is not None:
+            try:
+                handle.close()
+            except Exception:
+                pass
+
+    def _spawn_local_server(self, model_path: str, mmproj_path: str,
+                            progress: Progress, log_suffix: str = ""):
+        ok, msg = self.validate_gguf(model_path)
+        if not ok:
+            raise RuntimeError(msg)
+        if mmproj_path and not Path(mmproj_path).is_file():
+            raise RuntimeError("视觉投影 mmproj 文件不存在，请重新选择。")
+        alloc = self.compute_allocation(model_path)
+        last_error: Exception | None = None
+        for _attempt in range(2):
+            proc = None
+            handle = None
+            try:
+                exe = self.ensure_runtime(progress, alloc["backend"])
+                port = self._free_port(int(self.cfg.get("chat.local.port", 18080) or 18080))
+                handle = self._open_server_log(model_path, log_suffix)
+                device_note = ""
+                if int(alloc.get("gpu_index", -1)) >= 0:
+                    device_note = f" · GPU{alloc['gpu_index']}"
+                label = "视觉模型" if log_suffix == "vision" else "模型"
+                progress(f"正在加载{label}（{alloc['backend'].upper()} 后端{device_note}）…")
+                proc = subprocess.Popen(
+                    self._server_cmd(exe, model_path, port, alloc, mmproj_path),
+                    cwd=str(exe.parent), stdout=handle, stderr=subprocess.STDOUT,
+                    creationflags=CREATE_NO_WINDOW,
+                )
+                deadline = time.time() + 240
+                last_note = 0.0
+                while time.time() < deadline:
+                    if proc.poll() is not None:
+                        raise RuntimeError("llama-server 启动失败。\n" + self._log_tail(log_suffix))
+                    if self._health(port):
+                        alloc["port"] = port
+                        return proc, port, alloc, handle
+                    if time.time() - last_note > 6:
+                        last_note = time.time()
+                        progress("模型还在加载，请稍候…")
+                    time.sleep(0.5)
+                raise RuntimeError("加载模型超时（240 秒）。模型可能太大，换一个小一点的 Q4 模型试试。")
+            except Exception as e:  # noqa: BLE001
+                last_error = e
+                self._stop_local_proc(proc, handle)
+                if alloc["backend"] == "vulkan":
+                    progress("Vulkan 启动失败，自动回退 CPU…")
+                    alloc = self.compute_allocation(model_path, force_cpu=True)
+                    continue
+                break
+        raise last_error or RuntimeError("本地模型加载失败")
+
     def ensure_local(self, model_path: str, progress: Progress, on_ready: Done, on_error: Error) -> None:
+        with self._load_lock:
+            if self._loading:
+                already_loading = True
+            else:
+                self._loading = True
+                already_loading = False
+        if already_loading:
+            on_error("模型正在加载中，请稍候…")
+            return
+
         def worker():
             try:
-                ok, msg = self.validate_gguf(model_path)
-                if not ok:
-                    raise RuntimeError(msg)
-                alloc = self.compute_allocation(model_path)
+                text_path = str(model_path or "").strip()
+                vision_path = str(self.cfg.get("chat.local.vision_gguf_path", "") or "").strip()
                 mmproj_path = str(self.cfg.get("chat.local.mmproj_path", "") or "").strip()
-                if mmproj_path:
-                    if not Path(mmproj_path).is_file():
-                        raise RuntimeError("视觉投影 mmproj 文件不存在，请重新选择。")
-                last_error: Exception | None = None
-                for _attempt in range(2):
-                    try:
-                        exe = self.ensure_runtime(progress, alloc["backend"])
-                        self._stop_server()
-                        port = self._free_port(int(self.cfg.get("chat.local.port", 18080) or 18080))
-                        self._open_server_log(model_path)
-                        progress(f"正在加载模型（{alloc['backend'].upper()} 后端）…")
-                        self.proc = subprocess.Popen(
-                            self._server_cmd(exe, model_path, port, alloc, mmproj_path),
-                            cwd=str(exe.parent), stdout=self._log_handle, stderr=subprocess.STDOUT,
-                            creationflags=CREATE_NO_WINDOW,
-                        )
-                        self.port = port
-                        self.model_path = str(model_path)
-                        deadline = time.time() + 240
-                        last_note = 0.0
-                        while time.time() < deadline:
-                            if self.proc.poll() is not None:
-                                raise RuntimeError("llama-server 启动失败。\n" + self._log_tail())
-                            if self._health(port):
-                                self._local_ready = True
-                                self._vision_ready = bool(mmproj_path)
-                                alloc["port"] = port
-                                self.allocation = alloc
-                                self._gpu_summary = None
-                                self._gpu_vram_mb = None
-                                self._limits = None
-                                progress("模型加载完成" + ("（视觉模型）" if mmproj_path else ""))
-                                on_ready(f"本地模型已加载 · {Path(model_path).name}"
-                                         + (" · 视觉" if mmproj_path else ""))
-                                return
-                            if time.time() - last_note > 6:
-                                last_note = time.time()
-                                progress("模型还在加载，请稍候…")
-                            time.sleep(0.5)
-                        raise RuntimeError("加载模型超时（240 秒）。模型可能太大，换一个小一点的 Q4 模型试试。")
-                    except Exception as e:  # noqa: BLE001
-                        last_error = e
-                        self._stop_server()
-                        if alloc["backend"] == "vulkan":
-                            progress("Vulkan 启动失败，自动回退 CPU…")
-                            alloc = self.compute_allocation(model_path, force_cpu=True)
-                            continue
-                        break
-                raise last_error or RuntimeError("本地模型加载失败")
+                main_path = text_path or vision_path
+                if not main_path:
+                    raise RuntimeError("请先选择文案模型或视觉主模型。")
+                if text_path and vision_path:
+                    if text_path == vision_path:
+                        dual, main_mmproj = False, mmproj_path
+                    else:
+                        dual, main_mmproj = bool(mmproj_path), ""
+                elif vision_path:
+                    dual, main_mmproj = False, mmproj_path
+                else:
+                    # An orphaned mmproj belongs to the visual field only; do
+                    # not attach it to an unrelated text model.
+                    dual, main_mmproj = False, ""
+                self._stop_server()
+                self.proc, self.port, self.allocation, self._log_handle = (
+                    self._spawn_local_server(main_path, main_mmproj, progress))
+                self.model_path = str(main_path)
+                self._local_ready = True
+                self._vision_ready = bool(main_mmproj)
+                self._vision_server_ready = False
+                if dual:
+                    progress("正在加载视觉模型…")
+                    (self.vision_proc, self.vision_port, self.vision_allocation,
+                     self._vision_log_handle) = self._spawn_local_server(
+                        vision_path, mmproj_path, progress, "vision")
+                    self.vision_model_path = str(vision_path)
+                    self._vision_server_ready = True
+                self._gpu_summary = None
+                self._gpu_vram_mb = None
+                self._limits = None
+                progress("模型加载完成" + ("（视觉模型）" if self.vision_ready else ""))
+                on_ready(f"本地模型已加载 · {Path(self.model_path or main_path).name}"
+                         + (" · 视觉" if self.vision_ready else ""))
             except Exception as e:  # noqa: BLE001
                 self._stop_server()
                 on_error(str(e))
+            finally:
+                with self._load_lock:
+                    self._loading = False
 
-        threading.Thread(target=worker, daemon=True).start()
+        try:
+            threading.Thread(target=worker, daemon=True).start()
+        except Exception:
+            with self._load_lock:
+                self._loading = False
+            raise
 
     def _health(self, port: int) -> bool:
         try:
@@ -599,8 +814,9 @@ class LLMService:
             s.bind(("127.0.0.1", 0))
             return s.getsockname()[1]
 
-    def _log_tail(self, chars: int = 700) -> str:
-        p = data_dir() / "logs" / "llama-server.log"
+    def _log_tail(self, suffix: str = "", chars: int = 700) -> str:
+        name = f"llama-server-{suffix}.log" if suffix else "llama-server.log"
+        p = data_dir() / "logs" / name
         try:
             with open(p, "r", encoding="utf-8", errors="replace") as f:
                 data = f.read()
@@ -614,24 +830,18 @@ class LLMService:
     def _stop_server(self) -> None:
         self._local_ready = False
         self._vision_ready = False
+        self._vision_server_ready = False
         self.allocation = None
-        if self.proc is not None:
-            try:
-                self.proc.terminate()
-                self.proc.wait(timeout=5)
-            except Exception:
-                try:
-                    self.proc.kill()
-                except Exception:
-                    pass
-            self.proc = None
-        if self._log_handle:
-            try:
-                self._log_handle.close()
-            except Exception:
-                pass
-            self._log_handle = None
+        self._stop_local_proc(self.proc, self._log_handle)
+        self.proc = None
+        self._log_handle = None
         self.port = None
+        self._stop_local_proc(self.vision_proc, self._vision_log_handle)
+        self.vision_proc = None
+        self._vision_log_handle = None
+        self.vision_port = None
+        self.vision_model_path = None
+        self.vision_allocation = None
 
     def unload_local(self) -> None:
         self._stop_server()
@@ -645,8 +855,18 @@ class LLMService:
     RECOMMENDED_NAME = "qwen2.5-0.5b-instruct-q4_k_m.gguf"
     RECOMMENDED_URL = ("https://hf-mirror.com/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/"
                        "qwen2.5-0.5b-instruct-q4_k_m.gguf")
+    RECOMMENDED_BYTES = 491400032
+
+    @property
+    def download_running(self) -> bool:
+        return bool(self._download_running)
 
     def download_recommended(self, progress: Progress, on_done: Done, on_error: Error) -> None:
+        if self._download_running:
+            on_error("模型正在下载中，请稍候。")
+            return
+        self._download_running = True
+
         def worker():
             try:
                 if not self.network_on:
@@ -657,7 +877,7 @@ class LLMService:
                 if dest.exists() and dest.stat().st_size > 400 * 1024 * 1024:
                     on_done(str(dest))
                     return
-                total = 491400032
+                total = self.RECOMMENDED_BYTES
                 tmp = dest.with_suffix(".part")
                 progress("正在下载推荐模型（约 469 MB）…")
                 req = urllib.request.Request(self.RECOMMENDED_URL, headers=UA)
@@ -678,6 +898,77 @@ class LLMService:
                 on_done(str(dest))
             except Exception as e:  # noqa: BLE001
                 on_error(str(e))
+            finally:
+                self._download_running = False
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def download_catalog_models(self, models: list[dict],
+                                progress: Progress, on_done: Done,
+                                on_error: Error) -> None:
+        """Download one or more real catalog entries, including mmproj files."""
+        if self._download_running:
+            on_error("模型正在下载中，请稍候。")
+            return
+        selected = [m for m in (models or []) if isinstance(m, dict)]
+        if not selected:
+            on_error("请选择要下载的模型。")
+            return
+        self._download_running = True
+
+        def worker():
+            try:
+                if not self.network_on:
+                    raise RuntimeError("网络功能已关闭，无法下载模型")
+                from .model_catalog import model_file_path
+                for model in selected:
+                    name = str(model.get("name") or "模型")
+                    files = [f for f in (model.get("files") or [])
+                             if isinstance(f, dict)]
+                    for entry in files:
+                        url = str(entry.get("url") or "")
+                        if not url:
+                            raise RuntimeError(f"{name} 缺少下载地址")
+                        dest = model_file_path(model, entry)
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        expected = int(entry.get("bytes") or 0)
+                        try:
+                            if (dest.is_file() and expected > 0 and
+                                    dest.stat().st_size == expected):
+                                progress(f"{name} 已存在，跳过")
+                                continue
+                        except OSError:
+                            pass
+                        tmp = dest.with_suffix(dest.suffix + ".part")
+                        progress(f"正在下载 {name} …")
+                        req = urllib.request.Request(url, headers=UA)
+                        with urllib.request.urlopen(req, timeout=120) as resp, \
+                                open(tmp, "wb") as handle:
+                            got = 0
+                            last = 0.0
+                            while True:
+                                chunk = resp.read(1024 * 1024)
+                                if not chunk:
+                                    break
+                                handle.write(chunk)
+                                got += len(chunk)
+                                now = time.time()
+                                if now - last > 3:
+                                    last = now
+                                    if expected > 0:
+                                        progress(
+                                            f"{name} {got / 1048576:.0f} / "
+                                            f"{expected / 1048576:.0f} MB")
+                        if expected > 0 and tmp.stat().st_size != expected:
+                            raise RuntimeError(
+                                f"{entry.get('name')} 下载文件大小不一致")
+                        tmp.replace(dest)
+                progress("模型下载完成")
+                on_done("模型下载完成")
+            except Exception as exc:  # noqa: BLE001
+                on_error(str(exc))
+            finally:
+                self._download_running = False
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -901,12 +1192,16 @@ class LLMService:
                 if kind == "local":
                     if not self.local_ready:
                         raise RuntimeError("本地模型还没有加载。")
-                    if not self.vision_ready:
+                    if self.vision_server_ready:
+                        base_url = f"http://127.0.0.1:{self.vision_port}/v1"
+                        model = Path(self.vision_model_path or "vision").stem
+                    elif self._vision_ready:
+                        base_url = f"http://127.0.0.1:{self.port}/v1"
+                        model = Path(self.model_path or "local").stem
+                    else:
                         raise RuntimeError(
                             "当前本地模型没有视觉投影（mmproj）。请在设置中选择支持视觉的主模型和 mmproj 后重新加载。")
-                    base_url = f"http://127.0.0.1:{self.port}/v1"
                     key = ""
-                    model = Path(self.model_path or "local").stem
                 else:
                     if not self.network_on:
                         raise RuntimeError("网络功能已关闭。")

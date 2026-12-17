@@ -223,7 +223,7 @@ def main() -> int:
         im.save(CHAR / f"{name}.png")
     icon = make_icon(front)
     icon.save(CHAR / "icon.png")
-    icon.save(ROOT / "SysAtlas" / "图标" / "pet.ico", format="ICO",
+    icon.save(ROOT / "SysAtlas" / "全图标库" / "图标" / "pet.ico", format="ICO",
               sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     # previews
     for name in ("front_idle", "front_blink", "front_happy", "front_sleep", "side_swim"):

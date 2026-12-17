@@ -18,12 +18,11 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 LIB = ROOT / "SysAtlas" / "全图标库"
-CACHE = Path(os.environ.get("BLUEFISH_CACHE_DIR", r"E:\Program\DSH\Cache")) / "icons"
+CACHE = Path(os.environ.get("BLUEFISH_CACHE_DIR", str(ROOT / ".cache"))) / "icons"
 PC = LIB / "PC"
 SOURCE = PC / "默认图标源.png"
-ICON_PNG = ROOT / "SysAtlas" / "图标" / "icon.png"
-PET_ICO = ROOT / "SysAtlas" / "图标" / "pet.ico"
-ROOT_ICO = ROOT / "icon[256x256].ico"
+ICON_PNG = ROOT / "SysAtlas" / "全图标库" / "图标" / "icon.png"
+PET_ICO = ROOT / "SysAtlas" / "全图标库" / "图标" / "pet.ico"
 ROOT_IMAGE = ROOT / "icon[512x512].png"
 CANON_ICO = PC / "icon.ico"
 ICO_SIZES = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
@@ -85,9 +84,8 @@ def main() -> int:
         shutil.copy2(SOURCE, ROOT_IMAGE)
         _readonly(ROOT_IMAGE)
 
-    # Resolution-suffixed root ICO; every release regenerates this file.
-    _writable(ROOT_ICO)
-    src.resize((256, 256), Image.LANCZOS).save(ROOT_ICO, format="ICO", sizes=[(256, 256)])
+    # Icons are only written into the canonical PC icon folder.  Never create
+    # a root-directory icon or a resized avatar copy here.
     _save_ico(src, PET_ICO)
     _save_ico(src, CANON_ICO)
     _writable(PC / "pet.ico")
@@ -103,8 +101,6 @@ def main() -> int:
     lock = {
         "source": str(SOURCE.relative_to(ROOT)),
         "source_sha256": _hash(SOURCE),
-        "root_icon": str(ROOT_ICO.relative_to(ROOT)),
-        "root_icon_sha256": _hash(ROOT_ICO),
         "root_source_image": str(ROOT_IMAGE.relative_to(ROOT)),
         "root_source_sha256": _hash(ROOT_IMAGE),
         "root_source_locked": True,
@@ -118,9 +114,8 @@ def main() -> int:
         json.dumps(lock, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # The default icon is immutable; derived atlas files remain readable.
-    _readonly(ROOT_ICO)
     _readonly(CANON_ICO)
-    print("default icon applied", ROOT_ICO, lock["root_icon_sha256"][:16])
+    print("default icon applied", lock["canonical_icon"])
     return 0
 
 

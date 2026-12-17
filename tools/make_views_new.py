@@ -66,7 +66,7 @@ def main() -> None:
     fw, fh = max(1, int(front.width * scale)), max(1, int(front.height * scale))
     icon.alpha_composite(front.resize((fw, fh), Image.LANCZOS), ((512 - fw) // 2, (512 - fh) // 2))
     icon.save(CHAR / "icon.png")
-    icon.save(ROOT / "SysAtlas" / "图标" / "pet.ico", format="ICO",
+    icon.save(ROOT / "SysAtlas" / "全图标库" / "图标" / "pet.ico", format="ICO",
               sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
     cell_w, cell_h = 340, 420

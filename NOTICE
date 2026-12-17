@@ -7,7 +7,7 @@ BigFatFish · Scope Notice
   - `app/` 下的全部 Python 源码
   - `main.py`
   - `tools/` 下的构建与处理脚本
-  - `run.bat`、`启动大肥鱼.bat`、`install_cosyvoice2.bat`、`install_funasr.bat`
+  - `run.bat`、`启动大肥鱼.bat`、`install_cosyvoice2.bat`、`install_funasr.bat`、`ComfyUI.bat`
 
 以下内容**不在** MIT 许可范围内，各自保留原作者或原项目的权益。
 
@@ -16,8 +16,7 @@ BigFatFish · Scope Notice
 ----------------------------------------------------------------------
 `SysAtlas/` 和 `action/` 下的图片素材。
 
-其中表情图主要来自 nekowhale 的「大肥鱼」系列，每一项的来源记录在
-`SysAtlas/表情图/index.json` 的 `origin` 字段（例如 `nekowhale:大肥鱼`）。
+表情图为自制素材。
 
 角色立绘版权归原作者 / 画师所有。本应用仅作个人桌面宠物用途；
 使用、再分发或商用这些素材前，请先取得原作者或画师的授权。
@@ -38,6 +37,19 @@ BigFatFish · Scope Notice
 4. 中文字体与系统组件
 ----------------------------------------------------------------------
 程序运行中调用的系统字体、Tk、Windows 组件，遵循各自平台的许可。
+
+
+5. 本地生图部署组件
+----------------------------------------------------------------------
+`tools\comfyui\7zr.exe` 来自 7-Zip（Igor Pavlov），按 GNU LGPL 分发；
+许可文本随文件保存在 `tools\comfyui\7zip-license.txt`。
+
+`ComfyUI.bat` 会在用户首次部署时从以下项目下载组件，这些文件不在本程序
+发布包内，其许可与使用条款以对应项目页面为准：
+
+  - ComfyUI：https://github.com/Comfy-Org/ComfyUI
+  - Animagine XL 4.0：https://huggingface.co/cagliostrolab/animagine-xl-4.0
+  - dafeiyu_v24 LoRA：https://github.com/Y8962314/dsh-draw-meme/releases/tag/v1.1.0
 
 
 ----------------------------------------------------------------------

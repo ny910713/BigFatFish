@@ -1,4 +1,4 @@
-# One release = one patch increment, then the PC portable build is created.
+﻿# One release = one patch increment, then the PC portable build is created.
 # The patch component may be multi-digit (1.3.9 -> 1.3.10); it never rolls
 # over into the minor component unless -Version explicitly requests that.
 # Do not run this twice for a single release.
@@ -9,8 +9,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 $env:PYTHONDONTWRITEBYTECODE = "1"
-$Root = "E:\Program\DSH\BigFatFish"
-$CacheRoot = "E:\Program\DSH\Cache"
+$Root = (Split-Path $PSScriptRoot -Parent)
+$CacheRoot = if ($env:BLUEFISH_CACHE_DIR) { $env:BLUEFISH_CACHE_DIR } else { Join-Path $Root ".cache" }
 New-Item -ItemType Directory -Path $CacheRoot -Force | Out-Null
 $env:PYTHONPYCACHEPREFIX = Join-Path $CacheRoot "pycache"
 $env:PIP_CACHE_DIR = Join-Path $CacheRoot "pip"
@@ -66,8 +66,10 @@ if (-not $SkipPC) {
     $env:PYTHONPATH = $HooksHome + ";" + $env:PYTHONPATH
     Push-Location -LiteralPath $Root
     try {
-        & $Python -m PyInstaller --noconfirm --clean --windowed --uac-admin --onedir --name BigFatFishBuild `
-            --icon (Join-Path $Root "SysAtlas\图标\pet.ico") `
+        & (Join-Path $Root "tools\build_webhost.ps1")
+        if ($LASTEXITCODE -ne 0) { throw "WebView2 宿主构建失败" }
+        & $Python -m PyInstaller --noconfirm --clean --windowed --onedir --name BigFatFishBuild `
+            --icon (Join-Path $Root "SysAtlas\全图标库\图标\pet.ico") `
             --version-file (Join-Path $Root "tools\version_info.txt") `
             --paths (Join-Path $Root "vendor\pylibs") `
             --collect-all imageio_ffmpeg --collect-all pypdf --collect-all openpyxl `

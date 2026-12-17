@@ -35,7 +35,7 @@ Get-Process -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and $_.Path.StartsWith($Root + "\dist\", [System.StringComparison]::OrdinalIgnoreCase) } |
     Stop-Process -Force -ErrorAction SilentlyContinue
 
-$cacheRoot = "E:\Program\DSH\Cache"
+$cacheRoot = if ($env:BLUEFISH_CACHE_DIR) { $env:BLUEFISH_CACHE_DIR } else { Join-Path $Root ".cache" }
 $tempRoot = Join-Path $cacheRoot "tests"
 New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
 $temp = Join-Path $tempRoot ("bluefish-portable-" + [guid]::NewGuid().ToString("N"))
@@ -68,7 +68,10 @@ try {
         $sidecar = [System.IO.Path]::ChangeExtension($sheet.FullName, ".json")
         if (-not (Test-Path -LiteralPath $sidecar)) { throw "SysAtlas sheet JSON missing: $($sheet.Name)" }
     }
-    foreach ($needed in @("全图标库\PC\avatar.png", "图标\icon.png", "图标\pet.ico")) {
+    foreach ($needed in @(
+            "全图标库\PC\avatar.png",
+            "全图标库\图标\icon.png",
+            "全图标库\图标\pet.ico")) {
         if (-not (Test-Path -LiteralPath (Join-Path $atlasDir $needed))) { throw "SysAtlas resource missing: $needed" }
     }
     foreach ($legacy in @("静态", "素材源图")) {
@@ -86,6 +89,14 @@ try {
             throw "Bundled Piper voice missing: $voice"
         }
     }
+    $bundledPython = Join-Path $copyApp "runtime\python311\python.exe"
+    if (-not (Test-Path -LiteralPath $bundledPython)) {
+        throw "Bundled deployment Python runtime missing: runtime\python311\python.exe"
+    }
+    & $bundledPython -c "import venv, ensurepip; print('bundled python ready')" | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Bundled deployment Python runtime failed to start"
+    }
 
     Write-Host "[3/4] simulate a new PC and launch through root launcher"
     # The batch launcher resolves dist relative to its own folder. Hide the
@@ -101,18 +112,25 @@ try {
     if ($running.Count -eq 0) { throw "app process did not start from the copied batch launcher" }
 
     Write-Host "[4/4] verify fresh data and startup"
+    # Program data/logs follow the portable layout: BLUEFISH_DATA_DIR first,
+    # then the program folder; older builds used a BlueFishPet subfolder.
     $dataCandidates = @(
-        (Join-Path $freshAppData "BlueFishPet\logs"),
+        (Join-Path $freshAppData "BlueFishPet"),
+        (Join-Path $copyApp "logs"),
+        (Join-Path $copyApp "data"),
         (Join-Path $copyApp "BlueFishPet\logs")
     )
     if (-not ($dataCandidates | Where-Object { Test-Path -LiteralPath $_ })) {
         throw "app process is alive but did not initialize a fresh data directory"
     }
-    $appLog = Join-Path (Join-Path $freshAppData "BlueFishPet") "logs\app.log"
-    if (Test-Path -LiteralPath $appLog) {
-        $logText = Get-Content -LiteralPath $appLog -Raw -Encoding UTF8
-        if ($logText -match "TclError|Can't find a usable init\.tcl") {
-            throw "Tk runtime data missing; see $appLog"
+    foreach ($appLog in @(
+            (Join-Path $freshAppData "BlueFishPet\logs\app.log"),
+            (Join-Path $copyApp "logs\app.log"))) {
+        if (Test-Path -LiteralPath $appLog) {
+            $logText = Get-Content -LiteralPath $appLog -Raw -Encoding UTF8
+            if ($logText -match "TclError|Can't find a usable init\.tcl") {
+                throw "Tk runtime data missing; see $appLog"
+            }
         }
     }
     Write-Host "PASS: delivered layout starts on a fresh path with fresh data"

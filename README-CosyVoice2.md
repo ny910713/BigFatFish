@@ -15,7 +15,7 @@ CosyVoice2 不随大肥鱼主程序打包，需要单独安装：
 
 ```text
 Windows 10 / 11
-Python 3.10 / 3.11 / 3.12
+Python 3.11（发布包自带 runtime\python311，安装脚本自动使用，无需系统预装）
 约 10 GB 可用磁盘空间
 可访问 github.com、pypi.org、download.pytorch.org、modelscope.cn
 ```
@@ -27,21 +27,24 @@ CPU 可以运行，但速度较慢。NVIDIA 显卡可以选择 CUDA 12.1 版本�
 安装脚本位于大肥鱼主目录：
 
 ```text
-BigFatFish\install_cosyvoice2.bat
+BigFatFish_v2.0\install_cosyvoice2.bat
 ```
 
 安装目标默认是：
 
 ```text
-<BigFatFish 的上一级目录>\CosyVoice2TTS
+<BigFatFish_v2.0 的上级目录>\PetProgram\CosyVoice2TTS
 ```
 
 例如：
 
 ```text
-E:\Program\DSH\BigFatFish\install_cosyvoice2.bat
-→ E:\Program\DSH\CosyVoice2TTS
+E:\Program\PetProgram\BigFatFish_v2.0\install_cosyvoice2.bat
+→ E:\Program\PetProgram\CosyVoice2TTS
 ```
+
+也可以直接在大肥鱼里 设置 →「模型服务」→「本地服务」→「语音合成」行点 **部署**，
+由程序调用同一个安装脚本，两种方式完全等价。
 
 安装后目录结构：
 
@@ -57,11 +60,11 @@ CosyVoice2TTS\
 
 ## 安装
 
-1. 确认 Python 3.10–3.12 已安装，并勾选 `Add Python to PATH`。
-2. 双击：
+1. 确认程序目录带有 `runtime\python311\python.exe`（发布包自带，不要单独删除）。
+2. 在大肥鱼 设置 →「模型服务」→「本地服务」点「部署」，或双击：
 
 ```text
-BigFatFish\install_cosyvoice2.bat
+BigFatFish_v2.0\install_cosyvoice2.bat
 ```
 
 3. 选择 CPU 或 NVIDIA GPU。
@@ -85,6 +88,9 @@ BigFatFish\install_cosyvoice2.bat
 CosyVoice2TTS\start_cosyvoice2.bat
 ```
 
+或在大肥鱼 设置 →「模型服务」→「本地服务」→「语音合成」行点 **启动**
+（服务会跟随上方「GPU 选择」里的显卡；切换显卡会自动停止并重载）。
+
 服务监听：
 
 ```text
@@ -95,12 +101,12 @@ http://127.0.0.1:50121
 
 ## 在大肥鱼中使用
 
-1. 启动 CosyVoice2 服务。
+1. 启动 CosyVoice2 服务（本地服务面板或 `start_cosyvoice2.bat`）。
 2. 打开大肥鱼设置。
 3. 进入「样式设置」→「宠物语音」。
 4. 打开宠物语音。
 5. 引擎选择「CosyVoice2」。
-6. 选择 CPU 或 GPU 设备。
+6. 选择 CPU 或 GPU 设备（GPU 跟随「模型服务」里的 GPU 选择）。
 7. 点击「试听语音」。
 
 CosyVoice2 服务未启动时，设置页会自动隐藏该引擎并回退到 Piper。
@@ -110,7 +116,7 @@ CosyVoice2 服务未启动时，设置页会自动隐藏该引擎并回退到 Pi
 CosyVoice2 语音缓存位于：
 
 ```text
-E:\Program\DSH\CosyVoice2TTS\cache\tts
+E:\Program\PetProgram\CosyVoice2TTS\cache\tts
 ```
 
 缓存上限 500 MB，超过后按最近使用时间清理到约 350 MB。
@@ -151,7 +157,7 @@ modelscope.cn
 
 ### Python 版本不支持
 
-本安装脚本支持 Python 3.10–3.12。不要使用 Python 3.9 或 3.13 及更新版本。
+安装脚本固定使用随发布包提供的 Python 3.11（`runtime\python311`），不再使用系统中的 Python。
 
 ### 显存不足
 

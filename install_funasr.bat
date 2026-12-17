@@ -1,4 +1,4 @@
-﻿@echo off
+@echo off
 setlocal EnableExtensions
 chcp 65001 >nul
 cd /d "%~dp0"
@@ -6,6 +6,7 @@ set "BFF=%~dp0"
 for %%I in ("%BFF%.") do set "BFF=%%~fI"
 for %%I in ("%BFF%\..") do set "PARENT=%%~fI"
 set "TARGET=%PARENT%\FunASRsound"
+if exist "%PARENT%\..\PetProgram" set "TARGET=%PARENT%\..\PetProgram\FunASRsound"
 if defined FUNASR_HOME set "TARGET=%FUNASR_HOME%"
 
 echo ==================================================
@@ -20,22 +21,12 @@ echo   - FunASR, ModelScope, sounddevice, PyTorch CPU
 echo   - paraformer-zh-streaming model
 echo   - local HTTP service on port 50122
 echo.
-echo Requires Python 3.10-3.12 and internet access.
+echo Uses the bundled Python 3.11 runtime; internet access is required.
 echo.
 
-set "PY="
-py -3.12 -c "import sys" >nul 2>nul
-if not errorlevel 1 set "PY=py -3.12"
-if not defined PY py -3.11 -c "import sys" >nul 2>nul
-if not defined PY if not errorlevel 1 set "PY=py -3.11"
-if not defined PY py -3.10 -c "import sys" >nul 2>nul
-if not defined PY if not errorlevel 1 set "PY=py -3.10"
-if not defined PY (
-    where python >nul 2>nul
-    if not errorlevel 1 set "PY=python"
-)
-if not defined PY goto :no_python
-%PY% -c "import sys; raise SystemExit(0 if (3,10)<=sys.version_info[:2]<=(3,12) else 1)" >nul 2>nul
+set "PY=%~dp0runtime\python311\python.exe"
+if not exist "%PY%" goto :no_python
+"%PY%" -c "import sys; raise SystemExit(0 if (3,10)<=sys.version_info[:2]<=(3,12) else 1)" >nul 2>nul
 if errorlevel 1 goto :bad_python
 
 for %%I in ("%TARGET%") do set "TARGET=%%~fI"
@@ -50,7 +41,7 @@ if not exist "%TARGET%\tools" mkdir "%TARGET%\tools"
 
 if not exist "%TARGET%\.venv\Scripts\python.exe" (
     echo [1/4] Creating Python virtual environment...
-    %PY% -m venv "%TARGET%\.venv"
+    "%PY%" -m venv "%TARGET%\.venv"
     if errorlevel 1 goto :fail
 ) else (
     echo [1/5] Reusing existing virtual environment.
@@ -99,14 +90,14 @@ pause
 exit /b 0
 
 :no_python
-echo [X] Python was not found.
-echo     Install Python 3.10, 3.11 or 3.12 from https://www.python.org/downloads/
-echo     Select "Add Python to PATH" during installation.
+echo [X] Bundled Python runtime was not found.
+echo     Run this installer from the complete BigFatFish program folder.
+echo     Expected: %~dp0runtime\python311\python.exe
 goto :fail
 
 :bad_python
-echo [X] Unsupported Python version.
-echo     FunASR installer requires Python 3.10, 3.11 or 3.12.
+echo [X] Bundled Python runtime has an unsupported version.
+echo     Expected Python 3.11 (supported range 3.10-3.12).
 goto :fail
 
 :missing_files

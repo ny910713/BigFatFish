@@ -1,4 +1,4 @@
-﻿"""Proactive small-talk scheduler.
+"""Proactive small-talk scheduler.
 
 A compact Python port of the useful parts of ``dsh-speak-up``: interval
 rolling, quiet hours, cooldown, a "miss bonus" that raises the next chance,
@@ -134,18 +134,34 @@ class ProactiveChat:
         except (TypeError, ValueError):
             return 8
 
+    @property
+    def quiet_start_minute(self) -> int:
+        try:
+            return max(0, min(59, int(self.cfg.get("proactive.quiet_start_minute", 0))))
+        except (TypeError, ValueError):
+            return 0
+
+    @property
+    def quiet_end_minute(self) -> int:
+        try:
+            return max(0, min(59, int(self.cfg.get("proactive.quiet_end_minute", 0))))
+        except (TypeError, ValueError):
+            return 0
+
     # ------------------------------------------------------------------- state
     def hit_chance(self) -> float:
         return min(100.0, self.base_chance + min(self.max_bonus, self.miss_bonus * self._state["misses"]))
 
     def in_quiet_hours(self, now: float | None = None) -> bool:
-        start, end = self.quiet_start, self.quiet_end
+        start = self.quiet_start * 60 + self.quiet_start_minute
+        end = self.quiet_end * 60 + self.quiet_end_minute
         if start == end:
             return False
-        hour = time.localtime(now or time.time()).tm_hour
+        local = time.localtime(now or time.time())
+        current = local.tm_hour * 60 + local.tm_min
         if start < end:
-            return start <= hour < end
-        return hour >= start or hour < end
+            return start <= current < end
+        return current >= start or current < end
 
     def _blocked(self, now: float) -> str:
         if not self.enabled:
@@ -194,7 +210,8 @@ class ProactiveChat:
     def _preview_text(self) -> str:
         return random.choice(_PREVIEW_LINES)
 
-    def tick(self, now: float | None = None, force: bool = False) -> bool:
+    def tick(self, now: float | None = None, force: bool = False,
+             *, speak_preview: bool = False) -> bool:
         """Return True only when a real (non-dry-run) opening was requested."""
         now = float(now or time.time())
         if now - self._last_check < 1.0 and not force:
@@ -225,8 +242,16 @@ class ProactiveChat:
         self._state["misses"] = 0
         if self.dry_run:
             self._record("试运行命中（预览气泡）", chance, roll, "主动搭话")
+            preview = self._preview_text()
             try:
-                self.app.brain.say(self._preview_text(), 8)
+                self.app.brain.say(preview, 8)
+            except Exception:
+                pass
+            try:
+                # Manual "搭话测试" voices the same preview text as the bubble;
+                # scheduled trial hits stay silent like 1.0.
+                if speak_preview:
+                    self.app.speak_text(preview)
             except Exception:
                 pass
             self._save()
@@ -244,7 +269,7 @@ class ProactiveChat:
 
     def try_now(self) -> None:
         self._state["last_attempt"] = 0
-        self.tick(force=True)
+        self.tick(force=True, speak_preview=True)
 
     def records(self, limit: int = 12) -> list[dict]:
         return list(self._state.get("records", []))[-max(1, int(limit)):][::-1]

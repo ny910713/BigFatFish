@@ -1,4 +1,4 @@
-# 大肥鱼 · 从源码运行的依赖
+﻿# 大肥鱼 · 从源码运行的依赖
 #
 # 安装：pip install -r requirements.txt
 
@@ -13,3 +13,7 @@ python-pptx>=0.6
 
 # 可选：语音朗读（Windows SAPI）需要
 # pywin32
+
+# 按程序独立音量（Windows 音频会话）
+pycaw>=2024
+psutil>=5.9

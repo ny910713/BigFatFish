@@ -17,7 +17,7 @@ if not getattr(sys, "frozen", False):
     # Development runs must not leave __pycache__ inside the project tree.
     try:
         cache_root = Path(os.environ.get(
-            "BLUEFISH_CACHE_DIR", r"E:\Program\DSH\Cache"))
+            "BLUEFISH_CACHE_DIR", str(BASE / ".cache")))
         (cache_root / "pycache").mkdir(parents=True, exist_ok=True)
         sys.pycache_prefix = str(cache_root / "pycache")
     except Exception:
@@ -64,49 +64,14 @@ def _install_logging() -> None:
     sys.excepthook = hook
 
 
-def _ensure_admin() -> bool:
-    """Relaunch elevated once; returns False when this process should exit."""
-    if os.environ.get("BLUEFISH_NO_ELEVATE") == "1":
-        # Used by the portable smoke test so it can verify startup without an
-        # interactive UAC prompt.
-        return True
-    try:
-        if ctypes.windll.shell32.IsUserAnAdmin():
-            return True
-    except Exception:
-        # Non-Windows or restricted shell: leave normal startup untouched.
-        return True
-    try:
-        if getattr(sys, "frozen", False):
-            executable = sys.executable
-            params = subprocess.list2cmdline(sys.argv[1:])
-        else:
-            executable = sys.executable
-            params = subprocess.list2cmdline([str(Path(__file__).resolve())] + sys.argv[1:])
-        result = ctypes.windll.shell32.ShellExecuteW(
-            None, "runas", executable, params, str(BASE), 1)
-        if result <= 32:
-            raise OSError(f"ShellExecuteW returned {result}")
-    except Exception:
-        try:
-            ctypes.windll.user32.MessageBoxW(
-                None,
-                "大肥鱼需要以管理员身份运行，但提权启动失败。\n"
-                "请右键程序，选择“以管理员身份运行”。",
-                "大肥鱼 · 启动失败",
-                0x10)
-        except Exception:
-            pass
-    return False
-
-
 def main() -> int:
-    if not _ensure_admin():
-        return 0
+    # Run with normal user permissions; WeChat/QQ reject elevated clients.
     parser = argparse.ArgumentParser(description="大肥鱼 · 蓝发鱼娘桌宠")
     parser.add_argument("--autostart", action="store_true", help="由开机自启启动")
     parser.add_argument("--chat", action="store_true", help="启动后直接打开聊天窗口")
     parser.add_argument("--settings", action="store_true", help="启动后直接打开设置窗口")
+    parser.add_argument("--webview2", action="store_true",
+                        help="启动后直接打开 WebView2 设置窗口（兼容参数）")
     parser.add_argument("--load-model", default="", help="启动后在后台加载指定 GGUF 模型")
     args = parser.parse_args()
 
@@ -119,7 +84,9 @@ def main() -> int:
                 None,
                 "大肥鱼已经在运行。\n\n"
                 "请查看桌面或任务栏通知区域；如果看不到它，请在任务管理器结束 "
-                "BigFatFish.exe 后再启动。",
+                "BigFatFish.exe 和 BigFatFishWebHost.exe 后再启动。\n\n"
+                "如果是刚更新过文件，请先确认旧版本已经完全退出，"
+                "否则看到的仍可能是旧界面。",
                 "大肥鱼",
                 0x00000040,
             )
@@ -127,6 +94,13 @@ def main() -> int:
             pass
         return 0
     _install_logging()
+    try:
+        from app.webview_host import cleanup_orphan_hosts
+        removed = cleanup_orphan_hosts()
+        if removed:
+            print(f"[startup] closed {removed} orphan WebView2 host process(es)", flush=True)
+    except Exception:
+        pass
 
     import tkinter as tk
     from app.app import PetApp
@@ -136,6 +110,8 @@ def main() -> int:
     root.report_callback_exception = lambda exc, val, tb: sys.excepthook(exc, val, tb)
     app = PetApp(root, autostart=args.autostart, open_chat=args.chat,
                  preload_model=args.load_model, open_settings=args.settings)
+    if args.webview2:
+        root.after(1400, lambda: app.open_webview2_preview("settings"))
     root.mainloop()
     try:
         root.destroy()

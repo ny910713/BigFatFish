@@ -1,6 +1,6 @@
 ﻿$ErrorActionPreference = "Continue"
-$Root = "E:\Program\DSH\BigFatFish"
-$Cache = "E:\Program\DSH\Cache\build"
+$Root = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent)
+$Cache = Join-Path $Root ".cache\build"
 $Py = "C:\Users\Lee\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe"
 $Hooks = Join-Path $Cache "pyinstaller-runtime"
 
@@ -15,8 +15,8 @@ $env:PYTHONPATH = "$Hooks;$Root\vendor\pylibs;$Root\vendor;$Root\vendor\pylibs\p
 $env:PATH = "$Root\vendor\pylibs\pywin32_system32;" + $env:PATH
 
 Set-Location -LiteralPath $Root
-& $Py -m PyInstaller --noconfirm --clean --windowed --uac-admin --onedir --name BigFatFish `
-    --icon (Join-Path $Root "SysAtlas\图标\pet.ico") `
+& $Py -m PyInstaller --noconfirm --clean --windowed --onedir --name BigFatFish `
+    --icon (Join-Path $Root "SysAtlas\全图标库\图标\pet.ico") `
     --version-file (Join-Path $Root "tools\version_info.txt") `
     --paths (Join-Path $Root "vendor\pylibs") `
     --collect-all imageio_ffmpeg --collect-all pypdf --collect-all openpyxl `
@@ -34,5 +34,4 @@ $out = Join-Path $Cache "dist\BigFatFish"
 Write-Host "output: $out"
 Get-ChildItem -LiteralPath $out | Select-Object Name, Length | Format-Table -AutoSize
 exit 0
-
 

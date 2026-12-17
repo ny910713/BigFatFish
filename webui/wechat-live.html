@@ -1,0 +1,1296 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=900,height=480"><title>微信回复助手</title><style>
+:root {
+  --bg: #f5f8ff;
+  --surface: #ffffff;
+  --surface-warm: #eaf1ff;
+  --fg: #101828;
+  --fg-2: #344054;
+  --muted: #667085;
+  --meta: #2563eb;
+  --border: #d7e0ef;
+  --border-soft: #edf2f8;
+  --line-strong: #cbd5e1;
+  --shadow-window: 0 16px 48px rgba(15, 23, 42, 0.14);
+  --accent: #2563eb;
+  --accent-on: #ffffff;
+  --accent-hover: color-mix(in oklab, var(--accent), black 8%);
+  --success: #16a34a;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --font-display: Inter, -apple-system, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-body: Inter, -apple-system, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 10px; /* 与设置窗口的外圆角统一 */
+  --radius-pill: 9999px;
+  --elev-ring: 0 0 0 1px var(--border);
+  --focus-ring: 0 0 0 4px rgba(37, 99, 235, 0.22);
+  --motion-fast: 150ms;
+  --motion-base: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+:root[data-theme="dark"] {
+  --bg: #0b1020;
+  --surface: #121a2b;
+  --surface-warm: #17233a;
+  --fg: #e8eef8;
+  --fg-2: #c3cfe0;
+  --muted: #8b9ab0;
+  --meta: #7ba2ff;
+  --border: #26344c;
+  --border-soft: #1b2740;
+  --line-strong: #33465f;
+  --shadow-window: 0 24px 64px rgba(0, 0, 0, 0.42);
+  --accent: #5b8cff;
+  --accent-on: #081022;
+  --accent-hover: color-mix(in oklab, var(--accent), white 8%);
+  --success: #34d399;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --elev-ring: 0 0 0 1px var(--border);
+  --focus-ring: 0 0 0 4px rgba(91, 140, 255, 0.28);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+/* 面板宽度由运行时决定：选好微信窗口后设为本窗口宽度，左右两栏按 4:6 分配 */
+.wrap { position: relative; width: 100%; max-width: 1800px; height: 480px; }
+.app {
+  width: 100%;
+  height: 480px;
+  padding: 14px;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.10),
+              0 4px 10px rgba(15, 23, 42, 0.10),
+              var(--shadow-window),
+              0 0 0 1px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+
+/* ---------- header ---------- */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.mark {
+  width: 22px; height: 22px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--accent-on);
+  display: grid; place-items: center;
+}
+.mark svg { width: 13px; height: 13px; }
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-warm);
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+.spacer { margin-left: auto; }
+
+.head-tools { display: flex; align-items: center; gap: 4px; }
+/* 功能级关闭：图标规格对齐设置窗口右上角的 × */
+.window-action {
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  font: 400 16px / 1 var(--font-body);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard),
+              color var(--motion-fast) var(--ease-standard);
+}
+.window-action:hover { background: var(--surface-warm); color: var(--fg); }
+.window-action:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ---------- tabs ---------- */
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--fg-2);
+  font: 600 12px / 1 var(--font-body);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard),
+              border-color var(--motion-fast) var(--ease-standard),
+              color var(--motion-fast) var(--ease-standard);
+}
+.tab:hover { border-color: var(--accent); color: var(--accent); }
+.tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.tab[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
+}
+.tab .badge {
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-warm);
+  color: var(--meta);
+  font: 700 10px / 15px var(--font-mono);
+  text-align: center;
+}
+.tab[aria-selected="true"] .badge {
+  background: color-mix(in oklab, var(--accent-on), transparent 76%);
+  color: var(--accent-on);
+}
+.tab .done {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 5px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--success), transparent 86%);
+  color: var(--success);
+}
+.tab[aria-selected="true"] .done {
+  background: color-mix(in oklab, var(--accent-on), transparent 76%);
+  color: var(--accent-on);
+}
+.tab .x {
+  display: none;
+  width: 14px;
+  height: 14px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.tab .x svg { width: 9px; height: 9px; }
+.tab:hover .x,
+.tab[aria-selected="true"] .x { display: inline-flex; }
+.tab .x:hover { background: color-mix(in oklab, currentColor, transparent 80%); }
+.empty {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  padding: 24px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-size: 12px;
+}
+.empty[hidden] { display: none; }
+.more {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font: 700 11px / 1 var(--font-mono);
+  cursor: pointer;
+}
+.more:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---------- body ---------- */
+
+.body { display: grid; grid-template-columns: 4fr 6fr; gap: 10px; min-height: 0; min-width: 0; position: relative; }
+.body[hidden] { display: none; }
+
+.body { display: grid; grid-template-columns: 4fr 6fr; gap: 10px; min-height: 0; min-width: 0; position: relative; }
+.sent-mask {
+  position: absolute;
+  inset: -1px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--surface), transparent 8%);
+  border-radius: var(--radius-md);
+  z-index: 4;
+  animation: maskIn var(--motion-base) var(--ease-standard);
+}
+.sent-mask[hidden] { display: none; }
+@keyframes maskIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.mask-card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 20px 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 20px 52px rgba(16, 24, 40, 0.14);
+  text-align: center;
+}
+:root[data-theme="dark"] .mask-card { box-shadow: 0 20px 52px rgba(0, 0, 0, 0.55); }
+.mask-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--success), transparent 84%);
+  color: var(--success);
+  margin-bottom: 2px;
+}
+.mask-icon svg { width: 16px; height: 16px; }
+.mask-card strong {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+}
+.mask-card strong b { color: var(--fg); }
+.mask-card p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mask-card p b {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--meta);
+  font-variant-numeric: tabular-nums;
+}
+.mask-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.mask-bar {
+  width: 168px;
+  height: 3px;
+  margin-top: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--border-soft);
+  overflow: hidden;
+}
+.mask-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+  transition: transform 1s linear;
+}
+.col { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.card.warm { background: var(--surface-warm); border-color: transparent; }
+.card-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--meta);
+  margin-bottom: 8px;
+  flex: 0 0 auto;
+}
+.card-label .tag {
+  margin-left: auto;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 600;
+  color: var(--muted);
+}
+.mini {
+  min-height: 23px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--fg-2);
+  font: 700 10px / 1 var(--font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-standard),
+              color var(--motion-fast) var(--ease-standard);
+}
+.mini svg { width: 10px; height: 10px; }
+.mini:hover { border-color: var(--accent); color: var(--accent); }
+.mini:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ---------- messages ---------- */
+.msgs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.msgs::-webkit-scrollbar { width: 0; height: 0; display: none; }
+/* 滚动渐隐：有更多内容的那一侧才淡出 */
+.msgs {
+  --fade: 24px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade), #000 calc(100% - var(--fade)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade), #000 calc(100% - var(--fade)), transparent 100%);
+}
+.msgs.at-top {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--fade)), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--fade)), transparent 100%);
+}
+.msgs.at-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade), #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade), #000 100%);
+}
+.msgs.at-top.at-bottom {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.bubble {
+  padding: 8px 10px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  color: var(--fg-2);
+}
+.bubble.latest {
+  border-color: var(--border);
+  color: var(--fg);
+  font-weight: 600;
+}
+.bubble.manual {
+  border-color: var(--accent);
+  color: var(--fg);
+  font-weight: 600;
+}
+.bubble-meta {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+  display: flex;
+  gap: 6px;
+}
+.wait {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-size: 11px;
+  color: var(--muted);
+}
+.wait svg { width: 12px; height: 12px; }
+
+/* ---------- candidates ---------- */
+.cands { display: flex; flex-direction: column; gap: 7px; flex: 1 1 auto; min-height: 0; }
+.cand {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-standard),
+              background-color var(--motion-fast) var(--ease-standard),
+              box-shadow var(--motion-fast) var(--ease-standard);
+}
+.cand:hover { border-color: var(--accent); }
+.cand:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.cand[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--surface-warm);
+  box-shadow: var(--elev-ring);
+}
+.cand[aria-pressed="true"] .idx { background: var(--accent); color: var(--accent-on); }
+.cand .pfx { color: var(--meta); font-weight: 700; }
+
+.custom { flex: 0 0 auto; margin-top: 7px; display: flex; gap: 8px; }
+.entry {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  transition: border-color var(--motion-fast) var(--ease-standard),
+              box-shadow var(--motion-fast) var(--ease-standard);
+}
+.entry:focus-within { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.entry input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+}
+.entry input::placeholder { color: var(--muted); }
+.entry .chip {
+  flex: 0 0 auto;
+  font: 700 11px / 1 var(--font-mono);
+  color: var(--meta);
+  white-space: nowrap;
+}
+.entry .chip[hidden] { display: none; }
+
+/* ---------- actions ---------- */
+.actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border-soft);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: 700 12px / 1 var(--font-body);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard),
+              border-color var(--motion-fast) var(--ease-standard),
+              color var(--motion-fast) var(--ease-standard),
+              transform var(--motion-fast) var(--ease-standard),
+              box-shadow var(--motion-fast) var(--ease-standard);
+}
+.btn svg { width: 13px; height: 13px; }
+.btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.btn-primary { background: var(--accent); color: var(--accent-on); }
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
+.btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-send {
+  background: var(--surface);
+  color: var(--danger);
+  border-color: color-mix(in oklab, var(--danger), transparent 55%);
+}
+.btn-send:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--danger), transparent 92%);
+  border-color: var(--danger);
+}
+.btn-send:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-ghost { background: transparent; color: var(--muted); }
+.btn-ghost:hover { color: var(--fg); background: var(--surface-warm); }
+.hint {
+  margin-right: auto;
+  font-size: 11px;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.hint svg { width: 12px; height: 12px; flex: 0 0 auto; }
+
+/* ---------- mark toggle ---------- */
+.switch {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+.switch:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-pill); }
+.track {
+  width: 26px;
+  height: 15px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  position: relative;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.track::after {
+  content: "";
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.switch[aria-checked="true"] { color: var(--accent); }
+.switch[aria-checked="true"] .track { background: var(--accent); }
+.switch[aria-checked="true"] .track::after { transform: translateX(11px); }
+
+/* ---------- overlays ---------- */
+.toast {
+  position: absolute;
+  right: 16px;
+  bottom: 58px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity var(--motion-base) var(--ease-standard),
+              transform var(--motion-base) var(--ease-standard);
+  pointer-events: none;
+  z-index: 6;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast svg { width: 12px; height: 12px; }
+
+.pick {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  background: rgba(16, 24, 40, 0.55);
+  border-radius: var(--radius-lg);
+  z-index: 5;
+}
+.pick.on { display: grid; }
+.pick-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px 22px;
+  text-align: center;
+  max-width: 320px;
+}
+.pick-box strong { display: block; font-size: 14px; margin-bottom: 4px; }
+.pick-box p { margin: 0; font-size: 12px; color: var(--muted); }
+
+/* ============================================================
+   PC 帧统一规则：滚动条隐藏，但继续保留滚动能力
+   （任何 overflow:auto / scroll 的容器都适用，包括弹窗 .mdl-body）
+   ============================================================ */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+
+html,body{width:900px;height:480px;margin:0;overflow:hidden;background:var(--bg)}
+.wrap,.app{width:900px;height:480px}
+</style><style>
+/* Keep the source label intact; wrap only the reply text. */
+.cand .txt { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.cand .pfx { white-space: nowrap; }
+</style></head><body data-dsh-page="wechat-reply-panel">
+<div class="wrap">
+  <div class="app">
+
+    <header class="head">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.9 9.9 0 0 1-3.9-.8L3 21l1.9-4.6A8.1 8.1 0 0 1 3.6 11a8.4 8.4 0 0 1 8.5-8.4A8.4 8.4 0 0 1 21 11.5z"/>
+          </svg>
+        </span>
+        微信回复助手
+      </div>
+      <span class="status"><span class="dot" id="dot"></span><span id="stateText">已连接</span></span>
+      <div class="spacer"></div>
+      <div class="head-tools">
+        <button class="btn btn-ghost" id="switchBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>
+          </svg>
+          切换窗口
+        </button>
+        <button class="window-action" id="closeFeatureBtn" type="button" aria-label="关闭微信代回" title="关闭微信代回">×</button>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs" role="tablist" aria-label="待回复联系人"></nav>
+
+        <div class="body" id="bodyWrap">
+
+          <section class="card warm col" aria-label="最新消息">
+            <div class="card-label">
+              最新消息
+              <button class="mini" id="readBtn" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/></svg>
+                读取选中
+              </button>
+              <span class="tag" id="unreadTag">4 条未回</span>
+            </div>
+            <div class="msgs" id="msgs"></div>
+            <div class="wait">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <span id="waitText">已等待 4 分钟</span>
+            </div>
+          </section>
+
+          <section class="card col" aria-label="候选回复">
+            <div class="card-label">
+              候选回复
+              <button class="switch" id="markBtn" type="button" role="switch" aria-checked="false">
+                <span class="track" aria-hidden="true"></span>
+                标注来源
+              </button>
+            </div>
+            <div class="cands" id="cands"></div>
+            <div class="custom">
+              <div class="entry">
+                <span class="chip" id="customPfx" hidden>[大肥鱼代笔]</span>
+                <input id="customInput" type="text" placeholder="或者自己写一句" autocomplete="off">
+              </div>
+            </div>
+            <div class="actions">
+              <span class="hint">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+                <span>填入后自己按回车</span>
+              </span>
+              <button class="btn btn-primary" id="fillBtn" type="button" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+                填入微信
+              </button>
+              <button class="btn btn-send" id="sendBtn" type="button" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z"/></svg>
+                直接发送
+              </button>
+            </div>
+          </section>
+
+          <div class="empty" id="empty" hidden>暂无待回复的消息</div>
+
+        </div>
+
+        <div class="sent-mask" id="sentMask" hidden>
+          <div class="mask-card">
+            <span class="mask-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+            <strong>已发给 <b id="maskName">张伟</b></strong>
+            <p><b id="maskLeft">10</b> 秒后关闭</p>
+            <div class="mask-bar"><i id="maskBar"></i></div>
+            <div class="mask-actions">
+              <button class="btn" id="keepBtn" type="button">保留</button>
+              <button class="btn" id="closeNowBtn" type="button">立即关闭</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pick" id="pick">
+          <div class="pick-box">
+            <strong>点击微信窗口</strong>
+            <p>光标变成十字准星后，点一下要接管的聊天窗口</p>
+          </div>
+        </div>
+
+        <div class="toast" id="toast">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+          <span id="toastText">已填入</span>
+        </div>
+
+      </div>
+    </div>
+
+</body>
+</html>
+
+
+<script>
+(function(){
+  const wv = window.chrome && window.chrome.webview;
+  const post = (o) => { try { if (wv) wv.postMessage(o); } catch(e) {} };
+  const $ = (id) => document.getElementById(id);
+  let state = {status:'', mark:false, bound:false, sessions:[], active:null, sent:null};
+  let local = {choice:null, allTabs:false, lastActive:null,
+    msgKey:'', toastTimer:null, sentKey:'', maskTimer:null, maskContact:'',
+    maskLeft:0, tabsSig:'', msgsSig:'', candsSig:''};
+  const input = $('customInput');
+  const fillBtn = $('fillBtn');
+  const sendBtn = $('sendBtn');
+  const markBtn = $('markBtn');
+  const PREFIX = '[大肥鱼代回] ';
+  const PREFIX_USER = '[大肥鱼代笔] ';
+
+  function showToast(text){
+    const t = $('toast'); const label = $('toastText');
+    if (!t) return;
+    if (label) label.textContent = String(text || '');
+    t.classList.add('show');
+    clearTimeout(local.toastTimer);
+    local.toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+  }
+  function stopSentMask(){
+    clearInterval(local.maskTimer);
+    local.maskTimer = null;
+    const mask = $('sentMask');
+    if (mask) mask.hidden = true;
+  }
+  function startSentMask(contact, key){
+    local.sentKey = key || '';
+    local.maskContact = contact || '';
+    local.maskLeft = 10;
+    const mask = $('sentMask');
+    const name = $('maskName');
+    const left = $('maskLeft');
+    const bar = $('maskBar');
+    if (name) name.textContent = local.maskContact;
+    if (left) left.textContent = String(local.maskLeft);
+    if (bar) bar.style.transform = 'scaleX(1)';
+    if (mask) mask.hidden = false;
+    clearInterval(local.maskTimer);
+    local.maskTimer = setInterval(() => {
+      local.maskLeft -= 1;
+      if (local.maskLeft < 0) local.maskLeft = 0;
+      const leftEl = $('maskLeft');
+      if (leftEl) leftEl.textContent = String(local.maskLeft);
+      const barEl = $('maskBar');
+      if (barEl) barEl.style.transform = 'scaleX(' + (local.maskLeft / 10) + ')';
+      if (local.maskLeft <= 0) {
+        const contact = local.maskContact;
+        stopSentMask();
+        sendAction('ignore', {contact});
+        showToast('倒计时结束，该会话已关闭');
+      }
+    }, 1000);
+  }
+  function statusTone(text){
+    const s = String(text || '');
+    if (/失败|错误|没有找到/.test(s)) return 'var(--danger)';
+    if (/已接管|已生成|已发送|已填入|已连接/.test(s)) return 'var(--success)';
+    return 'var(--muted)';
+  }
+  function setStatus(text){
+    const t = $('stateText'); const dot = $('dot');
+    const raw = String(text || '');
+    const shown = /^已接管/.test(raw) ? '已连接' : raw;
+    if (t) { t.textContent = shown; t.title = raw; }
+    if (dot) dot.style.background = statusTone(raw);
+  }
+  function customText(){ return input ? input.value.trim() : ''; }
+  function choiceReady(){
+    if (customText()) return true;
+    return local.choice !== null && local.choice !== undefined;
+  }
+  function syncButtons(){
+    const ok = choiceReady();
+    if (fillBtn) fillBtn.disabled = !ok;
+    if (sendBtn) sendBtn.disabled = !ok;
+  }
+  function syncCustomPfx(){
+    const chip = $('customPfx');
+    if (!chip) return;
+    const on = !!state.mark && (customText() !== '' || document.activeElement === input);
+    chip.hidden = !on;
+  }
+  function renderTabs(){
+    const nav = $('tabs'); if (!nav) return;
+    const sessions = (state.sessions || []).filter((s) => !s.is_group);
+    const list = local.allTabs ? sessions : sessions.slice(0, 3);
+    const sig = JSON.stringify([local.allTabs,
+      list.map((s) => [s.contact || '', !!s.active, s.unread || 0,
+        s.wait === '已回复'])]);
+    if (sig === local.tabsSig) return;
+    local.tabsSig = sig;
+    nav.innerHTML = '';
+    list.forEach((s) => {
+      const b = document.createElement('div');
+      b.className = 'tab';
+      b.setAttribute('role', 'tab');
+      b.tabIndex = 0;
+      b.setAttribute('aria-selected', String(!!s.active));
+      b.dataset.contact = s.contact || '';
+      const name = document.createElement('span');
+      name.textContent = s.contact || '';
+      b.appendChild(name);
+      if (s.unread > 0) {
+        const badge = document.createElement('span');
+        badge.className = 'badge'; badge.textContent = String(s.unread);
+        b.appendChild(badge);
+      } else if (s.wait === '已回复') {
+        const done = document.createElement('span');
+        done.className = 'done'; done.textContent = '已回复';
+        b.appendChild(done);
+      }
+      const x = document.createElement('span');
+      x.className = 'x';
+      x.dataset.close = s.contact || '';
+      x.setAttribute('role', 'button');
+      x.setAttribute('aria-label', '暂时忽略');
+      x.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+      b.appendChild(x);
+      nav.appendChild(b);
+    });
+    if (sessions.length > 3) {
+      const more = document.createElement('button');
+      more.type = 'button'; more.className = 'more';
+      more.textContent = local.allTabs ? '收起' : ('+' + (sessions.length - 3));
+      more.dataset.more = '1';
+      nav.appendChild(more);
+    }
+  }
+  function updateFade(el){
+    if (!el) return;
+    const atTop = el.scrollTop <= 2;
+    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+    el.classList.toggle('at-top', atTop);
+    el.classList.toggle('at-bottom', atBottom);
+  }
+  function renderMessages(){
+    const box = $('msgs'); if (!box) return;
+    const active = state.active;
+    if (!active) {
+      box.innerHTML = '';
+      box.dataset.contact = '';
+      local.msgsSig = '';
+      local.msgKey = '';
+      return;
+    }
+    const msgs = active.messages || [];
+    const sig = JSON.stringify([active.contact || '',
+      msgs.map((m) => [m.role || '', m.text || '', m.time || ''])]);
+    if (sig !== local.msgsSig) {
+      local.msgsSig = sig;
+      box.innerHTML = '';
+      msgs.forEach((m, i) => {
+        const d = document.createElement('div');
+        const manual = m.role === 'manual';
+        d.className = 'bubble' + (i === msgs.length - 1 ? ' latest' : '') +
+          (manual ? ' manual' : '');
+        const text = document.createElement('span');
+        text.textContent = m.text || '';
+        d.appendChild(text);
+        const meta = document.createElement('div');
+        meta.className = 'bubble-meta';
+        const who = document.createElement('span');
+        who.textContent = manual ? '手动读取'
+          : (m.role === 'self' ? '我' : (active.contact || ''));
+        const when = document.createElement('span');
+        when.textContent = m.time || '';
+        meta.appendChild(who); meta.appendChild(when);
+        d.appendChild(meta);
+        box.appendChild(d);
+      });
+    }
+    box.dataset.contact = active.contact || '';
+    $('unreadTag').textContent = (active.unread || 0) + ' 条未回';
+    $('waitText').textContent = active.wait || '';
+    const key = (active.contact || '') + '|' + msgs.length + '|' +
+      (msgs.length ? ((msgs[msgs.length - 1].text || '')) : '');
+    if (key !== local.msgKey) {
+      local.msgKey = key;
+      box.scrollTop = box.scrollHeight;
+    }
+    updateFade(box);
+  }
+  function renderCandidates(){
+    const box = $('cands'); if (!box) return;
+    const active = state.active;
+    if (!active) {
+      box.innerHTML = '';
+      local.candsSig = '';
+      return;
+    }
+    const cands = active.candidates || [];
+    const typing = customText() !== '';
+    const sig = JSON.stringify([active.contact || '', !!state.mark, typing,
+      local.choice, cands.map((c) => c.text || '')]);
+    if (sig === local.candsSig) return;
+    local.candsSig = sig;
+    box.innerHTML = '';
+    cands.forEach((item, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'cand'; b.dataset.index = String(i);
+      b.setAttribute('aria-pressed', String(!typing && local.choice === i));
+      const txt = document.createElement('span'); txt.className = 'txt';
+      if (state.mark) {
+        const pfx = document.createElement('span');
+        pfx.className = 'pfx'; pfx.textContent = PREFIX;
+        txt.appendChild(pfx);
+      }
+      txt.appendChild(document.createTextNode(item.text || ''));
+      b.appendChild(txt);
+      box.appendChild(b);
+    });
+  }
+  function renderBody(){
+    const active = state.active;
+    const body = $('bodyWrap'); const empty = $('empty');
+    if (body) body.hidden = false;
+    document.querySelectorAll('.body > .card').forEach((c) => {
+      c.hidden = !active;
+      c.style.display = active ? '' : 'none';
+    });
+    if (empty) {
+      empty.hidden = !!active;
+      empty.style.display = active ? 'none' : '';
+    }
+    const visibleSessions = (state.sessions || []).filter((s) => !s.is_group);
+    if (!local.allTabs && visibleSessions.length > 3 &&
+        !visibleSessions.slice(0,3).some((s) => s.active)) {
+      local.allTabs = true;
+    }
+    renderTabs();
+    if (!active) return;
+  }
+  function applyState(data){
+    if (!data) return;
+    state = Object.assign({}, state, data);
+    const active = state.active;
+    const contact = active ? (active.contact || '') : '';
+    if (contact !== local.lastActive) {
+      local.lastActive = contact;
+      if (input) input.value = '';
+      local.choice = null;
+    }
+    if (input && customText() === '' && active) {
+      local.choice = active.choice === undefined ? null : active.choice;
+    }
+    setStatus(state.status);
+    if (markBtn) markBtn.setAttribute('aria-checked', String(!!state.mark));
+    if (state.sent && state.sent.contact) {
+      const key = String(state.sent.contact) + '|' + String(state.sent.at || '');
+      if (key !== local.sentKey) {
+        startSentMask(String(state.sent.contact), key);
+      }
+    }
+    renderBody();
+    renderMessages();
+    renderCandidates();
+    syncButtons();
+    syncCustomPfx();
+  }
+  // State arrives every 500ms while the window is open.  Replacing a button
+  // between pointerdown and pointerup loses the browser's click event, so
+  // defer visual updates while the primary pointer is held.  The short hold
+  // timer also recovers if Windows never delivers pointerup (for example when
+  // the mouse is released outside the window).
+  let pointerDown = false;
+  let pendingState = null;
+  let stateTimer = 0;
+  let holdTimer = 0;
+  function flushPendingState(){
+    if (pointerDown || !pendingState) return;
+    const data = pendingState;
+    pendingState = null;
+    applyState(data);
+  }
+  function queueState(data){
+    pendingState = data;
+    if (pointerDown) return;
+    clearTimeout(stateTimer);
+    stateTimer = setTimeout(flushPendingState, 0);
+  }
+  function releasePointer(){
+    pointerDown = false;
+    clearTimeout(holdTimer);
+    if (!pendingState) return;
+    clearTimeout(stateTimer);
+    stateTimer = setTimeout(flushPendingState, 0);
+  }
+  document.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0) return;
+    pointerDown = true;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      if (pointerDown) {
+        pointerDown = false;
+        flushPendingState();
+      }
+    }, 1800);
+  }, true);
+  document.addEventListener('pointerup', (ev) => {
+    if (ev.button === 0) releasePointer();
+  }, true);
+  document.addEventListener('pointercancel', releasePointer, true);
+  window.addEventListener('blur', releasePointer);
+  function sendAction(action, payload){
+    post(Object.assign({type:'wechat-action', action}, payload || {}));
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const msgsBox = $('msgs');
+    if (msgsBox) msgsBox.addEventListener('scroll', () => updateFade(msgsBox));
+    document.querySelectorAll('#tabs').forEach((nav) => {
+      nav.addEventListener('click', (ev) => {
+        const close = ev.target.closest('[data-close]');
+        if (close) {
+          ev.stopPropagation();
+          sendAction('ignore', {contact: close.dataset.close || ''});
+          showToast('已暂时忽略该会话');
+          return;
+        }
+        const more = ev.target.closest('[data-more]');
+        if (more) { local.allTabs = !local.allTabs; renderTabs(); return; }
+        const tab = ev.target.closest('.tab');
+        if (tab) { sendAction('select', {contact: tab.dataset.contact || ''}); }
+      });
+      nav.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          const tab = ev.target.closest('.tab');
+          if (tab) { ev.preventDefault(); sendAction('select', {contact: tab.dataset.contact || ''}); }
+        }
+      });
+    });
+    const cands = $('cands');
+    if (cands) cands.addEventListener('click', (ev) => {
+      const cand = ev.target.closest('.cand');
+      if (!cand) return;
+      const index = Number(cand.dataset.index);
+      if (input) input.value = '';
+      local.choice = index;
+      renderCandidates(); syncButtons(); syncCustomPfx();
+      sendAction('candidate', {index});
+    });
+    if (input) {
+      input.addEventListener('input', () => {
+        if (input.value.trim()) local.choice = null;
+        else if (state.active && state.active.choice !== undefined) local.choice = state.active.choice;
+        else local.choice = null;
+        renderCandidates(); syncButtons(); syncCustomPfx();
+      });
+      input.addEventListener('focus', syncCustomPfx);
+      input.addEventListener('blur', () => setTimeout(syncCustomPfx, 120));
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' && choiceReady()) {
+          ev.preventDefault();
+          sendAction('fill', {custom: input.value, candidate: local.choice});
+        }
+      });
+    }
+    if (markBtn) markBtn.addEventListener('click', () => sendAction('mark'));
+    if (fillBtn) fillBtn.addEventListener('click', () => {
+      sendAction('fill', {custom: input ? input.value : '', candidate: local.choice});
+    });
+    if (sendBtn) sendBtn.addEventListener('click', () => {
+      sendAction('send', {custom: input ? input.value : '', candidate: local.choice});
+    });
+  const readBtn = $('readBtn');
+  if (readBtn) readBtn.addEventListener('click', () => {
+    sendAction('read-selected');
+  });
+    const switchBtn = $('switchBtn');
+    if (switchBtn) switchBtn.addEventListener('click', () => sendAction('switch'));
+    const closeFeatureBtn = $('closeFeatureBtn');
+    if (closeFeatureBtn) closeFeatureBtn.addEventListener('click', () => {
+      stopSentMask();
+      sendAction('close-feature');
+    });
+    const maskKeep = $('keepBtn'), maskClose = $('closeNowBtn');
+    if (maskKeep) maskKeep.addEventListener('click', () => {
+      stopSentMask();
+      showToast('已保留该会话');
+    });
+    if (maskClose) maskClose.addEventListener('click', () => {
+      const contact = local.maskContact;
+      stopSentMask();
+      if (contact) sendAction('ignore', {contact});
+      showToast('已关闭该会话');
+    });
+    document.querySelectorAll('#tabs .tab').forEach((tab) => {
+      tab.addEventListener('click', () => sendAction('select', {contact: tab.dataset.contact || ''}));
+    });
+    const head = document.querySelector('.head');
+    if (head) head.addEventListener('mousedown', (ev) => {
+      if (ev.target.closest('button, input')) return;
+      post({type:'window', op:'drag'});
+    });
+    // ESC intentionally does nothing here: after choosing WeChat the reply
+    // panel stays open until one of its own close controls is used.
+    post({type:'wechat-ready'});
+  });
+  if (wv) {
+    wv.addEventListener('message', (ev) => {
+      let data = ev.data;
+      if (typeof data === 'string') { try { data = JSON.parse(data); } catch(e) {} }
+      if (!data) return;
+    if (data.type === 'wechat-state') queueState(data);
+    else if (data.type === 'wechat-toast') showToast(data.text || '');
+    });
+  }
+})();
+</script><!-- dsh-resize:start -->
+<style id="dsh-resize-style">
+.dsh-resize-grip{position:fixed;z-index:2147483000;background:transparent;touch-action:none}
+.dsh-resize-grip.n{top:0;left:12px;right:12px;height:6px;cursor:ns-resize}
+.dsh-resize-grip.s{bottom:0;left:12px;right:12px;height:6px;cursor:ns-resize}
+.dsh-resize-grip.w{left:0;top:12px;bottom:12px;width:6px;cursor:ew-resize}
+.dsh-resize-grip.e{right:0;top:12px;bottom:12px;width:6px;cursor:ew-resize}
+.dsh-resize-grip.nw{left:0;top:0;width:14px;height:14px;cursor:nwse-resize}
+.dsh-resize-grip.ne{right:0;top:0;width:14px;height:14px;cursor:nesw-resize}
+.dsh-resize-grip.sw{left:0;bottom:0;width:14px;height:14px;cursor:nesw-resize}
+.dsh-resize-grip.se{right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize}
+html body .window.settings-window{width:100vw!important;height:100vh!important;
+  min-width:0!important;max-width:none!important;min-height:0!important;
+  max-height:none!important;left:0!important;top:0!important;transform:none!important}
+html body .window.chat-window{width:100vw!important;height:100vh!important;
+  min-width:0!important;max-width:none!important;min-height:0!important;
+  max-height:none!important}
+</style>
+<script id="dsh-resize-script">
+(function(){
+  if (window.__dshResizeInstalled) return;
+  window.__dshResizeInstalled = true;
+  const post = (payload) => { try {
+    if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(payload);
+  } catch (e) {} };
+  const edges = [["n",6],["s",6],["w",6],["e",6],
+    ["nw",14],["ne",14],["sw",14],["se",14]];
+  edges.forEach(([edge]) => {
+    const grip = document.createElement("div");
+    grip.className = "dsh-resize-grip " + edge;
+    grip.addEventListener("mousedown", (ev) => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      post({type:"window", op:"resizeStart", edge});
+    });
+    grip.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    document.body.appendChild(grip);
+  });
+  const meta = document.querySelector('meta[name="viewport"]');
+  const match = meta
+    ? /width=(\d+)[,;]\s*height=(\d+)/i.exec(meta.content || "") : null;
+  const designW = match ? Number(match[1]) : 0;
+  const designH = match ? Number(match[2]) : 0;
+  const page = (document.body && document.body.dataset
+    && document.body.dataset.dshPage) || "";
+  const gameWindow = document.querySelector(".window.game-window");
+  const wechatWrap = document.querySelector(
+    'body[data-dsh-page^="wechat-reply"] .wrap');
+  const pickerApp = (document.title || "").indexOf("选择微信窗口") >= 0
+    ? document.querySelector(".app") : null;
+  const dialogSelectors = {
+    "settings-gpu-switch": ".gpu-modal",
+    "settings-control-add": ".control-dialog",
+    "settings-persona-add": ".persona-dialog",
+    "settings-persona-preview": ".persona-dialog",
+    "settings-reminder": ".reminder-dialog",
+    "settings-pair-qr": ".link-modal",
+    "settings-pair-confirm": ".link-modal"
+  };
+  const dialog = dialogSelectors[page]
+    ? document.querySelector(dialogSelectors[page]) : null;
+  function fitToViewport(el, w, h, setSize) {
+    if (!el || !w || !h) return;
+    const scale = Math.min(window.innerWidth / w, window.innerHeight / h);
+    const left = Math.max(0, (window.innerWidth - w * scale) / 2);
+    const top = Math.max(0, (window.innerHeight - h * scale) / 2);
+    if (setSize) {
+      el.style.setProperty("width", w + "px", "important");
+      el.style.setProperty("height", h + "px", "important");
+    }
+    el.style.setProperty("position", "fixed", "important");
+    el.style.setProperty("left", left + "px", "important");
+    el.style.setProperty("top", top + "px", "important");
+    el.style.setProperty("transform-origin", "0 0", "important");
+    el.style.setProperty("transform", "scale(" + scale + ")", "important");
+  }
+  function fitDialog(el, w, h) {
+    if (!el || !w || !h) return;
+    const scale = Math.min(window.innerWidth / w, window.innerHeight / h);
+    el.style.setProperty("transform-origin", "center center", "important");
+    el.style.setProperty("transform", "scale(" + scale + ")", "important");
+  }
+  function applyLayout() {
+    if (gameWindow) {
+      fitToViewport(gameWindow, designW || gameWindow.offsetWidth,
+        designH || gameWindow.offsetHeight, true);
+    } else if (wechatWrap) {
+      fitToViewport(wechatWrap, designW || 900, designH || 480, true);
+    } else if (pickerApp) {
+      fitToViewport(pickerApp, designW || 560, designH || 400, true);
+    } else if (dialog) {
+      fitDialog(dialog, designW || 960, designH || 740);
+    }
+  }
+  window.addEventListener("resize", applyLayout);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyLayout);
+  }
+  applyLayout();
+})();
+</script>
+<!-- dsh-resize:end --></body></html>

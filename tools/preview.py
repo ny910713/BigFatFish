@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from PIL import Image, ImageDraw, ImageFilter  # noqa: E402
 
-from app.renderer import BUBBLE_H, H, W, Renderer, font  # noqa: E402
+from app.renderer import Renderer, font  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,7 +42,10 @@ def main() -> int:
         ("drag", "哇啊啊～要飞起来啦！"),
         ("talk", "今天也要一起加油鸭！"),
     ]
-    cell_w, cell_h = W, H + BUBBLE_H
+    # Each cell must fit the full composed frame (bubble area + pet +
+    # shadow).  Using only the pet height clipped the feet and let the next
+    # row overlap the previous pet.
+    cell_w, cell_h = r.size
     cols, rows = 3, 2
     pad = 24
     top = 56
@@ -60,9 +63,6 @@ def main() -> int:
     out = ROOT / "预览.png"
     canvas.save(out)
     print("saved", out)
-
-    r.save_icon(ROOT / "SysAtlas" / "图标" / "pet.ico")
-    print("icon saved")
     return 0
 
 

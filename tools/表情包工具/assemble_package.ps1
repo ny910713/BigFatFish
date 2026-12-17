@@ -1,7 +1,7 @@
-$ErrorActionPreference = "Stop"
-$src = "E:\Program\DSH\Cache\build\dist\BigFatFish"
-$dst = "E:\Program\DSH\Cache\package\BigFatFish"
-$root = "E:\Program\DSH\BigFatFish"
+﻿$ErrorActionPreference = "Stop"
+$root = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent)
+$src = Join-Path $root ".cache\build\dist\BigFatFish"
+$dst = Join-Path $root ".cache\package\BigFatFish"
 $tcl = "C:\Users\Lee\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\tcl"
 
 if (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Recurse -Force }
@@ -22,12 +22,12 @@ $funasrBat = Join-Path (Split-Path $root -Parent) "FunASRsound\启动语音识�
 if (Test-Path -LiteralPath $funasrBat) {
     Copy-Item -LiteralPath $funasrBat -Destination $dst -Force
 }
-# 启动语音服务.bat 放在 DSH\CosyVoice2TTS\ 下。
+# 启动语音服务.bat 放在 CosyVoice2TTS 部署目录下。
 $batPath = Join-Path (Split-Path $root -Parent) "CosyVoice2TTS\启动语音服务.bat"
 if (Test-Path -LiteralPath $batPath) {
     Copy-Item -LiteralPath $batPath -Destination $dst -Force
 } else {
-    Write-Warning "未找到 启动语音服务.bat（应在 DSH\CosyVoice2TTS\ 下）"
+    Write-Warning "未找到 启动语音服务.bat（应在 CosyVoice2TTS 部署目录下）"
 }
 $preview = Join-Path $root "预览.png"
 if (Test-Path -LiteralPath $preview) { Copy-Item -LiteralPath $preview -Destination (Join-Path $dst "预览.png") -Force }

@@ -14,13 +14,13 @@
    cas-bridge 地址是带 Expires/Signature 的临时地址，部分已经过期
    并返回 403；本文档换成相同模型仓库的稳定地址，下载到的文件一致。
 4. 所有模型均为单文件 GGUF，可放入：
-   E:\Program\DSH\BigFatFish\models\文案模型\
+   本程序的 models\文案模型\
    适用于 LM Studio、llama.cpp、Ollama、Jan、KoboldCpp 等。
 5. Gemma 系列使用前需要接受 Google Gemma 许可协议；商用前请自行
    确认许可条款。
 6. 同一底模的 Q4/Q5/Q6 版本不要全部下载，按设备选一个即可。
 7. 2026-12-06 新增 [02] Qwen2.5-1.5B-Instruct Q4_K_M（1.12GB），
-   已实际下载到 E:\Program\Models Reference\文案模型\，
+   已实际下载并校验（本地模型库），
    并按字节数校验通过（GGUF 元数据：qwen2.5-1.5b-instruct / Q4_K_M）。
    全文按容量重新排序并重编号，编号从 15 个增加到 16 个。
 
@@ -28,7 +28,7 @@
 【快速索引】
 ======================================================================
 01  Qwen3-0.6B Q4_K_M  约 0.40GB
-02  Qwen2.5-1.5B-Instruct Q4_K_M  约 1.12GB（新增）
+02  Qwen2.5-1.5B-Instruct Q4_K_M  约 1.12GB
 03  Qwen2.5-1.5B-Instruct Q6_K    约 1.46GB
 04  Qwen2.5-Coder-1.5B-Instruct Q8_0    约 1.89GB
 05  Qwen2.5-3B-Instruct Q4_K_M  约 1.93GB

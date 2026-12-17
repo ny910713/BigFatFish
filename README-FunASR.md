@@ -8,7 +8,7 @@ FunASR 是独立运行的服务，不写入大肥鱼主程序。主程序只通�
 
 ```text
 Windows 10 / 11
-Python 3.10 / 3.11 / 3.12
+Python 3.11（发布包自带 runtime\python311，安装脚本自动使用，无需系统预装）
 约 2 GB 可用磁盘空间
 可访问 pypi.org、modelscope.cn
 可用麦克风
@@ -21,21 +21,24 @@ Python 3.10 / 3.11 / 3.12
 安装脚本位于大肥鱼主目录：
 
 ```text
-BigFatFish\install_funasr.bat
+BigFatFish_v2.0\install_funasr.bat
 ```
 
 安装目标默认是：
 
 ```text
-<BigFatFish 的上一级目录>\FunASRsound
+<BigFatFish_v2.0 的上级目录>\PetProgram\FunASRsound
 ```
 
 例如：
 
 ```text
-E:\Program\DSH\BigFatFish\install_funasr.bat
-→ E:\Program\DSH\FunASRsound
+E:\Program\PetProgram\BigFatFish_v2.0\install_funasr.bat
+→ E:\Program\PetProgram\FunASRsound
 ```
+
+也可以直接在大肥鱼里 设置 →「模型服务」→「本地服务」→「语音识别」行点 **部署**，
+由程序调用同一个安装脚本，两种方式完全等价。
 
 安装后目录结构：
 
@@ -51,11 +54,11 @@ FunASRsound\
 
 ## 安装
 
-1. 确认 Python 3.10–3.12 已安装，并勾选 `Add Python to PATH`。
-2. 双击：
+1. 确认程序目录带有 `runtime\python311\python.exe`（发布包自带，不要单独删除）。
+2. 在大肥鱼 设置 →「模型服务」→「本地服务」点「部署」，或双击：
 
 ```text
-BigFatFish\install_funasr.bat
+BigFatFish_v2.0\install_funasr.bat
 ```
 
 3. 等待依赖和模型下载完成。
@@ -76,6 +79,8 @@ BigFatFish\install_funasr.bat
 FunASRsound\start_funasr.bat
 ```
 
+或在大肥鱼 设置 →「模型服务」→「本地服务」→「语音识别」行点 **启动**。
+
 服务监听：
 
 ```text
@@ -86,7 +91,7 @@ http://127.0.0.1:50122
 
 ## 在大肥鱼中使用
 
-1. 手动启动 FunASR 服务。
+1. 启动 FunASR 服务（本地服务面板或 `start_funasr.bat`）。
 2. 打开大肥鱼聊天窗口。
 3. 服务在线时才会显示语音按钮。
 4. 点击语音按钮开始说话。
@@ -99,7 +104,7 @@ http://127.0.0.1:50122
 
 ## 运行规则
 
-- FunASR 由用户手动启动，开机不自动启动
+- FunASR 由用户启动（面板或脚本），开机不自动启动
 - 语音按钮由用户手动开启和关闭
 - 开启期间不会因静音或时长自动关闭
 - 发送消息时临时关闭语音输入

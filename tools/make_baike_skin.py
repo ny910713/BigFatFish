@@ -121,7 +121,7 @@ def main() -> int:
 
     icon = make_icon(clean)
     icon.save(CHAR / "icon.png")
-    icon.save(ROOT / "SysAtlas" / "图标" / "pet.ico", format="ICO",
+    icon.save(ROOT / "SysAtlas" / "全图标库" / "图标" / "pet.ico", format="ICO",
               sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
     for name, color in (("light", (245, 245, 245, 255)), ("dark", (11, 22, 38, 255))):

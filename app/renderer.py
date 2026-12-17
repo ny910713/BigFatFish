@@ -2,8 +2,8 @@
 
 The character artwork is the user-provided reference sheet; the animation is
 driven by transforms (bob / sway / squash / tilt) and pre-made expression
-sprites (blink / happy / rest / pray / eat). Bubbles, hearts and food effects
-are procedural.
+sprites (blink / happy / rest / pray / eat). Bubbles and food effects are
+procedural.
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from .action_player import ActionFrames
 from .paths import (action_dir, meme_dir, system_action_dir, system_atlas_dir,
                     system_static_dir)
+from .theme_light import LightTheme
 
 W = 340          # logical canvas width
 H = 350          # logical character canvas height
@@ -33,11 +34,24 @@ BUBBLE_TRAVEL = 118
 NAVY = (18, 42, 88)
 PINK = (255, 118, 164)
 
+# The desktop speech bubble follows the light design frame even though the
+# pet window itself is a transparent dark-canvas overlay.
+_LIGHT = LightTheme()
+
 FONT_CANDIDATES = [
     r"C:\Windows\Fonts\msyh.ttc",
     r"C:\Windows\Fonts\msyhbd.ttc",
     r"C:\Windows\Fonts\simhei.ttf",
 ]
+
+
+def _rgba(color: str, alpha: int = 255) -> tuple[int, int, int, int]:
+    """``#RRGGBB`` theme token -> PIL RGBA tuple."""
+    text = str(color or "").lstrip("#")
+    if len(text) != 6:
+        return (255, 255, 255, alpha)
+    return (int(text[0:2], 16), int(text[2:4], 16),
+            int(text[4:6], 16), int(alpha))
 
 
 @lru_cache(maxsize=64)
@@ -61,10 +75,8 @@ class Pose:
     angle: float = 0.0
     squash: float = 0.0
     bubbles: int = 0
-    hearts: int = 0
     zzz: int = 0
     food: bool = False
-    stars: int = 0
     phase: float = 0.0
 
 
@@ -116,23 +128,6 @@ SPRITES = {
 }
 
 
-def _heart(draw: ImageDraw.ImageDraw, cx: float, cy: float, size: float, fill, outline=None):
-    r = size * 0.30
-    draw.ellipse([cx - size * 0.5, cy - r, cx - size * 0.02, cy + r], fill=fill, outline=outline)
-    draw.ellipse([cx + size * 0.02, cy - r, cx + size * 0.5, cy + r], fill=fill, outline=outline)
-    draw.polygon([(cx - size * 0.52, cy + r * 0.1), (cx + size * 0.52, cy + r * 0.1),
-                  (cx, cy + size * 0.62)], fill=fill)
-
-
-def _star(draw: ImageDraw.ImageDraw, cx: float, cy: float, r: float, fill):
-    pts = []
-    for i in range(8):
-        a = math.pi * i / 4 - math.pi / 2
-        rr = r if i % 2 == 0 else r * 0.32
-        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
-    draw.polygon(pts, fill=fill)
-
-
 class Renderer:
     def __init__(self, scale: float = 1.0) -> None:
         self.scale = max(0.3, min(1.8, float(scale)))
@@ -141,7 +136,11 @@ class Renderer:
         self._compose_key: tuple | None = None
         self._compose_bitmap: Bitmap | None = None
         self._speech_cache: dict[tuple[str, float], Bitmap] = {}
+        self.last_speech_rect: tuple[int, int, int, int] | None = None
         self.bubble_scale = 1.0
+        self.show_bubbles = True
+        self._action_interval = 60.0
+        self._auto_action_enabled = True
         self._icon: Image.Image | None = None
         self._avatar: Image.Image | None = None
         self.actions = ActionFrames((system_action_dir(), action_dir(), meme_dir()))
@@ -210,7 +209,7 @@ class Renderer:
         if state == "happy":
             hop = -7 * abs(math.sin(phase))
             return Pose(sprite="front_smile", bob=hop, angle=2.0 * math.sin(phase * 2),
-                        squash=0.014 * abs(math.sin(phase)), hearts=3, stars=2, phase=phase)
+                        squash=0.014 * abs(math.sin(phase)), phase=phase)
         if state == "eat":
             if i < 3:
                 sprite = "feed_happy"
@@ -229,8 +228,10 @@ class Renderer:
             return Pose(sprite=sprite, bob=1.4 * s, angle=0.6 * math.sin(phase),
                         phase=phase)
         if state == "drag":
+            # 拖拽直接使用「拖拽悬空反馈」动作帧本身的表现：
+            # 不叠加任何程序绘制的头顶特效。
             return Pose(sprite="pray_drag", bob=2.0 * math.sin(phase * 2),
-                        angle=8.0 * math.sin(phase * 2), stars=2, phase=phase)
+                        angle=8.0 * math.sin(phase * 2), phase=phase)
         if state == "talk":
             return Pose(sprite="front_smile", bob=3 * s, angle=1.4 * math.sin(phase),
                         bubbles=2, phase=phase)
@@ -239,13 +240,6 @@ class Renderer:
     def _draw_effects(self, canvas: Image.Image, pose: Pose, k: float) -> None:
         d = ImageDraw.Draw(canvas)
         p = pose.phase / (2 * math.pi)
-        for idx in range(pose.hearts):
-            t = (p + idx / max(1, pose.hearts)) % 1.0
-            x = (170 + (idx - (pose.hearts - 1) / 2) * 38 + math.sin(t * 5 + idx) * 8) * k
-            y = (100 - t * 64) * k
-            s = (10 + 9 * min(1.0, t * 2)) * k
-            a = int(235 * (1 - t) ** 0.7)
-            _heart(d, x, y, s, (255, 118, 160, a), (255, 255, 255, min(210, a)))
         for idx in range(pose.zzz):
             t = (p + idx / max(1, pose.zzz)) % 1.0
             x = (252 + t * 24 + math.sin(t * 4) * 5) * k
@@ -297,12 +291,6 @@ class Renderer:
                     a = int(80 * (1 - t) + 20)
                     d.ellipse([xx - 2.5 * k, yy - 6 * k, xx + 2.5 * k, yy + 2 * k],
                               fill=(255, 255, 255, a))
-        for idx in range(pose.stars):
-            ang = pose.phase + idx * 2.1
-            x = (170 + math.cos(ang) * 88) * k
-            y = (80 + math.sin(ang) * 14) * k
-            _star(d, x, y, 6.5 * k, (255, 224, 120, 235))
-
     def _draw_ground_shadow(self, canvas: Image.Image, k: float, y_offset: float) -> None:
         layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
@@ -398,7 +386,19 @@ class Renderer:
         self._compose_bitmap = None
 
     def set_action_interval(self, seconds: float) -> None:
-        self.actions.IDLE_SECONDS = max(20.0, min(200.0, float(seconds)))
+        self._action_interval = max(20.0, min(200.0, float(seconds)))
+        self.actions.IDLE_SECONDS = (self._action_interval
+                                     if self._auto_action_enabled else 1e9)
+
+    def set_auto_action(self, enabled: bool) -> None:
+        """设计稿「自动动作」：关闭后只保留原地眨眼，不再自动播放额外动作。"""
+        self._auto_action_enabled = bool(enabled)
+        self.actions.IDLE_SECONDS = (self._action_interval
+                                     if self._auto_action_enabled else 1e9)
+
+    def set_show_bubbles(self, enabled: bool) -> None:
+        self.show_bubbles = bool(enabled)
+        self._compose_bitmap = None
 
     def set_action_ranges(self, categories) -> None:
         self.actions.set_action_ranges(categories)
@@ -433,52 +433,80 @@ class Renderer:
         return lines[:4]
 
     def _render_speech(self, text: str) -> Image.Image:
+        """Design pet bubble (pet-bubble.html / desktop.html).
+
+        White card + 2px primary border + 20px radius, a centred down tail
+        that keeps the outline, and centred dark-blue copy (theme token).  ``bubble_scale``
+        still scales every metric; the wrap/line logic is unchanged.
+        """
         cw, ch = W * SS, BUBBLE_H * SS
         bs = self.bubble_scale
-        f = font(max(6, round(18 * bs * SS)))
+        f = font(max(6, round(14 * bs * SS)))
         max_text_w = max(70 * SS, min((W - 28) * SS, (BUBBLE_LIMIT - 44) * bs * SS))
         lines = self._wrap(text, f, max_text_w)[:4]
-        line_h = 25 * bs * SS
-        pad_x = 19 * bs * SS
-        pad_y = 13 * bs * SS
+        line_h = 23 * bs * SS
+        pad_x = 20 * bs * SS
+        pad_y = 15 * bs * SS
         text_w = max([f.getlength(l) for l in lines] or [40])
         bw = min((W - 16) * SS, BUBBLE_LIMIT * bs * SS,
                  max(150 * bs * SS, text_w + pad_x * 2))
-        bh = min(BUBBLE_H * SS - 24 * SS, len(lines) * line_h + pad_y * 2)
+        bh = max(54 * bs * SS,
+                 min(BUBBLE_H * SS - 24 * SS,
+                     len(lines) * line_h + pad_y * 2))
         bx = (cw - bw) / 2
         tail_h = 13 * bs * SS
+        tail_half = 14.14 * bs * SS
         base_y = BUBBLE_H * SS - tail_h - 5 * SS
         by = base_y - bh
+        cx = cw / 2
+        radius = 20 * bs * SS
+        border = _rgba(_LIGHT.PET_BUBBLE_BORDER)
+        fill = _rgba(_LIGHT.PET_BUBBLE)
+        edge_w = max(1, round(2 * bs * SS))
 
         shadow = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
         sd = ImageDraw.Draw(shadow)
-        sd.rounded_rectangle([bx, by + 4 * SS, bx + bw, by + bh + 4 * SS], radius=20 * bs * SS,
-                             fill=(8, 24, 52, 90))
-        sd.polygon([(cw / 2 - 13 * bs * SS, by + bh + 2 * SS), (cw / 2 + 13 * bs * SS, by + bh + 2 * SS),
-                    (cw / 2, by + bh + tail_h + 6 * SS)], fill=(8, 24, 52, 90))
-        shadow = shadow.filter(ImageFilter.GaussianBlur(5 * SS))
+        shade = (8, 24, 52, 110)
+        offset = 6 * SS
+        sd.rounded_rectangle([bx, by + offset, bx + bw, by + bh + offset],
+                             radius=radius, fill=shade)
+        sd.polygon([(cx - tail_half, by + bh + offset),
+                    (cx + tail_half, by + bh + offset),
+                    (cx, by + bh + tail_h + offset)],
+                   fill=shade)
+        shadow = shadow.filter(
+            ImageFilter.GaussianBlur(max(2, round(7 * bs * SS))))
 
         img = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
         img.alpha_composite(shadow)
         d = ImageDraw.Draw(img)
-        d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=20 * bs * SS,
-                            fill=(255, 255, 255, 246), outline=(126, 198, 255, 255), width=max(1, round(3 * bs)))
-        d.polygon([(cw / 2 - 14 * bs * SS, by + bh - 2 * SS), (cw / 2 + 14 * bs * SS, by + bh - 2 * SS),
-                   (cw / 2, by + bh + tail_h)], fill=(255, 255, 255, 246))
-        d.line([(cw / 2 - 14 * bs * SS, by + bh), (cw / 2, by + bh + tail_h)], fill=(126, 198, 255, 255), width=2)
-        d.line([(cw / 2 + 14 * bs * SS, by + bh), (cw / 2, by + bh + tail_h)], fill=(126, 198, 255, 255), width=2)
-        d.rounded_rectangle([bx + 5 * SS, by + 5 * SS, bx + bw - 5 * SS, by + bh - 5 * SS],
-                            radius=16 * bs * SS, outline=(196, 232, 255, 90), width=2)
-        y = by + max(0, (bh - len(lines) * line_h) / 2 + 2 * SS)
+        d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=radius,
+                            fill=fill, outline=border, width=edge_w)
+        # Design inset ring: inset 0 0 0 2px rgba(196,232,255,.78).
+        inset = max(2.0, 4.5 * bs * SS)
+        d.rounded_rectangle(
+            [bx + inset, by + inset, bx + bw - inset, by + bh - inset],
+            radius=max(2.0, radius - inset),
+            outline=_rgba(_LIGHT.ACCENT_SOFT, 210),
+            width=max(1, round(1.6 * bs * SS)))
+        # Tail: white diamond masks the card border, then only the two lower
+        # edges are stroked so the outline stays continuous.
+        d.polygon([(cx - tail_half, by + bh), (cx + tail_half, by + bh),
+                   (cx, by + bh + tail_h), (cx, by + bh - tail_h)], fill=fill)
+        d.line([(cx - tail_half, by + bh), (cx, by + bh + tail_h),
+                (cx + tail_half, by + bh)], fill=border, width=edge_w,
+               joint="curve")
+        text_fill = _rgba(_LIGHT.PET_BUBBLE_TEXT)
+        y = by + max(0, (bh - len(lines) * line_h) / 2 + 1 * SS * bs)
         for line in lines:
             lw = f.getlength(line)
-            d.text(((cw - lw) / 2, y), line, font=f, fill=(22, 44, 84, 255))
+            d.text(((cw - lw) / 2, y), line, font=f, fill=text_fill)
             y += line_h
         return img
 
     def compose(self, state: str, t: float, speech_text: str | None = None,
                 facing: int | None = None, meme: Image.Image | None = None,
-                meme_key: tuple = ()) -> Bitmap:
+                meme_key: tuple = (), draw_speech: bool = True) -> Bitmap:
         self._last_base_state = state
         render_state = state
         # Static sprite fallback was removed: the current PC look is the
@@ -497,9 +525,11 @@ class Renderer:
         idx = int(t / dur) % n
         pose = self._pose_for(render_state, idx, n)
         tick = int(time.time() * 12)
-        key = (render_state, action, int(action_t * 12), speech_text, tick, meme_key)
+        key = (render_state, action, int(action_t * 12), speech_text, tick,
+               meme_key, bool(draw_speech))
         if key == self._compose_key and self._compose_bitmap is not None:
             return self._compose_bitmap
+        self.last_speech_rect = None
         w, h = self.size
         img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         pet_img = None
@@ -525,10 +555,29 @@ class Renderer:
             x = (w - target_w) // 2
             y = round(TOP_H * self.scale) + round((H - 60) * self.scale) - target_h
             img.alpha_composite(fallback, (x, y))
-        if speech_text:
+        if speech_text and self.show_bubbles:
             sp = self.speech(speech_text)
             if sp is not None:
-                img.alpha_composite(sp.image, (0, round(TOP_H * self.scale) - sp.height))
+                # 气泡尾巴对齐宠物可见头顶，而不是透明画布边界。宠物素材顶部
+                # 有约 50–80 逻辑像素的透明留白；按素材边界放气泡会留下一条
+                # 很宽的空白（设计稿里尾巴几乎贴着头顶）。
+                pet_origin = round(TOP_H * self.scale)
+                visible_top = pet_origin
+                if pet_img is not None:
+                    try:
+                        alpha = pet_img.getchannel("A")
+                        bbox = alpha.getbbox()
+                        if bbox:
+                            visible_top = pet_origin + int(bbox[1])
+                    except Exception:
+                        pass
+                gap = max(1, round(3 * self.scale))
+                # speech 位图最底 1px 是尾巴尖；把尾巴尖放到可见头顶上方 gap 处。
+                speech_y = max(0, visible_top - gap - sp.height + 1)
+                self.last_speech_rect = (0, int(speech_y),
+                                         int(sp.width), int(sp.height))
+                if draw_speech:
+                    img.alpha_composite(sp.image, (0, speech_y))
         if meme is not None:
             self._paste_meme(img, meme)
         bitmap = self._to_bitmap(img)
@@ -574,7 +623,7 @@ class Renderer:
     def icon(self) -> Image.Image:
         if self._icon is not None:
             return self._icon
-        path = system_atlas_dir() / "图标" / "icon.png"
+        path = system_atlas_dir() / "全图标库" / "图标" / "icon.png"
         img = Image.open(path).convert("RGBA")
         self._icon = img.resize((256, 256), Image.LANCZOS)
         return self._icon
