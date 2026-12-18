@@ -92,9 +92,8 @@ MeloTTS 是 [myshell-ai/MeloTTS](https://github.com/myshell-ai/MeloTTS)（MIT）
 <部署目录>\start_melotts.bat
 ```
 
-脚本会依次查找 `..\BigFatFish_v2.0\tools\melotts_server.py`、
-`..\BigFatFish\tools\melotts_server.py`、`..\..\DSH\BigFatFish\tools\melotts_server.py`
-作为服务脚本，并以 CPU 模式监听 `http://127.0.0.1:50123`。
+脚本会使用程序目录里的 `tools\melotts_server.py` 作为服务脚本，并以 CPU 模式监听
+`http://127.0.0.1:50123`。
 
 也可以直接运行：
 

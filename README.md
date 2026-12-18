@@ -129,7 +129,7 @@ tools/               构建与工具脚本
 > 启动时使用普通用户权限，不会请求 Windows 管理员权限。
 
 1. **首次启动请双击 `启动大肥鱼.bat`**：启动器通过相对路径启动 `BigFatFish.exe`；
-   - 启动器只放在程序根目录（`BigFatFish`）；
+   - 启动器只放在程序根目录（`BigFatFish_v2.0`）；
 2. 桌面上出现大肥鱼，右下角出现常驻悬浮宠物图标（任务栏通知区域上方）。
 3. **右键点大肥鱼**：聊天、设置、喂食、摸摸、小游戏、显示/隐藏、退出。
 4. **双击大肥鱼**（或悬浮宠物图标）：打开聊天窗口。
@@ -269,7 +269,7 @@ action/
 - 不写 `action.json` 时默认 12fps、循环、作为待机动作；
 - 新增、替换或删除动作后，重启大肥鱼生效；
 - 设置页「动作范围」和右键动作菜单直接显示 `action` 下的文件夹原名；例如文件夹叫「其他」，界面就显示「其他」，不会替换成「其他动作」。新增分类文件夹后会自动显示其名称。
-- 转帧工具位于 `E:\Program\大肥鱼 BigFatFish\Webm转帧工具`：`启动转帧工具.bat` 会请求管理员权限（UAC），并运行同目录的 `WebMToPNG.exe`；可以把 WebM，或「WebP 精灵表 + 同名 JSON」，自动转成连续 PNG 帧和 action.json；启动器会自动把当前 `action` 目录作为转换目标；
+- 2.0 源码仓库自带转帧工具 `tools\webm_frames_tool.py`：可以把 WebM，或「WebP 精灵表 + 同名 JSON」，自动转成连续 PNG 帧和 action.json，也支持把 PNG 动作文件夹反向输出 WebM 或 WebP+JSON；
 - 本目录只属于 PC 端。
 
 ## 聊天记录
@@ -630,7 +630,7 @@ GPU 未勾选时使用 CPU 后端；当前发布包未内置 CPU 运行库，缺
 
 - 0.5B 很轻快但容易「复读」；1.5B/3B 的中文对话明显更自然。
 - 加载时会在后台启动 `llama-server`，第一次加载通常几秒到几十秒；设置页会显示进度。
-- 加载失败请看 `BigFatFish\logs\llama-server.log` 的最后几十行。
+- 加载失败请看 `logs\llama-server.log` 的最后几十行。
 - 设置 →「模型服务」→「下载模型」：勾选模型后点「开始下载」，弹窗保持打开，下载进度显示在对应模型行下边框（绿色进度条）；模型下载使用 ModelScope 魔搭直链。
 - 模型越大越吃内存；8GB 内存建议 1.5B 以内，16GB 可尝试 3B 的 Q4。
 
@@ -810,7 +810,7 @@ MeloTTS 服务不可用时会自动回退到 Piper，不会卡住聊天。
 - Key：你的 API Key
 
 点「保存」再点「测试连接」。勾选「允许联网」，并把对话引擎设为「自动」或「在线 API」。
-Key 只保存在本机 `BigFatFish\data\config.json`，不会上传；如果公用电脑，请使用后清空。
+Key 只保存在本机 `data\config.json`，不会上传；如果公用电脑，请使用后清空。
 
 ## 手机关联（关联模式）
 
@@ -845,7 +845,7 @@ Key 只保存在本机 `BigFatFish\data\config.json`，不会上传；如果公�
 
 ## 数据与隐私
 
-- 从 v1.8.6 起，配置、数值、聊天记录和白名单统一在 `BigFatFish\data\`，模型和日志在程序目录对应子文件夹，TTS 缓存在 `CosyVoice2TTS\cache\tts`：
+- 配置、数值、聊天记录和白名单统一在 `data\`，模型和日志在程序目录对应子文件夹，TTS 缓存在 `CosyVoice2TTS\cache\tts`：
   - `data\config.json` 设置与提醒（含已关联手机列表 `link.devices`，设备令牌只存哈希）
   - `data\stats.json` 养成数值
   - `data\chat_history.json` 聊天记录（最多 200 条）
@@ -1028,6 +1028,6 @@ E:\Program\PetProgram\FunASRsound
 
 ## Code signing policy
 
-BigFatFish 的 Windows 官方发布版正在申请通过 SignPath Foundation 进行代码签名。签名范围、人员角色、构建与审核流程、隐私政策及当前状态见 [CODE_SIGNING.md](CODE_SIGNING.md)。
+大肥鱼 PC 2.0 的 Windows 官方发布版正在申请通过 SignPath Foundation 进行代码签名。签名范围、人员角色、构建与审核流程、隐私政策及当前状态见 [CODE_SIGNING.md](CODE_SIGNING.md)。
 
 Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
