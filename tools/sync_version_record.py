@@ -3,7 +3,7 @@ r"""Ensure the release note exists for a PC release.
 Version notes stay in the shared BigFatFish art folder even though the 2.0
 program folder is otherwise self-contained:
 
-    E:\Program\大肥鱼 BigFatFish\版本记录\PC发布说明-v<version>.txt
+    E:\Program\PetProgram\版本记录\PC发布说明-v<version>.txt
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import argparse
 import re
 from pathlib import Path
 
-VERSION_DIR = Path(r"E:\Program\大肥鱼 BigFatFish\版本记录")
+VERSION_DIR = Path(r"E:\Program\PetProgram\版本记录")
 NOTE_PREFIX = "PC发布说明-"
 
 

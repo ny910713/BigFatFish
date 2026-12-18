@@ -40,5 +40,5 @@ E:\Program\PetProgram\BigFatFish_v2.0
 
 绿色版不写入注册表；配置、聊天记录、模型和日志保存在解压后的程序目录内。
 程序缓存统一保存在 `E:\Program\PetProgram\Cache`（可用 `BLUEFISH_CACHE_DIR` 覆盖）。
-版本记录（`PC发布说明-v…`、`An发布说明-v…`）存放在 `E:\Program\大肥鱼 BigFatFish\版本记录`。
+版本记录（`PC发布说明-v…`、`An发布说明-v…`）存放在 `E:\Program\PetProgram\版本记录`。
 除上述缓存和版本记录固定路径外，2.0 不读取旧版程序目录。

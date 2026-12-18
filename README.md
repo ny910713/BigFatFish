@@ -33,7 +33,7 @@
 - v2.0 正式程序入口：`E:\Program\PetProgram\BigFatFish_v2.0\启动大肥鱼.bat`
 - v2.0 是独立程序：运行数据、缓存、日志、模型、设计参考和工具都在程序目录内，
   **不读取旧版/1.x 程序目录或旧工作区缓存**；发布说明统一写入共享的
-  `E:\Program\大肥鱼 BigFatFish\版本记录\`。
+  `E:\Program\PetProgram\版本记录\`。
 - 程序内主要数据位置：`data\`（配置/白名单/聊天记录）、`cache\`（截图学习、图标缓存、
   生图输出等；也可用 `BLUEFISH_CACHE_DIR` 指定）、`logs\`、`models\`、`SysAtlas\`、
   `.webview2\`、`design\UI\`（设计参考）、`tools\`（开发和转换工具）。
@@ -553,7 +553,7 @@ Windows 的音频会话只在程序**正在播放声音**时才存在：
 ## 发布说明
 
 PC 2.0 的发布说明固定生成在
-`E:\Program\大肥鱼 BigFatFish\版本记录\PC发布说明-v<版本号>.txt`，版本号取自
+`E:\Program\PetProgram\版本记录\PC发布说明-v<版本号>.txt`，版本号取自
 `app\paths.py` 的 `APP_VERSION`。`tools\bump_patch_version.py` 更新版本时以及
 `tools\sync_version_record.py` 检查时都会确保文件存在；不存在时会先创建占位说明，
 正式发布前需补全本版本的具体改动。
@@ -561,7 +561,7 @@ PC 2.0 的发布说明固定生成在
 Android 2.0 的发布说明使用同一目录下的 `An发布说明-v<Android版本号>.txt`，版本号取自
 Android 项目的 `android\VERSION.json`；两端的版本号分别维护，文件名前缀固定为
 `PC` / `An`。完整存放规则见
-`E:\Program\大肥鱼 BigFatFish\版本记录\README-存放约定.md`。
+`E:\Program\PetProgram\版本记录\README-存放约定.md`。
 
 ## 本地 GGUF 模型
 
