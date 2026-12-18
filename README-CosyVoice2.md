@@ -126,7 +126,7 @@ E:\Program\PetProgram\CosyVoice2TTS\cache\tts
 - 关闭 `start_cosyvoice2.bat` 窗口即停止 CosyVoice2。
 - 退出大肥鱼时，如果 CosyVoice2 由大肥鱼启动，会一并关闭。
 - 卸载时关闭服务，删除整个 `CosyVoice2TTS` 文件夹即可。
-- 删除后大肥鱼仍可使用 Piper / SAPI，不影响主程序启动。
+- 删除后大肥鱼仍可使用 Piper，不影响主程序启动。
 
 ## 常见问题
 

@@ -7,6 +7,7 @@ directly, so transparent pixels show the desktop instead of a white circle.
 from __future__ import annotations
 
 import time
+import tkinter as tk
 from pathlib import Path
 
 from PIL import Image
@@ -16,6 +17,7 @@ from .win32_api import LayeredWindow, virtual_screen, work_area
 
 WIN_SIZE = 44
 ICON_SIZE = 36
+TRAY_TOOLTIP_TEXT = "大肥鱼 · 蓝发鲸鱼娘\n双击显示宠物"
 
 
 class NativeFloatingTray:
@@ -36,11 +38,12 @@ class NativeFloatingTray:
         self._drag_origin = None
         self._drag_moved = False
         self._last_click_at = 0.0
+        self.tip = None
         self._x, self._y = self._initial_position()
         self._bitmap = self._load_bitmap(icon)
         self.win = LayeredWindow(
             WIN_SIZE, WIN_SIZE, self._x, self._y,
-            icon=None, tooltip="大肥鱼 · 蓝发鱼娘")
+            icon=None, tooltip="大肥鱼 · 蓝发鲸鱼娘")
         self.win.on_hit = self._hit
         self.win.on_mouse = self._on_mouse
         self.win.present(self._bitmap)
@@ -77,13 +80,65 @@ class NativeFloatingTray:
     def _hit(self, x: int, y: int) -> bool:
         return bool(self._bitmap.hit(x, y))
 
+    def _show_tooltip(self) -> None:
+        if self.tip is not None:
+            return
+        tip = None
+        try:
+            master = getattr(self.app, "root", None)
+            tip = tk.Toplevel(master) if master is not None else tk.Toplevel()
+            tip.overrideredirect(True)
+            tip.attributes("-topmost", True)
+            tk.Label(tip, text=TRAY_TOOLTIP_TEXT,
+                     bg="#fffdf5", fg="#16345c",
+                     font=("Microsoft YaHei UI", 9),
+                     padx=8, pady=4, justify="left").pack()
+            self.tip = tip
+            self._place_tooltip()
+        except Exception:
+            if tip is not None:
+                try:
+                    tip.destroy()
+                except Exception:
+                    pass
+            self.tip = None
+
+    def _place_tooltip(self) -> None:
+        if self.tip is None:
+            return
+        try:
+            self.tip.update_idletasks()
+            tw = self.tip.winfo_reqwidth()
+            th = self.tip.winfo_reqheight()
+            sx, sy, sw, sh = virtual_screen()
+            x = self._x + (WIN_SIZE - tw) // 2
+            y = self._y - th - 8
+            if y < sy:
+                y = self._y + WIN_SIZE + 8
+            x = max(sx, min(int(x), sx + sw - tw))
+            y = max(sy, min(int(y), sy + sh - th))
+            self.tip.geometry(f"+{int(x)}+{int(y)}")
+        except Exception:
+            pass
+
+    def _hide_tooltip(self) -> None:
+        tip = self.tip
+        self.tip = None
+        if tip is not None:
+            try:
+                tip.destroy()
+            except Exception:
+                pass
+
     def _on_mouse(self, kind: str, sx: int, sy: int) -> None:
         if kind == "down":
+            self._hide_tooltip()
             self._drag_origin = (sx, sy, self._x, self._y)
             self._drag_moved = False
             return
         if kind == "move":
             if self._drag_origin is None:
+                self._show_tooltip()
                 return
             ox, oy, wx, wy = self._drag_origin
             dx, dy = sx - ox, sy - oy
@@ -94,6 +149,9 @@ class NativeFloatingTray:
             if (nx, ny) != (self._x, self._y):
                 self._x, self._y = nx, ny
                 self.win.move(nx, ny)
+            return
+        if kind == "leave":
+            self._hide_tooltip()
             return
         if kind != "up":
             return
@@ -124,6 +182,7 @@ class NativeFloatingTray:
             self._last_click_at = now
 
     def place(self) -> None:
+        self._hide_tooltip()
         self._x, self._y = self._initial_position()
         self.win.move(self._x, self._y)
 
@@ -137,6 +196,7 @@ class NativeFloatingTray:
         return None
 
     def close(self) -> None:
+        self._hide_tooltip()
         try:
             self.win.close()
         except Exception:

@@ -3,7 +3,7 @@
 MeloTTS 是 [myshell-ai/MeloTTS](https://github.com/myshell-ai/MeloTTS)（MIT）的
 本地语音合成引擎。大肥鱼把它作为**独立本地服务**运行（默认端口 `50123`），
 主程序只通过 HTTP 调用，不导入 torch / melo，因此没装 MeloTTS 时其他语音
-后端（默认语音 / Piper / CosyVoice2）完全不受影响。
+后端（Piper / CosyVoice2）完全不受影响。
 
 - 中文·女声（`ZH_FEMALE`）：使用 MeloTTS 中文模型，支持中英混读
 - 英文·女声（`EN_FEMALE`）：使用 MeloTTS 英文模型（`EN-US` 音色）
@@ -151,14 +151,14 @@ MeloTTS 是 [myshell-ai/MeloTTS](https://github.com/myshell-ai/MeloTTS)（MIT）
 ### 回退策略
 
 与 CosyVoice2 相同：当 `voice.backend == "melotts"` 但服务未就绪/未连接时，
-自动回退到 Piper（可用时），否则回退 SAPI。实际合成失败时也会改用 Piper 代读，
+自动回退到 Piper（可用时）。实际合成失败时也会改用 Piper 代读，
 并在界面显示提示（如「MeloTTS 服务不可用，已用 Piper 代读」）。
 
 ## 常见问题
 
 **Q：启动后一直显示「加载中」，界面没有声音？**
 首次启动需要下载约 200 MB 模型（中文模型先加载，英文模型首次选英文音色时加载）。
-查看 `cache\melotts_server.log` 或本地服务日志；加载期间语音会自动回退 Piper/SAPI。
+查看 `cache\melotts_server.log` 或本地服务日志；加载期间语音会自动回退 Piper。
 若网络无法访问 `hf-mirror.com`，可设置环境变量 `HF_ENDPOINT=https://huggingface.co`
 后重启服务。
 
