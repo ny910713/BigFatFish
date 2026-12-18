@@ -1,0 +1,920 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>截图解析 框选确认</title>
+<meta name="viewport" content="width=1440,height=900">
+<meta name="dsh-design" content="desktop">
+<style>
+:root {
+  --bg: #F5F7FB;
+  --bg-elevated: #EDF2F9;
+  --card: #FFFFFF;
+  --card-soft: #F8FAFD;
+  --text: #0F172A;
+  --muted: #55657D;
+  --line: #E2E8F0;
+  --line-strong: #CBD5E1;
+  --primary: #2457F5;
+  --primary-hover: #1D46C8;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #EDF2FF;
+  --accent: #0F8F8E;
+  --accent-soft: #E7F6F4;
+  --danger: #D64545;
+  --danger-soft: #FEF2F2;
+  --warning: #B7791F;
+  --success: #16876B;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-lg: 16px;
+  --font-sans: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --veil: rgba(7, 13, 25, 0.62);
+  --select-line: #3F73FF;
+  --select-inner: rgba(255, 255, 255, 0.92);
+  --focus-outline: #7EA8FF;
+  --overlay-card-shadow: 0 22px 64px rgba(3, 8, 18, 0.32), 0 2px 8px rgba(3, 8, 18, 0.18);
+  --overlay-chip-bg: rgba(8, 14, 25, 0.74);
+  --overlay-chip-border: rgba(255, 255, 255, 0.15);
+  --overlay-chip-text: #F4F8FF;
+  --overlay-chip-muted: rgba(240, 247, 255, 0.72);
+  --cursor-ink: #FFFFFF;
+  --cursor-shadow: rgba(0, 0, 0, 0.58);
+  --button-shadow: rgba(16, 24, 40, 0.16);
+
+  --wall: #DDE8F3;
+  --wall-soft: #F2F7FC;
+  --wall-glow: rgba(255, 255, 255, 0.82);
+  --wall-glow-2: rgba(86, 138, 205, 0.14);
+  --wall-dot: rgba(84, 116, 156, 0.22);
+  --window-border: #CDD9E8;
+  --window-shadow: 0 30px 72px rgba(58, 86, 124, 0.20), 0 3px 12px rgba(58, 86, 124, 0.10);
+  --chrome: #F1F5FA;
+  --chrome-line: #DFE7F1;
+  --paper: #FCFDFE;
+  --paper-soft: #F4F7FA;
+  --report-ink: #182334;
+  --report-muted: #55657D;
+  --report-rule: #DFE6EF;
+  --report-grid: rgba(178, 194, 213, 0.42);
+  --report-accent: #A84D2B;
+  --report-accent-soft: #F9ECE5;
+  --report-bar: #8CA7C5;
+  --report-peak-glow: rgba(168, 77, 43, 0.22);
+  --toast-bg: #0F172A;
+  --toast-ink: #FFFFFF;
+  --toast-shadow: 0 12px 34px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme="dark"] {
+  --bg: #0B1220;
+  --bg-elevated: #101A2B;
+  --card: #111B2E;
+  --card-soft: #162338;
+  --text: #E8EEF8;
+  --muted: #94A3B8;
+  --line: #243247;
+  --line-strong: #33465F;
+  --primary: #6B8FFF;
+  --primary-hover: #5B7EEC;
+  --primary-ink: #081022;
+  --primary-soft: #1A2B52;
+  --accent: #2DD4BF;
+  --accent-soft: #123B39;
+  --danger: #F87171;
+  --danger-soft: #371D22;
+  --warning: #E2B45E;
+  --success: #34D399;
+
+  --veil: rgba(1, 5, 13, 0.68);
+  --select-line: #A7C0FF;
+  --select-inner: rgba(10, 19, 34, 0.9);
+  --focus-outline: #A7C0FF;
+  --overlay-card-shadow: 0 22px 64px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --overlay-chip-bg: rgba(3, 8, 17, 0.82);
+  --overlay-chip-border: rgba(213, 228, 255, 0.18);
+  --overlay-chip-text: #F4F8FF;
+  --overlay-chip-muted: rgba(229, 240, 255, 0.72);
+  --cursor-ink: #FFFFFF;
+  --cursor-shadow: rgba(0, 0, 0, 0.7);
+  --button-shadow: rgba(0, 0, 0, 0.34);
+
+  --wall: #091321;
+  --wall-soft: #101D30;
+  --wall-glow: rgba(48, 87, 140, 0.24);
+  --wall-glow-2: rgba(32, 89, 150, 0.16);
+  --wall-dot: rgba(142, 168, 203, 0.12);
+  --window-border: #26364B;
+  --window-shadow: 0 32px 84px rgba(0, 0, 0, 0.48), 0 3px 14px rgba(0, 0, 0, 0.30);
+  --chrome: #111D2D;
+  --chrome-line: #25364B;
+  --paper: #101A28;
+  --paper-soft: #172536;
+  --report-ink: #E5EEFA;
+  --report-muted: #94A3B8;
+  --report-rule: #2A3A4E;
+  --report-grid: rgba(131, 160, 197, 0.20);
+  --report-accent: #F1A27A;
+  --report-accent-soft: #3A2A23;
+  --report-bar: #6F91B8;
+  --report-peak-glow: rgba(241, 162, 122, 0.20);
+  --toast-bg: #E8EEF8;
+  --toast-ink: #0B1220;
+  --toast-shadow: 0 12px 34px rgba(0, 0, 0, 0.4);
+}
+
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; }
+body {
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+[hidden] { display: none !important; }
+svg { display: block; }
+
+.stage {
+  position: relative;
+  width: 100%;
+  max-width: 1440px;
+  height: 900px;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--wall);
+  user-select: none;
+}
+.wallpaper {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(900px 620px at 78% 10%, var(--wall-glow-2), transparent 68%),
+    linear-gradient(135deg, var(--wall) 0%, var(--wall-soft) 52%, var(--wall) 100%);
+}
+.wallpaper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--wall-dot) 0.8px, transparent 0.8px);
+  background-size: 25px 25px;
+  opacity: 0.62;
+}
+.wallpaper::after {
+  content: "";
+  position: absolute;
+  right: -190px;
+  top: -250px;
+  width: 730px;
+  height: 730px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 38%, var(--wall-glow), transparent 67%);
+  opacity: 0.92;
+}
+
+.report-window {
+  position: absolute;
+  left: 80px;
+  right: 80px;
+  top: 48px;
+  height: 764px;
+  overflow: hidden;
+  border: 1px solid var(--window-border);
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--window-shadow);
+}
+.browser-chrome {
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--chrome-line);
+  background: var(--chrome);
+  color: var(--report-ink);
+}
+.site { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.site-mark {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--report-ink);
+  color: var(--paper);
+  font: 700 12px/1 Georgia, serif;
+}
+.address {
+  flex: 0 1 454px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--paper-soft);
+  color: var(--report-muted);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.address svg { width: 12px; height: 12px; flex: none; opacity: 0.8; }
+.browser-tag {
+  margin-left: auto;
+  padding: 3px 9px;
+  border: 1px solid var(--report-rule);
+  border-radius: 999px;
+  color: var(--report-muted);
+  font: 11px/1.4 var(--font-mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.report {
+  height: calc(100% - 42px);
+  display: flex;
+  flex-direction: column;
+  padding: 28px 48px 24px;
+  background: var(--paper);
+  color: var(--report-ink);
+}
+.report-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  color: var(--report-muted);
+  font: 11px/1.2 var(--font-mono);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+.report-topline .topic { color: var(--report-accent); font-weight: 700; }
+.report-topline .samples { letter-spacing: 0.03em; }
+.report h1 {
+  margin: 13px 0 6px;
+  color: var(--report-ink);
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.dek {
+  margin: 0 0 22px;
+  color: var(--report-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.report-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 704px minmax(0, 1fr);
+  column-gap: 46px;
+}
+.chart-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px 14px;
+  overflow: hidden;
+  border: 1px solid var(--report-rule);
+  border-radius: 16px;
+  background: var(--paper-soft);
+}
+.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.panel-head h2,
+.findings h2 {
+  margin: 0;
+  color: var(--report-ink);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+.panel-head p { margin: 4px 0 0; color: var(--report-muted); font-size: 11px; line-height: 1.45; }
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  color: var(--report-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.legend i { width: 18px; height: 2px; border-radius: 999px; background: var(--report-accent); }
+.chart-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 12px; }
+.plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--report-rule);
+  background-image: repeating-linear-gradient(to top, var(--report-grid) 0, var(--report-grid) 1px, transparent 1px, transparent 25%);
+}
+.bar-col {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.bar {
+  width: min(46px, 100%);
+  height: var(--h);
+  min-height: 4px;
+  border-radius: 10px 10px 2px 2px;
+  background: var(--report-bar);
+  opacity: 0.86;
+}
+.bar-col.is-peak .bar {
+  background: var(--report-accent);
+  opacity: 1;
+  box-shadow: 0 0 0 5px var(--report-peak-glow);
+}
+.peak-tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--h) + 8px);
+  transform: translateX(-50%);
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--report-accent-soft);
+  color: var(--report-accent);
+  font: 600 11px/1.3 var(--font-mono);
+  white-space: nowrap;
+}
+.x-labels {
+  display: flex;
+  gap: 18px;
+  padding: 10px 12px 0;
+  color: var(--report-muted);
+  font: 11px/1.2 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.x-labels span { flex: 1; min-width: 0; text-align: center; }
+.chart-foot {
+  margin: 9px 0 0;
+  color: var(--report-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.findings { min-height: 0; display: flex; flex-direction: column; }
+.findings-list { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 16px 0 0; padding: 0; list-style: none; }
+.finding {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 8px;
+  padding: 15px 0;
+  border-top: 1px solid var(--report-rule);
+}
+.finding:last-child { border-bottom: 1px solid var(--report-rule); }
+.finding-num {
+  padding-top: 3px;
+  color: var(--report-accent);
+  font: 600 11px/1.3 var(--font-mono);
+  letter-spacing: 0.04em;
+}
+.finding h3 {
+  margin: 0 0 5px;
+  color: var(--report-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+.finding p { margin: 0; color: var(--report-muted); font-size: 12px; line-height: 1.65; }
+
+.capture {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+.veil { position: absolute; inset: 0; z-index: 1; background: var(--veil); pointer-events: none; }
+.capture.is-selecting .veil { opacity: 0; }
+
+.capture-card,
+.action-bar {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 588px;
+  min-height: 76px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--overlay-card-shadow);
+}
+.capture-card { pointer-events: none; }
+.capture.is-selecting .capture-card { opacity: 0; visibility: hidden; }
+.capture-icon,
+.bar-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.capture-icon svg { width: 22px; height: 22px; }
+.capture-copy { flex: 1; min-width: 0; }
+.capture-kicker {
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+}
+.capture-title {
+  margin-top: 2px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+.exit-key {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.exit-key:hover { background: var(--card-soft); color: var(--text); }
+.exit-key:active, .btn:active { transform: scale(0.97); }
+.exit-key:focus-visible, .btn:focus-visible {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 2px;
+}
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--card-soft);
+  color: var(--muted);
+  font: 11px/1 var(--font-mono);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.cursor-mark {
+  position: absolute;
+  left: 710px;
+  top: 452px;
+  z-index: 4;
+  width: 32px;
+  height: 32px;
+  color: var(--cursor-ink);
+  opacity: 0.92;
+  filter: drop-shadow(0 2px 3px var(--cursor-shadow));
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.cursor-mark svg { width: 100%; height: 100%; }
+.capture.is-selecting .cursor-mark { opacity: 0; }
+
+.selection {
+  position: absolute;
+  z-index: 2;
+  border: 2px solid var(--select-line);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--select-inner), 0 0 0 9999px var(--veil);
+  pointer-events: none;
+}
+
+.action-bar {
+  top: auto;
+  left: auto;
+  transform: none;
+  width: max-content;
+  min-height: 64px;
+  padding: 8px 10px 8px 12px;
+  gap: 10px;
+}
+.bar-icon { width: 34px; height: 34px; border-radius: 9px; }
+.bar-icon svg { width: 17px; height: 17px; }
+.bar-copy { display: flex; flex-direction: column; gap: 1px; margin-right: 4px; line-height: 1.22; }
+.bar-kicker { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; }
+.bar-size {
+  color: var(--text);
+  font: 600 13px/1.3 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.bar-divider { width: 1px; height: 28px; margin: 0 2px; background: var(--line); flex: none; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.btn kbd { height: 20px; min-width: 22px; padding: 0 5px; border-color: currentColor; background: transparent; color: inherit; opacity: 0.62; font-size: 11px; }
+.btn-ghost { border-color: var(--line); color: var(--text); }
+.btn-ghost:hover { background: var(--card-soft); color: var(--text); }
+.btn-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-ink);
+  box-shadow: 0 1px 2px var(--button-shadow);
+}
+.btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.btn-primary kbd { opacity: 1; }
+
+.privacy-note {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  z-index: 5;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--overlay-chip-border);
+  border-radius: 999px;
+  background: var(--overlay-chip-bg);
+  color: var(--overlay-chip-muted);
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.privacy-note svg { width: 12px; height: 12px; flex: none; color: var(--overlay-chip-text); }
+.capture.is-selecting .privacy-note { left: 24px; transform: none; }
+
+.status-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 66px;
+  z-index: 60;
+  max-width: 720px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--toast-bg);
+  color: var(--toast-ink);
+  box-shadow: var(--toast-shadow);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.status-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body data-initial="selected">
+<div class="stage" id="stage">
+  <div class="wallpaper" aria-hidden="true"></div>
+
+  <main class="report-window" aria-label="北辰研究院季度用户洞察报告">
+    <header class="browser-chrome" aria-hidden="true">
+      <div class="site"><span class="site-mark">N</span><span>北辰研究院</span></div>
+      <div class="address">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/></svg>
+        <span>insight.northstar.local/report/q3-night-attention</span>
+      </div>
+      <div class="browser-tag">2025 Q3</div>
+    </header>
+
+    <article class="report">
+      <div class="report-topline">
+        <span class="topic">CONSUMER INSIGHT / Q3 2025</span>
+        <span class="samples">有效样本 12,480 位夜间活跃用户</span>
+      </div>
+      <h1>年轻人的夜晚，<br>正在变成新的消费时段</h1>
+      <p class="dek">基于 12,480 条夜间活跃记录的内容偏好与回访观察</p>
+
+      <div class="report-body">
+        <section class="chart-panel" aria-labelledby="chart-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="chart-title">夜间活跃分布</h2>
+              <p>19:00 至 02:00 / 周均活跃占比</p>
+            </div>
+            <div class="legend"><i></i><span>峰值时段</span></div>
+          </div>
+          <div class="chart-stage">
+            <div class="plot" role="img" aria-label="夜间活跃分布柱状图，22:00 达到峰值 18.7%">
+              <div class="bar-col" style="--h:23%"><div class="bar"></div></div>
+              <div class="bar-col" style="--h:31%"><div class="bar"></div></div>
+              <div class="bar-col" style="--h:54%"><div class="bar"></div></div>
+              <div class="bar-col" style="--h:77%"><div class="bar"></div></div>
+              <div class="bar-col is-peak" style="--h:94%"><div class="bar"></div><span class="peak-tag">18.7%</span></div>
+              <div class="bar-col" style="--h:70%"><div class="bar"></div></div>
+              <div class="bar-col" style="--h:42%"><div class="bar"></div></div>
+              <div class="bar-col" style="--h:19%"><div class="bar"></div></div>
+            </div>
+            <div class="x-labels" aria-hidden="true">
+              <span>19:00</span><span>20:00</span><span>21:00</span><span>22:00</span>
+              <span>23:00</span><span>00:00</span><span>01:00</span><span>02:00</span>
+            </div>
+          </div>
+          <p class="chart-foot">22:00 至 23:00 的活跃度，是晚间均值的 2.1 倍</p>
+        </section>
+
+        <aside class="findings" aria-labelledby="findings-title">
+          <h2 id="findings-title">三个关键发现</h2>
+          <ol class="findings-list">
+            <li class="finding">
+              <span class="finding-num">01</span>
+              <div>
+                <h3>22:00 后，互动才真正开始</h3>
+                <p>评论与收藏占全天的 31.4%，高于白天的 14.2%。</p>
+              </div>
+            </li>
+            <li class="finding">
+              <span class="finding-num">02</span>
+              <div>
+                <h3>轻量记录带来更高回访</h3>
+                <p>连续记录 3 天的用户，7 日留存提升 11.6 个百分点。</p>
+              </div>
+            </li>
+            <li class="finding">
+              <span class="finding-num">03</span>
+              <div>
+                <h3>回看旧笔记成为固定习惯</h3>
+                <p>42% 的用户每周至少回看一次过往记录。</p>
+              </div>
+            </li>
+          </ol>
+        </aside>
+      </div>
+    </article>
+  </main>
+
+  <div class="capture" id="capture" role="dialog" aria-label="截图解析" aria-modal="true">
+    <div class="veil" aria-hidden="true"></div>
+
+    <div class="capture-card" id="captureCard">
+      <span class="capture-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/>
+          <path d="M8 12h8"/>
+        </svg>
+      </span>
+      <div class="capture-copy">
+        <div class="capture-kicker">截图解析</div>
+        <div class="capture-title">拖动鼠标，框选要解析的画面</div>
+      </div>
+      <button class="exit-key" type="button" data-action="exit" aria-label="退出截图解析">
+        <kbd>Esc</kbd><span>退出</span>
+      </button>
+    </div>
+
+    <div class="action-bar" id="actionBar" role="dialog" aria-label="确认截图选区" hidden>
+      <span class="bar-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/>
+          <path d="M8 12h8"/>
+        </svg>
+      </span>
+      <div class="bar-copy">
+        <span class="bar-kicker">截图解析 · 已框选</span>
+        <span class="bar-size" id="sizeLabel">1216 × 568</span>
+      </div>
+      <span class="bar-divider" aria-hidden="true"></span>
+      <button class="btn btn-ghost" type="button" data-action="cancel">
+        <span>取消</span><kbd>Esc</kbd>
+      </button>
+      <button class="btn btn-primary" type="button" data-action="confirm">
+        <span>确认截图</span><kbd>Enter</kbd>
+      </button>
+    </div>
+
+    <div class="cursor-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+        <path d="M16 3v10M16 19v10M3 16h10M19 16h10"/>
+        <circle cx="16" cy="16" r="3.4" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+
+    <div class="selection" id="selection" hidden></div>
+
+    <div class="privacy-note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3 5 6v5c0 4.5 2.9 8.1 7 10 4.1-1.9 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>
+      </svg>
+      <span>截图仅用于本次解析，不保存、不上传</span>
+    </div>
+  </div>
+
+  <div class="status-toast" id="statusToast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(() => {
+  const W = 1440;
+  const H = 900;
+  const stage = document.getElementById('stage');
+  const capture = document.getElementById('capture');
+  const selection = document.getElementById('selection');
+  const actionBar = document.getElementById('actionBar');
+  const sizeLabel = document.getElementById('sizeLabel');
+  const toast = document.getElementById('statusToast');
+  const INITIAL_SELECTION = { x: 112, y: 277, w: 1216, h: 528 };
+
+  let drag = null;
+  let hasSelection = false;
+  let toastTimer = 0;
+
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const pad = (value) => String(value).padStart(2, '0');
+
+  function point(event) {
+    const rect = stage.getBoundingClientRect();
+    return {
+      x: clamp((event.clientX - rect.left) * W / rect.width, 0, W),
+      y: clamp((event.clientY - rect.top) * H / rect.height, 0, H)
+    };
+  }
+
+  function boxFrom(a, b) {
+    const x = Math.min(a.x, b.x);
+    const y = Math.min(a.y, b.y);
+    return { x, y, w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+  }
+
+  function paintSelection(box) {
+    selection.style.left = box.x + 'px';
+    selection.style.top = box.y + 'px';
+    selection.style.width = box.w + 'px';
+    selection.style.height = box.h + 'px';
+    sizeLabel.textContent = `${Math.round(box.w)} × ${Math.round(box.h)}`;
+  }
+
+  function placeActionBar(box) {
+    const gap = 12;
+    // Place the bar outside, just below the selection and flush to its right edge.
+    actionBar.style.left = 'auto';
+    actionBar.style.right = (W - box.x - box.w) + 'px';
+    actionBar.style.top = (box.y + box.h + gap) + 'px';
+    actionBar.style.bottom = 'auto';
+  }
+
+  function showToast(message) {
+    window.clearTimeout(toastTimer);
+    toast.textContent = message;
+    toast.classList.add('is-visible');
+    toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 2600);
+  }
+
+  function readyState() {
+    drag = null;
+    hasSelection = false;
+    capture.classList.remove('is-selecting');
+    selection.hidden = true;
+    actionBar.hidden = true;
+    document.body.dataset.state = 'ready';
+  }
+
+  function selectingState(box) {
+    hasSelection = true;
+    capture.classList.add('is-selecting');
+    selection.hidden = false;
+    paintSelection(box);
+    actionBar.hidden = false;
+    document.body.dataset.state = 'selected';
+    placeActionBar(box);
+  }
+
+  function dismiss(message) {
+    capture.hidden = true;
+    document.body.dataset.state = 'dismissed';
+    showToast(message);
+  }
+
+  function dismissSelection(message) {
+    if (!hasSelection) return;
+    dismiss(message);
+  }
+
+  function dragStart(event) {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    if (event.target.closest('[data-action]')) return;
+    const p = point(event);
+    drag = { start: p, pointerId: event.pointerId, moved: false };
+    actionBar.hidden = true;
+    selection.hidden = true;
+    hasSelection = false;
+    capture.classList.remove('is-selecting');
+    try { capture.setPointerCapture(event.pointerId); } catch (_) {}
+  }
+
+  function dragMove(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const now = point(event);
+    const box = boxFrom(drag.start, now);
+    if (!drag.moved && (box.w < 4 || box.h < 4)) return;
+    drag.moved = true;
+    capture.classList.add('is-selecting');
+    selection.hidden = false;
+    paintSelection(box);
+    drag.box = box;
+    event.preventDefault();
+  }
+
+  function dragEnd(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    try { capture.releasePointerCapture(event.pointerId); } catch (_) {}
+    const box = drag.box;
+    drag = null;
+    if (!box || box.w < 20 || box.h < 20) {
+      readyState();
+      if (box) showToast('选区太小，请重新拖动框选');
+      return;
+    }
+    selectingState({
+      x: Math.round(box.x), y: Math.round(box.y),
+      w: Math.round(box.w), h: Math.round(box.h)
+    });
+  }
+
+  capture.addEventListener('pointerdown', dragStart);
+  window.addEventListener('pointermove', dragMove, { passive: false });
+  window.addEventListener('pointerup', dragEnd);
+  window.addEventListener('pointercancel', (event) => {
+    if (drag && event.pointerId === drag.pointerId) readyState();
+  });
+
+  capture.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-action]')?.dataset.action;
+    if (action === 'exit' || action === 'cancel') {
+      dismiss(action === 'cancel' ? '已取消截图' : '已退出截图解析');
+    } else if (action === 'confirm' && hasSelection) {
+      const text = sizeLabel.textContent;
+      dismiss('已确认选区 ' + text + '，大肥鱼正在解析');
+    }
+  });
+
+  window.addEventListener('keydown', (event) => {
+    if (capture.hidden) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      dismiss(hasSelection ? '已取消截图' : '已退出截图解析');
+    } else if (event.key === 'Enter' && hasSelection) {
+      event.preventDefault();
+      dismiss('已确认选区 ' + sizeLabel.textContent + '，大肥鱼正在解析');
+    }
+  });
+
+  if (document.body.dataset.initial === 'selected') {
+    selectingState(INITIAL_SELECTION);
+  } else {
+    readyState();
+  }
+})();
+</script>
+</body>
+</html>

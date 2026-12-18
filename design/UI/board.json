@@ -122,6 +122,22 @@
                        "page":  "desktop"
                    },
                    {
+                       "id":  "screenshot-ready",
+                       "title":  "截图解析 准备截图",
+                       "file":  "screenshot-ready.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "desktop"
+                   },
+                   {
+                       "id":  "screenshot-selection",
+                       "title":  "截图解析 框选确认",
+                       "file":  "screenshot-selection.html",
+                       "width":  1440,
+                       "height":  900,
+                       "page":  "desktop"
+                   },
+                   {
                        "id":  "settings-overview",
                        "title":  "宠物状态",
                        "file":  "settings-overview.html",
@@ -617,6 +633,8 @@
     "chat",
     "chat-parse",
     "chat-pdf",
+    "screenshot-ready",
+    "screenshot-selection",
     "settings-overview",
     "settings-reminder",
     "settings-reminder-fixed",
