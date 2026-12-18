@@ -53,7 +53,7 @@ def pc_version() -> str:
 def sync_version_record() -> None:
     version = pc_version()
     sync = ROOT / "tools" / "sync_version_record.py"
-    notes = Path(r"E:\Program\大肥鱼 BigFatFish\版本记录") / f"发布说明-v{version}.txt"
+    notes = Path(r"E:\Program\大肥鱼 BigFatFish\版本记录") / f"PC发布说明-v{version}.txt"
     cmd = [sys.executable, str(sync), "--version", version]
     if notes.is_file():
         cmd.extend(["--notes", str(notes)])

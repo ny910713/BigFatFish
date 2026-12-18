@@ -32,7 +32,8 @@
   （`BigFatFish.exe` + `_internal` + `runtime` + `vendor` + `SysAtlas` + 源码与工具）
 - v2.0 正式程序入口：`E:\Program\PetProgram\BigFatFish_v2.0\启动大肥鱼.bat`
 - v2.0 是独立程序：运行数据、缓存、日志、模型、设计参考和工具都在程序目录内，
-  **不读取旧版/1.x 程序目录、旧工作区缓存或外部版本记录**。
+  **不读取旧版/1.x 程序目录或旧工作区缓存**；发布说明统一写入共享的
+  `E:\Program\大肥鱼 BigFatFish\版本记录\`。
 - 程序内主要数据位置：`data\`（配置/白名单/聊天记录）、`cache\`（截图学习、图标缓存、
   生图输出等；也可用 `BLUEFISH_CACHE_DIR` 指定）、`logs\`、`models\`、`SysAtlas\`、
   `.webview2\`、`design\UI\`（设计参考）、`tools\`（开发和转换工具）。
@@ -546,12 +547,21 @@ Windows 的音频会话只在程序**正在播放声音**时才存在：
 - 指定版本发布示例：`build_release.ps1 -Version 2.0.0`；
 - 只想查看下一个版本号、不修改文件时运行：
   `python tools\bump_patch_version.py --dry-run`
-- 2.0 构建不读取也不校验外部旧版版本记录；版本号由 `tools\bump_patch_version.py` 更新。
+- 版本号由 `tools\bump_patch_version.py` 更新；PC 发布说明按下面「发布说明」的规则
+  生成到共享版本记录目录。
 
 ## 发布说明
 
-PC 打包不再读取旧版目录中的发布说明。2.0 的版本信息和说明随 2.0 项目维护，
-构建脚本只依赖当前程序目录内的源码、设计参考和工具。
+PC 2.0 的发布说明固定生成在
+`E:\Program\大肥鱼 BigFatFish\版本记录\PC发布说明-v<版本号>.txt`，版本号取自
+`app\paths.py` 的 `APP_VERSION`。`tools\bump_patch_version.py` 更新版本时以及
+`tools\sync_version_record.py` 检查时都会确保文件存在；不存在时会先创建占位说明，
+正式发布前需补全本版本的具体改动。
+
+Android 2.0 的发布说明使用同一目录下的 `An发布说明-v<Android版本号>.txt`，版本号取自
+Android 项目的 `android\VERSION.json`；两端的版本号分别维护，文件名前缀固定为
+`PC` / `An`。完整存放规则见
+`E:\Program\大肥鱼 BigFatFish\版本记录\README-存放约定.md`。
 
 ## 本地 GGUF 模型
 

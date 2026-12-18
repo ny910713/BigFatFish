@@ -10,6 +10,8 @@ import argparse
 import re
 from pathlib import Path
 
+from sync_version_record import ensure_release_note
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -71,6 +73,10 @@ def main() -> int:
     text = re.sub(r"(StringStruct\('FileVersion', ')[^']+(')", rf"\g<1>{new}.0\g<2>", text)
     text = re.sub(r"(StringStruct\('ProductVersion', ')[^']+(')", rf"\g<1>{new}.0\g<2>", text)
     write_text(path, text)
+
+    # Ensure the platform-specific release-note file exists as soon as the
+    # version changes; the real release text is still filled in before release.
+    ensure_release_note(new)
 
     print("next: rebuild the PC release")
     return 0
