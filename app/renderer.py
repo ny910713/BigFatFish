@@ -16,6 +16,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 from .action_player import ActionFrames
+from .config import SCALE_MIN
 from .paths import (action_dir, meme_dir, system_action_dir, system_atlas_dir,
                     system_static_dir)
 from .theme_light import LightTheme
@@ -130,7 +131,7 @@ SPRITES = {
 
 class Renderer:
     def __init__(self, scale: float = 1.0) -> None:
-        self.scale = max(0.3, min(1.8, float(scale)))
+        self.scale = max(SCALE_MIN, min(1.8, float(scale)))
         self._sprite_cache: dict[tuple[str, int, float], Image.Image] = {}
         self._frame_cache: dict[tuple[str, int, float], list[Bitmap]] = {}
         self._compose_key: tuple | None = None
@@ -160,7 +161,7 @@ class Renderer:
         return (round(W * self.scale), round(H * self.scale))
 
     def set_scale(self, scale: float) -> None:
-        scale = max(0.3, min(1.8, float(scale)))
+        scale = max(SCALE_MIN, min(1.8, float(scale)))
         if abs(scale - self.scale) < 0.001:
             return
         self.scale = scale

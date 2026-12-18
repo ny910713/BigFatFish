@@ -12,7 +12,8 @@ from .brain import EMOTION_DURATION, EMOTION_LABELS
 from . import computer_control, program_icons
 from . import model_catalog
 from .persona import default_persona_text
-from .config import SCALE_BASE, SCALE_MAX_PCT, SCALE_MIN_PCT, SPEAK_INTERVALS
+from .config import (SCALE_BASE, SCALE_MAX, SCALE_MAX_PCT, SCALE_MIN,
+                     SCALE_MIN_PCT, SPEAK_INTERVALS, normalize_quiet_minute)
 from .paths import APP_TITLE, APP_VERSION, cache_root, icon_path, system_atlas_dir
 from .webview_assets import inject_canonical_assets
 
@@ -699,7 +700,7 @@ class WebSettingsWindow:
             "#localModeSwitch":
                 str(cfg.get("chat.engine", "auto")) in ("local", "auto"),
         }
-        scale = max(0.35, min(1.05, float(cfg.get("appearance.scale", SCALE_BASE))))
+        scale = max(SCALE_MIN, min(SCALE_MAX, float(cfg.get("appearance.scale", SCALE_BASE))))
         scale_pct = max(SCALE_MIN_PCT, min(SCALE_MAX_PCT,
                                            int(round(scale / SCALE_BASE * 100 / 5)) * 5))
         memory_pct = int(cfg.get("appearance.bubble_scale", 1.0) * 100)
@@ -741,9 +742,11 @@ class WebSettingsWindow:
                 cfg.get("voice.piper_voice", "huayan-medium") or "huayan-medium"),
             "#melottsVoiceSelect": self.app.voice.melotts_voice(),
             "#quietStartHour": f"{int(cfg.get('proactive.quiet_start', 1)):02d}",
-            "#quietStartMinute": f"{int(cfg.get('proactive.quiet_start_minute', 0)):02d}",
+            "#quietStartMinute": str(normalize_quiet_minute(
+                cfg.get("proactive.quiet_start_minute", 0))),
             "#quietEndHour": f"{int(cfg.get('proactive.quiet_end', 8)):02d}",
-            "#quietEndMinute": f"{int(cfg.get('proactive.quiet_end_minute', 0)):02d}",
+            "#quietEndMinute": str(normalize_quiet_minute(
+                cfg.get("proactive.quiet_end_minute", 0))),
         })
         self._send_state(controls)
         self._send({"type": "version", "version": f"v{APP_VERSION}"})
@@ -2655,7 +2658,10 @@ class WebSettingsWindow:
                        "quietStartMinute": "proactive.quiet_start_minute",
                        "quietEndMinute": "proactive.quiet_end_minute"}[ident]
                 try:
-                    app.cfg.set(key, int(value))
+                    new_value = int(value)
+                    if ident in ("quietStartMinute", "quietEndMinute"):
+                        new_value = normalize_quiet_minute(new_value)
+                    app.cfg.set(key, new_value)
                     app.cfg.save()
                     if key.startswith("proactive."):
                         self._send_proactive_state()

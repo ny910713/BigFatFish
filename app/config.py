@@ -17,8 +17,19 @@ from .paths import json_dir
 # 旧配置只补新键并保留全部既有设置，迁移是无损的。
 CONFIG_VERSION = 7
 SCALE_BASE = 0.70
-SCALE_MIN_PCT = 50
+SCALE_MIN_PCT = 30
 SCALE_MAX_PCT = 150
+SCALE_MIN = SCALE_BASE * SCALE_MIN_PCT / 100.0
+SCALE_MAX = SCALE_BASE * SCALE_MAX_PCT / 100.0
+
+
+def normalize_quiet_minute(value: Any) -> int:
+    """Map a minute value to the 10-minute, 0-60 quiet-time selector grid."""
+    try:
+        minute = max(0, min(60, int(value)))
+    except (TypeError, ValueError):
+        return 0
+    return min(60, ((minute + 5) // 10) * 10)
 
 # Maximum text-processing budgets. Keep these in one place so the chat,
 # LLM, document reader and history archive stay in sync.

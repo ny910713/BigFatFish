@@ -13,6 +13,7 @@ import random
 import time
 from typing import Any
 
+from .config import normalize_quiet_minute
 from .paths import json_dir
 
 
@@ -136,17 +137,13 @@ class ProactiveChat:
 
     @property
     def quiet_start_minute(self) -> int:
-        try:
-            return max(0, min(59, int(self.cfg.get("proactive.quiet_start_minute", 0))))
-        except (TypeError, ValueError):
-            return 0
+        return normalize_quiet_minute(
+            self.cfg.get("proactive.quiet_start_minute", 0))
 
     @property
     def quiet_end_minute(self) -> int:
-        try:
-            return max(0, min(59, int(self.cfg.get("proactive.quiet_end_minute", 0))))
-        except (TypeError, ValueError):
-            return 0
+        return normalize_quiet_minute(
+            self.cfg.get("proactive.quiet_end_minute", 0))
 
     # ------------------------------------------------------------------- state
     def hit_chance(self) -> float:

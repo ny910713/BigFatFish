@@ -31,6 +31,9 @@ from .config import (
     CHAT_HISTORY_MESSAGES,
     DOCUMENT_MAX_CHARS,
     MAX_INPUT_CHARS,
+    SCALE_BASE,
+    SCALE_MAX,
+    SCALE_MIN,
 )
 from .llm import LLMService
 from .local_services import LocalServiceManager
@@ -189,8 +192,9 @@ class PetApp:
         except Exception:
             pass
         self.dpi = win32_api.dpi_scale()
-        self.user_scale = clamp(float(self.cfg.get("appearance.scale", 0.70)), 0.35, 1.05)
-        eff = clamp(self.user_scale * self.dpi, 0.30, 1.8)
+        self.user_scale = clamp(
+            float(self.cfg.get("appearance.scale", SCALE_BASE)), SCALE_MIN, SCALE_MAX)
+        eff = clamp(self.user_scale * self.dpi, SCALE_MIN, 1.8)
         self.renderer = Renderer(eff)
         self.renderer.set_bubble_scale(float(self.cfg.get("appearance.bubble_scale", 1.0)))
         self.renderer.set_action_interval(float(self.cfg.get("behavior.action_interval", 60.0)))
@@ -2471,7 +2475,7 @@ class PetApp:
         self.refresh_backend_status()
 
     def set_scale(self, value: float) -> None:
-        value = clamp(float(value), 0.35, 1.05)
+        value = clamp(float(value), SCALE_MIN, SCALE_MAX)
         self._scale_pending = value
         self.cfg.set("appearance.scale", round(value, 2))
         self.cfg.save()
@@ -2484,11 +2488,11 @@ class PetApp:
 
     def _apply_scale(self) -> None:
         self._scale_job = None
-        value = clamp(float(self._scale_pending), 0.35, 1.05)
+        value = clamp(float(self._scale_pending), SCALE_MIN, SCALE_MAX)
         self.user_scale = value
         self.cfg.set("appearance.scale", round(value, 2))
         self.cfg.save()
-        eff = clamp(value * self.dpi, 0.30, 1.8)
+        eff = clamp(value * self.dpi, SCALE_MIN, 1.8)
         self.renderer.set_scale(eff)
         self.brain.set_scale(eff)
         self.win.move(int(self.brain.pos.x), int(self.brain.pos.y))
