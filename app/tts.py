@@ -483,6 +483,341 @@ def _scale_pcm(frames: bytes, sampwidth: int, volume: float) -> bytes:
         return frames
 
 
+# ---------------------------------------------------------------------------
+# Continuous PCM output
+#
+# ``winsound.PlaySound`` only accepts one buffer at a time.  Calling it for
+# every sentence makes the playback device stop/restart at every boundary and
+# adds the polling/file-switch delay between pieces.  Piper, MeloTTS and
+# CosyVoice2 already synthesize the next piece in the background; these small
+# winmm helpers let that background work feed one persistent output stream.
+# ---------------------------------------------------------------------------
+
+_WAVE_FORMAT_PCM = 1
+_WAVE_MAPPER = 0xFFFFFFFF
+_WHDR_DONE = 0x00000001
+_WAVE_MAX_QUEUED_BLOCKS = 8
+_WINMM_API = None
+_WINMM_PROBED = False
+
+
+class _WaveOutUnavailable(RuntimeError):
+    """The waveOut API/WAV format cannot be used; caller may fall back."""
+
+
+class _WaveFormatEx(ctypes.Structure):
+    _pack_ = 1
+    _fields_ = [
+        ("wFormatTag", wintypes.WORD),
+        ("nChannels", wintypes.WORD),
+        ("nSamplesPerSec", wintypes.DWORD),
+        ("nAvgBytesPerSec", wintypes.DWORD),
+        ("nBlockAlign", wintypes.WORD),
+        ("wBitsPerSample", wintypes.WORD),
+        ("cbSize", wintypes.WORD),
+    ]
+
+
+class _WaveHdr(ctypes.Structure):
+    _fields_ = [
+        ("lpData", ctypes.c_void_p),
+        ("dwBufferLength", wintypes.DWORD),
+        ("dwBytesRecorded", wintypes.DWORD),
+        ("dwUser", ctypes.c_size_t),
+        ("dwFlags", wintypes.DWORD),
+        ("dwLoops", wintypes.DWORD),
+        ("lpNext", ctypes.c_void_p),
+        ("reserved", ctypes.c_size_t),
+    ]
+
+
+def _winmm_api():
+    """Load winmm once.  Return None when no playback device is available."""
+    global _WINMM_API, _WINMM_PROBED
+    if _WINMM_PROBED:
+        return _WINMM_API
+    _WINMM_PROBED = True
+    try:
+        api = ctypes.WinDLL("winmm")
+        api.waveOutGetNumDevs.restype = wintypes.UINT
+        api.waveOutOpen.argtypes = [
+            ctypes.POINTER(ctypes.c_void_p), wintypes.UINT,
+            ctypes.POINTER(_WaveFormatEx), ctypes.c_void_p,
+            ctypes.c_void_p, wintypes.UINT,
+        ]
+        api.waveOutOpen.restype = wintypes.UINT
+        for name in ("waveOutWrite", "waveOutPrepareHeader",
+                     "waveOutUnprepareHeader", "waveOutReset", "waveOutClose"):
+            fn = getattr(api, name)
+            fn.restype = wintypes.UINT
+        for name in ("waveOutWrite", "waveOutPrepareHeader",
+                     "waveOutUnprepareHeader"):
+            getattr(api, name).argtypes = [
+                ctypes.c_void_p, ctypes.POINTER(_WaveHdr), wintypes.UINT,
+            ]
+        api.waveOutReset.argtypes = [ctypes.c_void_p]
+        api.waveOutClose.argtypes = [ctypes.c_void_p]
+        _WINMM_API = api if int(api.waveOutGetNumDevs() or 0) > 0 else None
+    except Exception:
+        _WINMM_API = None
+    return _WINMM_API
+
+
+class _WaveOutPcmStream:
+    """Queue PCM16 buffers into a single waveOut device handle.
+
+    ``write_wav`` only queues a block; playback continues while the caller
+    synthesizes/pulls the next piece.  ``finish`` waits for queued blocks and
+    ``close`` resets the handle when the user cancels an utterance.
+    """
+
+    def __init__(self, api=None) -> None:
+        self._api = api if api is not None else _winmm_api()
+        if self._api is None:
+            raise _WaveOutUnavailable("waveOut 无可用音频输出设备")
+        self._handle = ctypes.c_void_p()
+        self._opened = False
+        self._channels = 0
+        self._rate = 0
+        self._blocks: list[tuple[_WaveHdr, object, int]] = []
+
+    @staticmethod
+    def _decode_wav(data: bytes, volume: float):
+        try:
+            with wave.open(io.BytesIO(data), "rb") as src:
+                if src.getcomptype() != "NONE":
+                    raise ValueError("compressed WAV")
+                channels = int(src.getnchannels())
+                width = int(src.getsampwidth())
+                rate = int(src.getframerate())
+                frames = src.readframes(src.getnframes())
+        except Exception as exc:
+            raise _WaveOutUnavailable("无效的 WAV 音频") from exc
+        if width != 2 or channels not in (1, 2) or not (8000 <= rate <= 96000):
+            raise _WaveOutUnavailable("不支持的 WAV 音频格式")
+        if volume < 0.999:
+            frames = _scale_pcm(frames, width, volume)
+        return channels, rate, frames
+
+    def _open(self, channels: int, rate: int) -> None:
+        fmt = _WaveFormatEx()
+        fmt.wFormatTag = _WAVE_FORMAT_PCM
+        fmt.nChannels = channels
+        fmt.nSamplesPerSec = rate
+        fmt.nBlockAlign = channels * 2
+        fmt.nAvgBytesPerSec = rate * fmt.nBlockAlign
+        fmt.wBitsPerSample = 16
+        fmt.cbSize = 0
+        rc = int(self._api.waveOutOpen(
+            ctypes.byref(self._handle), _WAVE_MAPPER,
+            ctypes.byref(fmt), None, None, 0))
+        if rc != 0:
+            raise _WaveOutUnavailable(f"waveOutOpen 失败 ({rc})")
+        self._opened = True
+        self._channels = channels
+        self._rate = rate
+
+    def _reap(self) -> None:
+        if not self._opened:
+            return
+        remaining = []
+        for header, buf, size in self._blocks:
+            if header.dwFlags & _WHDR_DONE:
+                try:
+                    self._api.waveOutUnprepareHeader(
+                        self._handle, ctypes.byref(header), ctypes.sizeof(header))
+                except Exception:
+                    pass
+            else:
+                remaining.append((header, buf, size))
+        self._blocks = remaining
+
+    def _close_handle(self) -> None:
+        if not self._opened:
+            self._blocks = []
+            return
+        try:
+            self._api.waveOutReset(self._handle)
+        except Exception:
+            pass
+        deadline = time.monotonic() + 0.3
+        while self._blocks and time.monotonic() < deadline:
+            self._reap()
+            if self._blocks:
+                time.sleep(0.005)
+        for header, _buf, _size in self._blocks:
+            try:
+                self._api.waveOutUnprepareHeader(
+                    self._handle, ctypes.byref(header), ctypes.sizeof(header))
+            except Exception:
+                pass
+        self._blocks = []
+        try:
+            self._api.waveOutClose(self._handle)
+        except Exception:
+            pass
+        self._handle = ctypes.c_void_p()
+        self._opened = False
+
+    def _wait_done(self, stop_event: threading.Event,
+                   initial_seconds: float | None = None) -> bool:
+        """Wait for all currently queued blocks. True unless stopped/timed out."""
+        if not self._opened:
+            return True
+        if initial_seconds is None:
+            bytes_per_second = max(1, self._rate * self._channels * 2)
+            initial_seconds = sum(size for _, _, size in self._blocks) / bytes_per_second
+        deadline = time.monotonic() + max(2.0, initial_seconds + 5.0)
+        while self._blocks:
+            self._reap()
+            if not self._blocks:
+                return True
+            if stop_event.is_set():
+                return True
+            if time.monotonic() > deadline:
+                raise _WaveOutUnavailable("waveOut 播放超时")
+            time.sleep(0.005)
+        return True
+
+    def write_wav(self, wav: bytes, stop_event: threading.Event,
+                  volume: float) -> None:
+        if stop_event.is_set():
+            return
+        if volume <= 0.001:
+            return
+        channels, rate, frames = self._decode_wav(wav, volume)
+        if not frames:
+            return
+        if self._opened and (channels != self._channels or rate != self._rate):
+            # Different engine/format inside the same utterance: let queued
+            # audio finish, then reopen the device with the new format.
+            self._wait_done(stop_event)
+            self._close_handle()
+            if stop_event.is_set():
+                return
+        if not self._opened:
+            self._open(channels, rate)
+        while len(self._blocks) >= _WAVE_MAX_QUEUED_BLOCKS and not stop_event.is_set():
+            self._reap()
+            if len(self._blocks) >= _WAVE_MAX_QUEUED_BLOCKS:
+                time.sleep(0.005)
+        if stop_event.is_set():
+            return
+        buf = ctypes.create_string_buffer(frames, len(frames))
+        header = _WaveHdr()
+        header.lpData = ctypes.cast(buf, ctypes.c_void_p)
+        header.dwBufferLength = len(frames)
+        rc = int(self._api.waveOutPrepareHeader(
+            self._handle, ctypes.byref(header), ctypes.sizeof(header)))
+        if rc != 0:
+            raise _WaveOutUnavailable(f"waveOutPrepareHeader 失败 ({rc})")
+        rc = int(self._api.waveOutWrite(
+            self._handle, ctypes.byref(header), ctypes.sizeof(header)))
+        if rc != 0:
+            try:
+                self._api.waveOutUnprepareHeader(
+                    self._handle, ctypes.byref(header), ctypes.sizeof(header))
+            except Exception:
+                pass
+            raise _WaveOutUnavailable(f"waveOutWrite 失败 ({rc})")
+        self._blocks.append((header, buf, len(frames)))
+
+    def finish(self, stop_event: threading.Event) -> bool:
+        return self._wait_done(stop_event)
+
+    def close(self) -> None:
+        self._close_handle()
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
+
+
+class _SpeechAudioSession:
+    """One utterance's audio sink: continuous waveOut, winsound fallback.
+
+    If waveOut cannot be opened before any audio is submitted, fall back to the
+    previous per-piece ``winsound`` path.  After audio has actually started on
+    waveOut a device error is surfaced instead of replaying pieces.
+    """
+
+    def __init__(self, service: "VoiceService", volume: float) -> None:
+        self.service = service
+        self.volume = float(volume)
+        self._player: _WaveOutPcmStream | None = None
+        self._fallback = False
+        self._submitted = 0
+        self._closed = False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+        return False
+
+    def _ensure_player(self) -> bool:
+        if self._player is not None:
+            return True
+        try:
+            self._player = _WaveOutPcmStream()
+            return True
+        except _WaveOutUnavailable:
+            self._fallback = True
+            return False
+
+    def submit(self, wav: bytes, stop_event: threading.Event) -> bool:
+        if self._closed:
+            return False
+        if stop_event.is_set() or self.volume <= 0.001:
+            return True
+        if self._fallback:
+            return self.service._play_wav_bytes(wav, stop_event, self.volume)
+        if not self._ensure_player():
+            return self.service._play_wav_bytes(wav, stop_event, self.volume)
+        try:
+            self._player.write_wav(wav, stop_event, self.volume)
+            self._submitted += 1
+            return True
+        except _WaveOutUnavailable as exc:
+            had_audio = self._submitted > 0
+            self._player.close()
+            self._player = None
+            if had_audio:
+                self.service.error = f"连续音频输出失败：{exc}"
+                return False
+            # No audio reached the device yet: keep the old playback path.
+            self._fallback = True
+            return self.service._play_wav_bytes(wav, stop_event, self.volume)
+        except Exception as exc:  # noqa: BLE001
+            self.service.error = f"{type(exc).__name__}: {exc}"
+            self.close()
+            return False
+
+    def finish(self, stop_event: threading.Event) -> bool:
+        player, self._player = self._player, None
+        if player is None:
+            return True
+        try:
+            return player.finish(stop_event)
+        except _WaveOutUnavailable as exc:
+            self.service.error = f"连续音频输出失败：{exc}"
+            return False
+        except Exception as exc:  # noqa: BLE001
+            self.service.error = f"{type(exc).__name__}: {exc}"
+            return False
+        finally:
+            player.close()
+
+    def close(self) -> None:
+        self._closed = True
+        player, self._player = self._player, None
+        if player is not None:
+            player.close()
+
+
 def _clean_text(text: str) -> str:
     text = re.sub(r"```.*?```", " ", text or "", flags=re.S)
     text = re.sub(r"https?://\S+", " ", text)
@@ -1157,21 +1492,26 @@ class VoiceService:
                     pipe.put(("end", None))
 
             threading.Thread(target=produce, daemon=True).start()
-            while True:
-                if stop_event.is_set():
-                    return True
-                try:
-                    kind, payload = pipe.get(timeout=120)
-                except queue.Empty:
-                    self.error = "CosyVoice 合成超时"
-                    return False
-                if kind == "end":
-                    return True
-                if kind == "error":
-                    self.error = str(payload)
-                    return False
-                if not self._play_wav_bytes(payload, stop_event, volume):
-                    return False
+            with _SpeechAudioSession(self, volume) as session:
+                deadline = time.monotonic() + 120
+                while True:
+                    if stop_event.is_set():
+                        return True
+                    try:
+                        kind, payload = pipe.get(timeout=0.05)
+                    except queue.Empty:
+                        if time.monotonic() >= deadline:
+                            self.error = "CosyVoice 合成超时"
+                            return False
+                        continue
+                    deadline = time.monotonic() + 120
+                    if kind == "end":
+                        return session.finish(stop_event)
+                    if kind == "error":
+                        self.error = str(payload)
+                        return False
+                    if not session.submit(payload, stop_event):
+                        return False
         except Exception as exc:
             self.error = f"{type(exc).__name__}: {exc}"
             return False
@@ -1241,21 +1581,26 @@ class VoiceService:
             # This keeps sentence gaps small and works for the final
             # two-piece reply path as well as early streaming pieces.
             threading.Thread(target=produce, daemon=True).start()
-            while True:
-                if stop_event.is_set():
-                    return True
-                try:
-                    kind, payload = pipe.get(timeout=180)
-                except queue.Empty:
-                    self.error = "MeloTTS 合成超时"
-                    return False
-                if kind == "end":
-                    return True
-                if kind == "error":
-                    self.error = str(payload)
-                    return False
-                if not self._play_wav_bytes(payload, stop_event, volume):
-                    return False
+            with _SpeechAudioSession(self, volume) as session:
+                deadline = time.monotonic() + 180
+                while True:
+                    if stop_event.is_set():
+                        return True
+                    try:
+                        kind, payload = pipe.get(timeout=0.05)
+                    except queue.Empty:
+                        if time.monotonic() >= deadline:
+                            self.error = "MeloTTS 合成超时"
+                            return False
+                        continue
+                    deadline = time.monotonic() + 180
+                    if kind == "end":
+                        return session.finish(stop_event)
+                    if kind == "error":
+                        self.error = str(payload)
+                        return False
+                    if not session.submit(payload, stop_event):
+                        return False
         except MeloTTSError as exc:
             self.error = str(exc) or "MeloTTS 合成失败"
             return False
@@ -1295,21 +1640,26 @@ class VoiceService:
                     pipe.put(("end", None))
 
             threading.Thread(target=produce, daemon=True).start()
-            while True:
-                if stop_event.is_set():
-                    return True
-                try:
-                    kind, payload = pipe.get(timeout=180)
-                except queue.Empty:
-                    self.error = "Piper 合成超时"
-                    return False
-                if kind == "end":
-                    return True
-                if kind == "error":
-                    self.error = str(payload)
-                    return False
-                if not self._play_wav_bytes(payload, stop_event, volume):
-                    return False
+            with _SpeechAudioSession(self, volume) as session:
+                deadline = time.monotonic() + 180
+                while True:
+                    if stop_event.is_set():
+                        return True
+                    try:
+                        kind, payload = pipe.get(timeout=0.05)
+                    except queue.Empty:
+                        if time.monotonic() >= deadline:
+                            self.error = "Piper 合成超时"
+                            return False
+                        continue
+                    deadline = time.monotonic() + 180
+                    if kind == "end":
+                        return session.finish(stop_event)
+                    if kind == "error":
+                        self.error = str(payload)
+                        return False
+                    if not session.submit(payload, stop_event):
+                        return False
         except Exception as exc:  # noqa: BLE001
             self.error = f"{type(exc).__name__}: {exc}"
             return False
@@ -1375,7 +1725,7 @@ class VoiceService:
                 str(exe), "-m", str(model), "-c", str(config),
                 "-f", str(raw_wav),
                 "--length_scale", f"{length_scale:.3f}",
-                "--sentence_silence", "0.18",
+                "--sentence_silence", "0.10",
                 "--espeak_data", str(runtime / "espeak-ng-data"),
                 "--quiet",
             ]

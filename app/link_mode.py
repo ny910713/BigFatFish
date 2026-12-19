@@ -224,6 +224,18 @@ class _LinkHTTPHandler(BaseHTTPRequestHandler):
                 status, payload = self.service.tts_from_device(body, device_id, token)
                 self._json(status, payload)
                 return
+            if path == "/api/link/tts/stream":
+                body = self._read_json(MAX_BODY_BYTES)
+                device_id, token = self._device_credentials(body)
+                self._stream_tts(body, device_id, token)
+                return
+            if path == "/api/link/tts/cancel":
+                body = self._read_json(MAX_BODY_BYTES)
+                device_id, token = self._device_credentials(body)
+                status, payload = self.service.cancel_tts_stream(
+                    body, device_id, token)
+                self._json(status, payload)
+                return
             if path == "/api/link/vision":
                 body = self._read_json(MAX_LINK_VISION_BYTES)
                 device_id, token = self._device_credentials(body)
@@ -267,6 +279,109 @@ class _LinkHTTPHandler(BaseHTTPRequestHandler):
             token = auth[7:].strip()
         return device_id, token
 
+    def _stream_tts(self, body: dict, device_id: str, token: str) -> None:
+        """Stream one reply as chunked NDJSON events carrying PCM16 slices."""
+        status, spec = self.service.open_tts_stream(body, device_id, token)
+        if status != 200:
+            self._json(status, spec)
+            return
+        stream_id = str(spec["streamId"])
+        stop_event = spec["stop"]
+        iterator = None
+        started = False
+
+        def emit(event: dict) -> bool:
+            line = (json.dumps(event, ensure_ascii=False, separators=(",", ":"))
+                    + "\n").encode("utf-8")
+            try:
+                self.wfile.write(("%X\r\n" % len(line)).encode("ascii"))
+                self.wfile.write(line)
+                self.wfile.write(b"\r\n")
+                self.wfile.flush()
+                return True
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                stop_event.set()
+                return False
+
+        try:
+            iterator = self.service.iter_tts_stream_pcm(spec)
+            try:
+                sample_rate, first_pcm = next(iterator)
+            except StopIteration:
+                if stop_event.is_set():
+                    self._json(409, {"ok": False, "error": "tts_cancelled"})
+                else:
+                    self._json(502, {"ok": False, "error": "tts_failed",
+                                     "detail": "电脑端语音服务没有返回音频"})
+                return
+            except Exception as exc:  # noqa: BLE001
+                self.service.log_exception("tts stream", exc)
+                detail = str(exc or "语音合成失败").strip()[:400]
+                self._json(502, {"ok": False, "error": "tts_failed",
+                                 "detail": detail})
+                return
+
+            self.send_response(200)
+            self.send_header("Content-Type",
+                             "application/x-ndjson; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            started = True
+
+            def audio_event(seq: int, pcm: bytes) -> dict:
+                return {
+                    "type": "audio", "seq": seq,
+                    "pcm": base64.b64encode(pcm).decode("ascii"),
+                    "samples": len(pcm) // 2,
+                    "durationMs": round(len(pcm) / 2 / max(1, sample_rate) * 1000, 1),
+                }
+
+            if not emit({"type": "start", "streamId": stream_id,
+                         "engine": spec["engine"], "label": spec["label"],
+                         "format": "pcm_s16le", "sampleRate": sample_rate,
+                         "channels": 1, "seq": 0}):
+                return
+            seq = 1
+            if not emit(audio_event(seq, first_pcm)):
+                return
+            for next_rate, pcm in iterator:
+                if stop_event.is_set():
+                    break
+                if int(next_rate) != int(sample_rate):
+                    raise RuntimeError("音频流的采样率发生了变化")
+                seq += 1
+                if not emit(audio_event(seq, pcm)):
+                    return
+            emit({"type": "done", "seq": seq, "chunks": seq,
+                  "cancelled": bool(stop_event.is_set())})
+        except Exception as exc:  # noqa: BLE001
+            if not started:
+                self.service.log_exception("tts stream", exc)
+                detail = str(exc or "语音合成失败").strip()[:400]
+                self._json(502, {"ok": False, "error": "tts_failed",
+                                 "detail": detail})
+            else:
+                stop_event.set()
+                emit({"type": "error", "seq": seq if "seq" in locals() else 0,
+                      "error": "tts_failed",
+                      "detail": str(exc or "语音合成失败").strip()[:400]})
+        finally:
+            if iterator is not None:
+                try:
+                    iterator.close()
+                except Exception:
+                    pass
+            self.service.close_tts_stream(stream_id)
+            if started:
+                try:
+                    self.wfile.write(b"0\r\n\r\n")
+                    self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    pass
+
 
 class LinkService:
     """Lifecycle, pairing state and paired-device storage for link mode."""
@@ -288,6 +403,8 @@ class LinkService:
         self._devices: list[dict] = self._load_devices()
         self._bind_host = os.environ.get("BLUEFISH_LINK_BIND", "0.0.0.0").strip()
         self._host_override = os.environ.get("BLUEFISH_LINK_HOST", "").strip()
+        self._tts_streams_lock = threading.Lock()
+        self._tts_streams: dict[str, dict] = {}
 
     # --------------------------------------------------------------- helpers
     def _cfg(self):
@@ -482,12 +599,14 @@ class LinkService:
                 "engine": "cosyvoice",
                 "label": PC_TTS_LABELS["pc_cosyvoice"],
                 "available": cosy_available,
+                "streaming": True,
             },
             {
                 "id": "pc_melotts",
                 "engine": "melotts",
                 "label": PC_TTS_LABELS["pc_melotts"],
                 "available": melo_available,
+                "streaming": True,
             },
         ]
         vision = {"available": False, "ready": False, "engine": "offline",
@@ -547,6 +666,14 @@ class LinkService:
                 "tts": {
                     "available": bool(cosy_available or melo_available),
                     "engines": tts_engines,
+                    "streaming": {
+                        "supported": True,
+                        "path": "/api/link/tts/stream",
+                        "cancelPath": "/api/link/tts/cancel",
+                        "transport": "http-chunked",
+                        "events": "application/x-ndjson",
+                        "audio": "pcm_s16le",
+                    },
                 },
                 "image": {
                     "available": image_available,
@@ -1089,7 +1216,7 @@ class LinkService:
         return None
 
     @staticmethod
-    def _wav_to_pcm16(wav_bytes: bytes) -> tuple[str, int]:
+    def _wav_to_pcm16_bytes(wav_bytes: bytes) -> tuple[bytes, int]:
         """Decode the mono/stereo PCM16 WAV returned by local TTS services."""
         try:
             with wave.open(io.BytesIO(wav_bytes), "rb") as stream:
@@ -1112,6 +1239,12 @@ class LinkService:
             frames = bytes(mono)
         if not frames:
             raise RuntimeError("电脑端语音服务没有返回音频")
+        return bytes(frames), rate
+
+    @staticmethod
+    def _wav_to_pcm16(wav_bytes: bytes) -> tuple[str, int]:
+        """Compatibility form used by the original whole-sentence endpoint."""
+        frames, rate = LinkService._wav_to_pcm16_bytes(wav_bytes)
         return base64.b64encode(frames).decode("ascii"), rate
 
     def tts_from_device(self, body: dict, device_id: str, token: str) -> tuple[int, dict]:
@@ -1176,6 +1309,142 @@ class LinkService:
             "channels": 1,
             "pcm": pcm,
         }
+
+    def open_tts_stream(self, body: dict, device_id: str,
+                        token: str) -> tuple[int, dict]:
+        """Validate a streaming TTS request and register its cancel token."""
+        denied = self._authenticated_remote(device_id, token)
+        if denied is not None:
+            return denied
+        engine = str(body.get("engine") or "").strip().lower()
+        if engine not in PC_TTS_LABELS:
+            return 400, {"ok": False, "error": "unsupported_tts_engine"}
+        text = str(body.get("text") or "").strip()
+        if not text:
+            return 400, {"ok": False, "error": "empty_text"}
+        text = text[:MAX_LINK_TEXT_CHARS]
+        try:
+            rate_offset = max(-10, min(10, int(body.get("rate") or 0)))
+        except (TypeError, ValueError):
+            rate_offset = 0
+        speed = max(0.6, min(1.6, 1.0 + rate_offset * 0.05))
+        voice = getattr(self.app, "voice", None)
+        if voice is None:
+            return 503, {"ok": False, "error": "service_unavailable",
+                         "detail": "电脑端语音服务尚未初始化"}
+        speaker = ""
+        voice_name = ""
+        try:
+            if engine == "pc_cosyvoice":
+                if not voice.cosyvoice_info:
+                    return 503, {"ok": False, "error": "service_unavailable",
+                                 "service": "cosyvoice",
+                                 "detail": "CosyVoice2 (PC端) 未开启或未就绪"}
+                speaker = str(self._cfg().get("voice.cosyvoice_speaker", "") or "")
+            else:
+                info = voice.melotts_info
+                if not info or info.get("error") or not info.get("ready"):
+                    return 503, {"ok": False, "error": "service_unavailable",
+                                 "service": "melotts",
+                                 "detail": "MeloTTS (PC端) 未开启或未就绪"}
+                from .melotts import normalize_voice
+                requested = str(body.get("voice") or "").strip()
+                voice_name = (normalize_voice(requested) if requested
+                              else voice.melotts_voice())
+        except Exception as exc:  # noqa: BLE001
+            self.log_exception("tts stream prepare", exc)
+            return 502, {"ok": False, "error": "tts_failed",
+                         "detail": str(exc or "语音合成失败").strip()[:400]}
+        stream_id = uuid.uuid4().hex
+        stop_event = threading.Event()
+        spec = {
+            "streamId": stream_id, "engine": engine,
+            "label": PC_TTS_LABELS[engine], "text": text, "speed": speed,
+            "speaker": speaker, "voice_name": voice_name,
+            "device_id": str(device_id), "stop": stop_event,
+            "created_at": time.time(),
+        }
+        now = time.time()
+        with self._tts_streams_lock:
+            for old_id, old in list(self._tts_streams.items()):
+                if now - float(old.get("created_at") or 0) > 600:
+                    old["stop"].set()
+                    self._tts_streams.pop(old_id, None)
+            self._tts_streams[stream_id] = spec
+        return 200, spec
+
+    def iter_tts_stream_pcm(self, spec: dict):
+        """Yield ``(sample_rate, pcm16_bytes)`` for one linked voice reply.
+
+        CosyVoice2 already streams WAV chunks from its local
+        ``/tts_stream``.  MeloTTS has a whole-WAV endpoint, so split its text
+        with the same first-short/later-grouped speech chunker used by PC
+        playback, then yield each synthesized piece as soon as it is ready.
+        """
+        stop_event = spec["stop"]
+        voice = getattr(self.app, "voice", None)
+        if voice is None:
+            raise RuntimeError("电脑端语音服务尚未初始化")
+        engine = spec["engine"]
+        if engine == "pc_cosyvoice":
+            from .cosyvoice import CosyVoiceError
+            client = voice.cosyvoice_client()
+            emitted = False
+            try:
+                for wav in client.stream_synthesize(
+                        spec["text"], speed=spec["speed"],
+                        speaker=spec["speaker"]):
+                    if stop_event.is_set():
+                        return
+                    pcm, rate = self._wav_to_pcm16_bytes(wav)
+                    emitted = True
+                    yield rate, pcm
+            except CosyVoiceError:
+                if emitted or stop_event.is_set():
+                    raise
+                # Older PC voice service has no /tts_stream: still return one
+                # valid audio chunk instead of failing the new endpoint.
+                wav = client.synthesize(
+                    spec["text"], speed=spec["speed"],
+                    speaker=spec["speaker"])
+                pcm, rate = self._wav_to_pcm16_bytes(wav)
+                yield rate, pcm
+            return
+
+        from .tts import StreamSpeechChunker
+        chunker = StreamSpeechChunker()
+        pieces = list(chunker.feed(spec["text"])) + list(chunker.flush())
+        client = voice.melotts_client()
+        for piece in pieces:
+            if stop_event.is_set():
+                return
+            wav = client.synthesize(
+                piece, speed=spec["speed"], voice=spec["voice_name"])
+            if stop_event.is_set():
+                return
+            pcm, rate = self._wav_to_pcm16_bytes(wav)
+            yield rate, pcm
+
+    def cancel_tts_stream(self, body: dict, device_id: str,
+                          token: str) -> tuple[int, dict]:
+        """Cancel an in-flight linked TTS stream owned by this device."""
+        denied = self._authenticated_remote(device_id, token)
+        if denied is not None:
+            return denied
+        stream_id = str(body.get("streamId") or body.get("id") or "").strip()
+        with self._tts_streams_lock:
+            spec = self._tts_streams.get(stream_id)
+        if spec is None or spec.get("device_id") != str(device_id):
+            return 404, {"ok": False, "error": "stream_not_found"}
+        spec["stop"].set()
+        return 200, {"ok": True, "streamId": stream_id, "cancelled": True}
+
+    def close_tts_stream(self, stream_id: str) -> None:
+        """Stop and forget a linked TTS stream after its HTTP handler exits."""
+        with self._tts_streams_lock:
+            spec = self._tts_streams.pop(stream_id, None)
+        if spec is not None:
+            spec["stop"].set()
 
     def asr_from_device(self, body: dict, device_id: str, token: str) -> tuple[int, dict]:
         """Recognize phone microphone PCM16 through the PC FunASR service."""

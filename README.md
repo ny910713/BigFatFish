@@ -15,6 +15,7 @@
 一位住在 PC 上的蓝发鲸鱼娘：深蓝长发、白色蕾丝头饰、鲸鱼围裙和一条蓝色鲸鱼尾巴。
 她会漂浮、眨眼、被拎起来甩、吃白米饭、陪你聊天，还能加载本地 `.gguf` 模型当大脑，或者接上在线 API。
 
+> **v2.1.0**：PC 连续播报优化：Piper / CosyVoice2 / MeloTTS 同一次回复的多个片段共用一个 waveOut PCM 输出队列，预取片段直接接续播放，不再逐片 `winsound` 启停等待；Piper 句间静音由 0.18 秒调整为 0.10 秒。关联语音新增 HTTP chunked 流式端点 `/api/link/tts/stream`（PCM16 分片、序号、取消），原 `/api/link/tts` 保持兼容。
 > **v2.0.10**：修复关联模式PC FunASR/自语音来回切换的麦克风忙碌与取消后不可重连；关联图片分析去除重复整段文案；手机关联对话“帮我画一张/帮我生成一张…”可调用PC ComfyUI自然生成表情包或图片（专用全图显示不裁切），ComfyUI开启时解析浮窗两行布局、首行按钮减半并居中。
 > **v2.0.9**：关联模式共享PC本地服务：移动端可按实际运行状态选择 CosyVoice2 (PC端)/MeloTTS (PC端) 与优先 FunASR 语音输入，ComfyUI (PC端) 可生成图片；配对成功后手机关联浮窗自动收起；修复PC已加载视觉模型但手机误报无手机视觉模型，关联图片分析改由PC视觉处理。
 > **v2.0.8**：PC 全部游戏页面按最新设计稿统一：文字层级与间距、猜拳/骰子重排、井字棋两行提示和扫雷图标适配。
@@ -546,10 +547,10 @@ Windows 的音频会话只在程序**正在播放声音**时才存在：
 ## 版本号规则
 
 - 版本号固定为三段：`主版本.次版本.修订号`；用户明确指定版本时优先使用指定值；
-- **v2.0.0 起，后续版本只顺延第三位**：`v2.0.0 -> v2.0.1 -> v2.0.2 …`；
-- 第三位修订号允许一位或多位数字，**不会自动进位**：
-  `v2.0.9 -> v2.0.10 -> v2.0.11`，而不是 `v2.1.0`；
-- 当前版本为 `v2.0.8`；
+- **v2.0.0 起，默认只顺延第三位**：`v2.0.0 -> v2.0.1 -> v2.0.2 …`；
+- 第三位修订号允许一位或多位数字，**默认不会自动进位**：
+  `v2.0.9 -> v2.0.10 -> v2.0.11`；用户明确指定版本时按指定值（本次为 `v2.1.0`）；
+- 当前版本为 `v2.1.0`；
 - 统一运行发布脚本更新版本并构建 PC：
   `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1`
 - 指定版本发布示例：`build_release.ps1 -Version 2.0.0`；
@@ -658,6 +659,12 @@ Piper 是随发布包内置的本地语音引擎，默认音色 `huayan-medium`�
 - **预合成下一段**：第一段播放时，后台线程提前合成下一段。本机 CPU 实测：首句到达后
   约 0.61 秒开始首块音频；第二句晚 1 秒到达时，下一段在前一段结束后约 0.04 秒接上，
   不会重新等待一整段合成时间。
+- **连续 PCM 输出（v2.1.0）**：同一次回复只打开一个 Windows `waveOut` PCM16 输出句柄，
+  Piper 预取好的下一段直接排入同一个设备队列，不再每片调用 `winsound.PlaySound` 后
+  等待结束；CosyVoice2 与 MeloTTS 的流式播放也走这条队列。Piper 的
+  `--sentence_silence` 从 0.18 秒降为 0.10 秒，保留自然句间停顿；停止或开始新回复时
+  会立即 reset 并清空已排队但尚未播出的音频，不留下上一段的声音。无可用 waveOut
+  设备时仍自动回退到原有 `winsound` 逐片播放。
 - **临时音频更稳**：Piper 的临时 WAV 改放在共享缓存目录的 `tts-tmp`，不再依赖系统 TEMP；
   写不出 WAV 时会明确报错，不会静默当成播放成功。
 
@@ -849,6 +856,18 @@ Key 只保存在本机 `data\config.json`，不会上传；如果公用电脑，
   POST /api/link/pair/request/<request-id>/cancel  取消配对请求
   POST /api/link/device/ping                       已配对设备心跳（Authorization: Bearer <device-token>，90 秒内有心跳视为活跃）
   ```
+
+- **关联语音流（v2.1.0；原 `/api/link/tts` 整句接口继续兼容）**：
+  `POST /api/link/tts/stream` 的 JSON 字段与旧接口相同（`text`、`engine`、`voice`、`rate`），
+  一次回复只发一次请求。成功后返回 `Transfer-Encoding: chunked`、
+  `Content-Type: application/x-ndjson; charset=utf-8`，事件依次为：
+  `{"type":"start","streamId":…,"engine":…,"label":…,"format":"pcm_s16le","sampleRate":…,"channels":1,"seq":0}`；
+  多个 `{"type":"audio","seq":1,"pcm":"<base64 PCM16 单声道>","samples":…,"durationMs":…}`；
+  最后 `{"type":"done","seq":N,"chunks":N,"cancelled":false}`。中途失败发 `{"type":"error",…}`。
+  取消可调用 `POST /api/link/tts/cancel`（`deviceId`、`token`、`streamId`），或直接断开
+  该流式 HTTP 连接；两者都会停止 PC 侧合成并清空尚未播出的音频。
+  旧手机继续用 `/api/link/tts`；新客户端可据 `/api/link/info` 或 `/api/link/device/ping`
+  的 `capabilities.services.tts.streaming` 与各引擎的 `streaming:true` 判断是否可用。
 
 ## 数据与隐私
 
