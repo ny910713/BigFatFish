@@ -218,7 +218,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .mines-board{grid-template-columns:repeat(7,48px);grid-template-rows:repeat(7,48px);gap:2px;margin:2px 0 7px;border:0;background:transparent}
 .mine-cell{background:var(--primary);border-radius:3px;display:grid;place-items:center;color:#fff;font:600 13px var(--font-mono);cursor:pointer}
 .mine-cell.open{background:var(--card-soft);color:var(--text);border:1px solid var(--line)}
-.mine-cell.flag{background:var(--accent);color:var(--danger)}
+.mine-cell.flag{background:var(--accent);color:var(--card)}
 .game-input{width:96px;height:42px;border:1px solid var(--line);border-radius:6px;background:var(--bg);text-align:center;font:600 18px var(--font-mono)}
 .game-pad{padding:2px 12px 4px;font-size:9px;color:var(--muted);line-height:1.55;align-self:flex-start}
 
@@ -241,6 +241,31 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .result + .detail{margin-top:10px!important}
 .mine-cell .cell-icon{width:26px;height:26px;display:block;pointer-events:none}.mine-cell.boom{background:var(--danger-soft);border-color:var(--danger);color:var(--danger)}.mine-cell.boom .cell-icon{color:var(--danger)}.mine-cell.flag.wrong{background:var(--danger-soft);border-color:var(--danger);color:var(--danger)}
 
+/* PC 2026-12-19: 同步PC实机扫雷的旗子/雷显示样式（SVG、配色、状态），并让图标在格内水平+垂直居中 */
+.mine-cell .cell-icon{width:26px;height:26px;display:block;pointer-events:none}
+.mine-cell.open .cell-icon{color:var(--text)}
+.mine-cell.boom .cell-icon{color:var(--danger)}
+.mine-cell.flag{background:var(--accent);color:var(--danger)}
+.mine-cell.flag.wrong{background:var(--danger-soft);border-color:var(--danger);color:var(--danger)}
+.mine-cell{display:grid;place-items:center;padding:0}
+
+
+/* PC 游戏统一文字层级：主标题/主要提示20px·500；说明/次行14px·500；主要提示与次行间距10px */
+.score{font-size:20px!important;font-weight:500!important}
+.mini-sub{font-size:14px!important;font-weight:500!important}
+.prompt{font-size:14px!important;font-weight:500!important}
+.detail{font-size:14px!important;font-weight:500!important}
+.result{font-size:20px!important;font-weight:500!important}
+.rps-result-group .detail,.dice-result-group .detail,.result + .detail{margin-top:10px!important}
+.ttt-message{gap:10px!important}
+.ttt-message .ttt-msg{font-size:20px!important;font-weight:500!important}
+.ttt-message .ttt-msg-rule{font-size:14px!important;font-weight:500!important}
+
+
+/* 文字放大后在720高窗口内下移重置按钮，避免与说明文案重叠 */
+.game-window .reset{bottom:10px!important}
+
+
 /* WebView2 窗口适配：game-mines，视口 540x720，只显示设计稿窗口本体 */
 html,body{width:100%;height:100%;min-height:0;max-width:none;margin:0;overflow:hidden;background:var(--bg)}
 .stage{width:100%;height:100%;min-height:0;max-width:none;margin:0;overflow:hidden}
@@ -251,7 +276,7 @@ html,body{width:100%;height:100%;min-height:0;max-width:none;margin:0;overflow:h
   height:720px!important;box-shadow:none!important}
 .emotion-btn.active{background:var(--primary-soft);border-color:var(--primary);color:var(--primary)}
 </style></head><body data-dsh-page="game-mines"><div class="stage"><div class="workbench">
-<div class="window game-window" style="--game-w:540px;--game-h:720px;--game-top:62px"><div class="window-bar"><div class="window-title">扫雷 · 大肥鱼</div><div class="window-actions"><button class="window-action" aria-label="最小化">—</button><button class="window-action" aria-label="关闭">×</button></div></div><div class="mini-wrap"><div class="mini-title">扫雷</div><div class="mini-sub">和 大肥鱼 玩个小游戏，赢了会开心哦～</div><div class="mini-panel"><div class="score">雷 7 · 旗 0 · 已开 0 / 42</div><div class="prompt">左键翻开格子，右键插旗。</div><div class="board mines-board"><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button></div><div class="result">扫雷开始！</div><div class="detail">7×7 棋盘，共 7 颗雷。</div><button class="btn reset" disabled>再来一局</button></div><div class="mini-foot">Esc 关闭 · 结果会影响心情</div></div></div></div><div class="toast" id="toast"></div></div>
+<div class="window game-window" style="--game-w:540px;--game-h:720px;--game-top:62px"><div class="window-bar"><div class="window-title">扫雷 · 大肥鱼</div><div class="window-actions"><button class="window-action" aria-label="最小化">—</button><button class="window-action" aria-label="关闭">×</button></div></div><div class="mini-wrap"><div class="mini-title">扫雷</div><div class="mini-sub">和 大肥鱼 玩个小游戏，赢了会开心哦～</div><div class="mini-panel"><div class="score">雷 7 / 旗 2，已开 6 / 42</div><div class="prompt">左键翻开格子，右键插旗。</div><div class="board mines-board"><button class="mine-cell open"></button><button class="mine-cell open">2</button><button class="mine-cell open"></button><button class="mine-cell flag" aria-label="旗"><svg class="cell-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 4h10l-2.5 3.5L17 11H7Z" fill="currentColor"/><path d="M4 21h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="mine-cell open boom" aria-label="踩中的雷"><svg class="cell-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="12" r="5" fill="currentColor"/><circle cx="10.4" cy="10.4" r="1.2" fill="var(--card)"/></svg></button><button class="mine-cell flag wrong" aria-label="错误的旗"><svg class="cell-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 4h10l-2.5 3.5L17 11H7Z" fill="currentColor"/><path d="M4 21h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="mine-cell"></button><button class="mine-cell open"></button><button class="mine-cell open">3</button><button class="mine-cell open">1</button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell open" aria-label="雷"><svg class="cell-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="12" r="5" fill="currentColor"/><circle cx="10.4" cy="10.4" r="1.2" fill="var(--card)"/></svg></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button><button class="mine-cell"></button></div><div class="result">扫雷开始！</div><div class="detail">7×7 棋盘，共 7 颗雷。</div><button class="btn reset">再来一局</button></div><div class="mini-foot">Esc 关闭 · 结果会影响心情</div></div></div></div><div class="toast" id="toast"></div></div>
 
 <script>
 (function(){
@@ -444,7 +469,7 @@ html body .window.chat-window{width:100vw!important;height:100vh!important;
       fitToViewport(gameWindow, designW || gameWindow.offsetWidth,
         designH || gameWindow.offsetHeight, true);
     } else if (wechatWrap) {
-      fitToViewport(wechatWrap, designW || 1440, designH || 480, true);
+      fitToViewport(wechatWrap, designW || 900, designH || 480, true);
     } else if (pickerApp) {
       fitToViewport(pickerApp, designW || 560, designH || 400, true);
     } else if (dialog) {

@@ -241,6 +241,32 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .mini-panel > .detail:first-child{margin-top:9px!important}
 #guessBtn{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}#guessBtn:hover{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);opacity:.92}
 
+/* PC 游戏统一文字层级：主标题/主要提示20px·500；说明/次行14px·500；主要提示与次行间距10px */
+.score{font-size:20px!important;font-weight:500!important}
+.mini-sub{font-size:14px!important;font-weight:500!important}
+.prompt{font-size:14px!important;font-weight:500!important}
+.detail{font-size:14px!important;font-weight:500!important}
+.result{font-size:20px!important;font-weight:500!important}
+.rps-result-group .detail,.dice-result-group .detail,.result + .detail{margin-top:10px!important}
+.ttt-message{gap:10px!important}
+.ttt-message .ttt-msg{font-size:20px!important;font-weight:500!important}
+.ttt-message .ttt-msg-rule{font-size:14px!important;font-weight:500!important}
+
+
+.mini-panel > .detail:first-child{font-size:20px!important;font-weight:500!important}
+.game-pad{font-size:14px!important;font-weight:500!important}
+#guessFeedback{font-size:20px!important;font-weight:500!important}
+#guessFeedback + .game-pad{margin-top:10px!important}
+/* fit the larger type inside the 470x420 frame without overlaps */
+.mini-panel > *{flex-shrink:0}
+.mini-panel{padding-top:12px!important;padding-bottom:8px!important}
+.mini-panel > .detail:first-child{margin-top:3px!important}
+.mini-panel > .detail:nth-child(2){margin-top:5px!important;margin-bottom:8px!important}
+#guessFeedback{margin-top:8px!important}
+#guessHistory{margin-top:0!important}
+.game-window .reset{bottom:16px!important}
+
+
 /* WebView2 窗口适配：game-number，视口 470x420，只显示设计稿窗口本体 */
 html,body{width:100%;height:100%;min-height:0;max-width:none;margin:0;overflow:hidden;background:var(--bg)}
 .stage{width:100%;height:100%;min-height:0;max-width:none;margin:0;overflow:hidden}
@@ -251,7 +277,7 @@ html,body{width:100%;height:100%;min-height:0;max-width:none;margin:0;overflow:h
   height:420px!important;box-shadow:none!important}
 .emotion-btn.active{background:var(--primary-soft);border-color:var(--primary);color:var(--primary)}
 </style></head><body data-dsh-page="game-number"><div class="stage"><div class="workbench">
-<div class="window game-window" style="--game-w:470px;--game-h:420px;--game-top:230px"><div class="window-bar"><div class="window-title">猜数字 · 大肥鱼</div><div class="window-actions"><button class="window-action" aria-label="最小化">—</button><button class="window-action" aria-label="关闭">×</button></div></div><div class="mini-wrap"><div class="mini-title">猜数字</div><div class="mini-sub">和 大肥鱼 玩个小游戏，赢了会开心哦～</div><div class="mini-panel"><div class="detail" style="align-self:flex-start;font-weight:600;color:var(--text);font-size:10px;margin:0">我心里想了一个 1–100 的数字。</div><div class="detail" style="align-self:flex-start;margin:10px 0 15px">最多猜 5 次，我会提示偏大或偏小。</div><div style="display:flex;gap:15px;align-self:flex-start;margin-left:7px;align-items:center"><input class="game-input" id="guessInput" value=""><button class="btn btn-primary" id="guessBtn">猜一猜</button></div><div class="game-pad" style="margin-top:15px" id="guessFeedback">输入数字后按 Enter 或点「猜一猜」。</div><div class="game-pad" style="margin-top:10px">已猜 0 / 5 次</div><div class="game-pad" id="guessHistory"></div><button class="btn reset" disabled>再来一局</button></div><div class="mini-foot">Esc 关闭 · 结果会影响心情</div></div></div></div><div class="toast" id="toast"></div></div>
+<div class="window game-window" style="--game-w:470px;--game-h:420px;--game-top:230px"><div class="window-bar"><div class="window-title">猜数字 · 大肥鱼</div><div class="window-actions"><button class="window-action" aria-label="最小化">—</button><button class="window-action" aria-label="关闭">×</button></div></div><div class="mini-wrap"><div class="mini-title">猜数字</div><div class="mini-sub">和 大肥鱼 玩个小游戏，赢了会开心哦～</div><div class="mini-panel"><div class="detail" style="align-self:flex-start;font-weight:600;color:var(--text);font-size:10px;margin:0">我心里想了一个 1–100 的数字。</div><div class="detail" style="align-self:flex-start;margin:10px 0 15px">最多猜 5 次，我会提示偏大或偏小。</div><div style="display:flex;gap:15px;align-self:flex-start;margin-left:7px;align-items:center"><input class="game-input" id="guessInput" value=""><button class="btn btn-primary" id="guessBtn">猜一猜</button></div><div class="game-pad" style="margin-top:15px" id="guessFeedback">输入数字后按 Enter 或点「猜一猜」。</div><div class="game-pad" style="margin-top:10px">已猜 0 / 5 次</div><div class="game-pad" id="guessHistory"></div><button class="btn reset">再来一局</button></div><div class="mini-foot">Esc 关闭 · 结果会影响心情</div></div></div></div><div class="toast" id="toast"></div></div>
 
 <script>
 (function(){
@@ -404,7 +430,7 @@ html body .window.chat-window{width:100vw!important;height:100vh!important;
       fitToViewport(gameWindow, designW || gameWindow.offsetWidth,
         designH || gameWindow.offsetHeight, true);
     } else if (wechatWrap) {
-      fitToViewport(wechatWrap, designW || 1440, designH || 480, true);
+      fitToViewport(wechatWrap, designW || 900, designH || 480, true);
     } else if (pickerApp) {
       fitToViewport(pickerApp, designW || 560, designH || 400, true);
     } else if (dialog) {

@@ -247,7 +247,26 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 * { scrollbar-width: none; -ms-overflow-style: none; }
 *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
-#rpsResult{color:var(--danger)}</style><style>
+/* PC 2026-12-19: 去掉结果图标上方用户/大肥鱼标签；石头/剪刀/布移到结果文案上方20px；手形在说明与按钮之间居中 */
+.mini-panel .prompt { margin-bottom: 0; }
+.rps-result-group { position: static; left: auto; right: auto; bottom: auto; display: flex; flex-direction: column; align-items: center; margin: 0 0 83px; }
+.rps-result-group .choice-row { justify-content: center; gap: 7px; margin: 0 0 20px; }
+.hands { flex: 1 1 0; width: 100%; margin-top: 0; padding: 0 83px; align-items: center; justify-content: space-between; box-sizing: border-box; }
+.hands .hand { margin-top: 0; }
+
+#rpsResult{color:var(--danger)}
+
+/* PC 游戏统一文字层级：主标题/主要提示20px·500；说明/次行14px·500；主要提示与次行间距10px */
+.score{font-size:20px!important;font-weight:500!important}
+.mini-sub{font-size:14px!important;font-weight:500!important}
+.prompt{font-size:14px!important;font-weight:500!important}
+.detail{font-size:14px!important;font-weight:500!important}
+.result{font-size:20px!important;font-weight:500!important}
+.rps-result-group .detail,.dice-result-group .detail,.result + .detail{margin-top:10px!important}
+.ttt-message{gap:10px!important}
+.ttt-message .ttt-msg{font-size:20px!important;font-weight:500!important}
+.ttt-message .ttt-msg-rule{font-size:14px!important;font-weight:500!important}
+</style><style>
 /* WebView2 窗口适配：game-rps-result，视口 520x540，只显示设计稿窗口本体 */
 html,body{width:100%;height:100%;min-height:0;max-width:none;margin:0;overflow:hidden;background:var(--bg)}
 .stage{width:100%;height:100%;min-height:0;max-width:none;margin:0;overflow:hidden}
@@ -268,7 +287,7 @@ window.addEventListener('error', function(e) {
 });
 </script>
 </head><body data-dsh-page="game-rps-result"><div class="stage"><div class="workbench">
-<div class="window game-window" style="--game-w:520px;--game-h:540px;--game-top:150px"><div class="window-bar"><div class="window-title">猜拳 · 大肥鱼</div><div class="window-actions"><button class="window-action" aria-label="最小化">—</button><button class="window-action" aria-label="关闭">×</button></div></div><div class="mini-wrap"><div class="mini-title">猜拳</div><div class="mini-sub">和 大肥鱼 玩个小游戏，赢了会开心哦～</div><div class="mini-panel"><div class="score"><span class="score-user">用户  0  </span><span class="score-sep">:</span><span class="score-pet">  1  大肥鱼</span></div><div class="prompt">3 局 2 胜 · 选一个手势吧</div><div class="choice-row"><button class="choice-btn" data-rps="石头">石头</button><button class="choice-btn" data-rps="剪刀">剪刀</button><button class="choice-btn" data-rps="布">布</button></div><div class="hands"><div><div class="hand-label" style="color:var(--primary)">用户</div><div class="hand" id="youHand" style="color:var(--primary)">？</div></div><div><div class="hand-label" style="color:var(--danger)">大肥鱼</div><div class="hand" id="petHand" style="color:var(--danger)">？</div></div></div><div class="rps-result-group"><div class="result" id="rpsResult">大肥鱼获胜！</div><div class="detail" id="rpsDetail">和我出的一样，但我的更大所以我赢！</div></div><button class="btn reset" disabled aria-disabled="true">再来一局</button></div><div class="mini-foot">Esc 关闭 · 结果会影响心情</div></div></div></div><div class="toast" id="toast"></div></div><script>
+<div class="window game-window" style="--game-w:520px;--game-h:540px;--game-top:150px"><div class="window-bar"><div class="window-title">猜拳 · 大肥鱼</div><div class="window-actions"><button class="window-action" aria-label="最小化">—</button><button class="window-action" aria-label="关闭">×</button></div></div><div class="mini-wrap"><div class="mini-title">猜拳</div><div class="mini-sub">和 大肥鱼 玩个小游戏，赢了会开心哦～</div><div class="mini-panel"><div class="score"><span class="score-user">用户  0  </span><span class="score-sep">:</span><span class="score-pet">  1  大肥鱼</span></div><div class="prompt">3 局 2 胜 · 选一个手势吧</div><div class="hands"><div><div class="hand" id="youHand" style="color:var(--primary)">？</div></div><div><div class="hand" id="petHand" style="color:var(--danger)">？</div></div></div><div class="rps-result-group"><div class="choice-row"><button class="choice-btn" data-rps="石头">石头</button><button class="choice-btn" data-rps="剪刀">剪刀</button><button class="choice-btn" data-rps="布">布</button></div><div class="result" id="rpsResult">大肥鱼获胜！</div><div class="detail" id="rpsDetail">和我出的一样，但我的更大所以我赢！</div></div><button class="btn reset" disabled aria-disabled="true">再来一局</button></div><div class="mini-foot">Esc 关闭 · 结果会影响心情</div></div></div></div><div class="toast" id="toast"></div></div><script>
 const root=document.documentElement;
 
 function toast(x){const t=document.getElementById('toast');if(!t)return;t.textContent=x;t.classList.add('show');clearTimeout(window._t);window._t=setTimeout(()=>t.classList.remove('show'),1500)}

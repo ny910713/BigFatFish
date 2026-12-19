@@ -445,7 +445,18 @@ TTT_JS = COMMON_JS + r"""
     const round = $('.ttt-round');
     if (round) round.textContent = '第 ' + (s.round == null ? 1 : s.round) + ' 局';
     if (lifeEl) lifeEl.textContent = s.life == null ? '' : String(s.life);
-    if (msgEl) msgEl.textContent = s.message == null ? '' : String(s.message);
+    if (msgEl) {
+      const raw = s.message == null ? '' : String(s.message);
+      const mainEl = msgEl.querySelector ? msgEl.querySelector('.ttt-msg') : null;
+      const ruleEl = msgEl.querySelector ? msgEl.querySelector('.ttt-msg-rule') : null;
+      if (mainEl && ruleEl) {
+        // The design's two-line status: primary message + the standing rule.
+        mainEl.textContent = raw.replace(/，?每颗棋子只能活3步，注意闪烁提示。?$/, '') || raw;
+        ruleEl.textContent = '每颗棋子只能活3步，注意闪烁提示。';
+      } else {
+        msgEl.textContent = raw;
+      }
+    }
     const flashes = new Set((s.flash || []).filter((p) => !p.off)
       .map((p) => p.r + ',' + p.c));
     cells.forEach((btn, i) => {
