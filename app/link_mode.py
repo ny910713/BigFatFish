@@ -46,6 +46,7 @@ import uuid
 import wave
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Callable
 from urllib.parse import parse_qs, urlencode, urlparse
 
@@ -1008,6 +1009,24 @@ class LinkService:
             return 403, {"ok": False, "error": "link_disabled"}
         if not isinstance(messages, list) or not messages:
             return 400, {"ok": False, "error": "bad_messages"}
+        # A paired phone can ask the pet in natural language to draw.  Keep
+        # the same ComfyUI intent rules as the PC chat window, including the
+        # explicit “帮我画一张…” / “帮我生成一张…” openings, and return the
+        # real generated PNG data instead of passing the request to the LLM.
+        last_user = ""
+        for item in reversed(messages):
+            if isinstance(item, dict) and str(item.get("role") or "") == "user":
+                last_user = str(item.get("content") or item.get("text") or "").strip()
+                if last_user:
+                    break
+        try:
+            from . import comfyui
+            image_req = comfyui.parse_request(last_user) if last_user else None
+        except Exception as exc:
+            self.log_exception("chat intent", exc)
+            image_req = None
+        if image_req is not None:
+            return self._chat_generation_payload(image_req, device_id)
         try:
             reply = self.app.handle_link_chat(messages)
         except Exception as exc:
@@ -1023,6 +1042,42 @@ class LinkService:
             "reply": str(reply),
             "deviceId": str(device_id),
         }
+
+    def _chat_generation_payload(self, image_req, device_id: str) -> tuple[int, dict]:
+        """Run one linked-chat image/sticker request on the PC ComfyUI."""
+        try:
+            from . import comfyui
+            if not comfyui.online(timeout=1.5):
+                return 503, {"ok": False, "error": "service_unavailable",
+                             "service": "comfyui",
+                             "detail": "电脑端 ComfyUI 未开启或未就绪"}
+            if image_req.mode == "sticker":
+                path = comfyui.generate_sticker(image_req.emotion, image_req.detail)
+                if hasattr(self.app, "_meme_menu_cache"):
+                    self.app._meme_menu_cache = None
+                reply = "画好了，新的%s表情包送给你～" % image_req.emotion
+            else:
+                path = comfyui.generate_image(image_req.prompt)
+                reply = "画好了，这张图送给你～"
+            raw = Path(path).read_bytes()
+            if len(raw) > 8 * 1024 * 1024:
+                return 502, {"ok": False, "error": "image_too_large",
+                             "detail": "生成的图片过大，无法传回手机"}
+            mime = "image/png" if str(path).lower().endswith(".png") else "image/jpeg"
+            return 200, {
+                "ok": True, "reply": reply, "deviceId": str(device_id),
+                "generated": {
+                    "kind": image_req.mode,
+                    "mime": mime,
+                    "data": base64.b64encode(raw).decode("ascii"),
+                    "name": Path(path).name,
+                    "emotion": image_req.emotion,
+                },
+            }
+        except Exception as exc:
+            self.log_exception("chat generation", exc)
+            return 502, {"ok": False, "error": "image_failed",
+                         "detail": str(exc or "ComfyUI 生成失败")[:400]}
 
     # ---------------------------------------------------- paired PC services
     def _authenticated_remote(self, device_id: str, token: str):
@@ -1174,6 +1229,47 @@ class LinkService:
             raise ValueError("invalid_image")
         return raw, mime
 
+    @staticmethod
+    def _once_generated_text(value) -> str:
+        """Remove a whole answer that the local vision model emitted twice.
+
+        Small quantized vision models occasionally repeat their complete reply
+        (or the same non-empty paragraph) when the instruction itself contains
+        a long persona prompt.  The request below is now short and explicit;
+        this is a display safeguard for already generated duplicate text only,
+        never a truncation of ordinary multi-paragraph answers.
+        """
+        text = re.sub(r"<think>[\s\S]*?</think>", "", str(value or "")).strip()
+        if not text:
+            return ""
+        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", text)
+                      if part.strip()]
+        cleaned: list[str] = []
+        for piece in paragraphs:
+            if cleaned:
+                compact_prev = re.sub(r"\s+", "", cleaned[-1])
+                if compact_prev and compact_prev == re.sub(r"\s+", "", piece):
+                    continue
+            cleaned.append(piece)
+        text = "\n\n".join(cleaned).strip()
+        compact = re.sub(r"\s+", "", text)
+        if len(compact) >= 12 and len(compact) % 2 == 0:
+            half = len(compact) // 2
+            if compact[:half] == compact[half:]:
+                # Whitespace may have been inserted at the midpoint; recover
+                # the first copy from the original formatted answer.
+                seen = 0
+                target = half
+                for index, char in enumerate(text):
+                    if not char.isspace():
+                        seen += 1
+                    if seen >= target:
+                        first = text[:index + 1].strip()
+                        if len(re.sub(r"\s+", "", first)) == half:
+                            return first
+                        break
+        return text
+
     def vision_from_device(self, body: dict, device_id: str, token: str) -> tuple[int, dict]:
         """Analyze a phone image with the PC's actual loaded vision service."""
         denied = self._authenticated_remote(device_id, token)
@@ -1195,6 +1291,8 @@ class LinkService:
             return 400, {"ok": False, "error": "invalid_image"}
         instruction = str(body.get("instruction") or "").strip()[:6000] or (
             "请详细查看这张图片，提取其中的文字、图标、图表和关键数据，并用中文解释。")
+        instruction += ("\n\n请只输出一次最终分析文案；不要复述或重复整段回答，"
+                        "也不要输出分析过程、系统提示或用户请求原文。")
         files_note = []
         used = 0
         raw_files = body.get("files")
@@ -1212,7 +1310,7 @@ class LinkService:
         prompt = instruction
         if files_note:
             prompt += "\n\n同时参考以下附件文字：\n" + "\n\n".join(files_note)
-        system_prompt = str(body.get("system") or "").strip()[:8000]
+        system_prompt = str(body.get("system") or "").strip()[:3000]
         result = {"reply": "", "error": ""}
         done = threading.Event()
         temp = tempfile.TemporaryDirectory(prefix="bf-link-vision-")
@@ -1264,7 +1362,7 @@ class LinkService:
             if result["error"]:
                 return 502, {"ok": False, "error": "vision_failed",
                              "detail": result["error"][:400]}
-            reply = result["reply"].strip()
+            reply = self._once_generated_text(result["reply"])
             if not reply:
                 return 502, {"ok": False, "error": "empty_reply",
                              "detail": "电脑端视觉模型没有返回分析内容"}
@@ -1281,7 +1379,12 @@ class LinkService:
                 pass
 
     def image_from_device(self, body: dict, device_id: str, token: str) -> tuple[int, dict]:
-        """Generate one image with ComfyUI running on the paired PC."""
+        """Generate with ComfyUI; parse the prompt exactly like PC chat.
+
+        Thus “帮我生成一张…表情包” from the phone's ComfyUI action creates a
+        real sticker (proper sticker prompt/storage) instead of a generic
+        rectangular illustration, and ordinary draw requests still work.
+        """
         denied = self._authenticated_remote(device_id, token)
         if denied is not None:
             return denied
@@ -1294,7 +1397,17 @@ class LinkService:
                 return 503, {"ok": False, "error": "service_unavailable",
                              "service": "comfyui",
                              "detail": "ComfyUI (PC端) 未开启或未就绪"}
-            path = comfyui.generate_image(prompt)
+            image_req = comfyui.parse_request(prompt)
+            if image_req is None:
+                image_req = comfyui.ImageRequest("image", "其他", prompt, prompt)
+            if image_req.mode == "sticker":
+                path = comfyui.generate_sticker(image_req.emotion, image_req.detail)
+                if hasattr(self.app, "_meme_menu_cache"):
+                    self.app._meme_menu_cache = None
+                reply = "画好了，新的%s表情包送给你～" % image_req.emotion
+            else:
+                path = comfyui.generate_image(image_req.prompt)
+                reply = "画好了，这张图送给你～"
             raw = path.read_bytes()
             if len(raw) > 8 * 1024 * 1024:
                 return 502, {"ok": False, "error": "image_too_large",
@@ -1303,6 +1416,8 @@ class LinkService:
             return 200, {"ok": True, "engine": "comfyui",
                          "label": "ComfyUI (PC端)", "prompt": prompt,
                          "mime": mime,
+                         "kind": image_req.mode, "emotion": image_req.emotion,
+                         "reply": reply,
                          "data": base64.b64encode(raw).decode("ascii")}
         except Exception as exc:
             self.log_exception("image", exc)

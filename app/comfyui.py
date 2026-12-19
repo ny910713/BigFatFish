@@ -331,16 +331,25 @@ def parse_request(text: str, current_emotion: str = "其他") -> ImageRequest | 
     sticker_noun = bool(re.search(r"表情包|表情图|贴图|表情", body))
     image_noun = bool(re.search(r"图片|图像|插画|壁纸|照片|画作|图", body))
     make = bool(re.search(r"生成|画|绘制|做|来|发|整|需要|换个|换一", body))
+    # Explicit leading generation requests from phone chat.  Keep this tied to
+    # the beginning of the sentence: merely mentioning “我画了一张图” in a
+    # normal conversation must not invoke the image generator.
+    leading_make = bool(re.match(
+        r"^(?:(?:大肥鱼|鲸鲸)[，,：:\s]+)?"
+        r"(?:(?:请|麻烦|可以|能不能|能|我想要|我要)\s*)?"
+        r"(?:(?:帮我|帮忙|给我|替我)\s*)?"
+        r"(?:画|绘制|生成|做|来|发|整)(?:一张|一幅|一个|一只|张|幅|个)",
+        raw))
 
     if explicit and re.match(r"^/(?:表情包)\b", raw):
         mode = "sticker"
-    elif sticker_noun and make:
+    elif sticker_noun and (make or leading_make):
         mode = "sticker"
     elif explicit:
         mode = "image"
-    elif image_noun and make:
+    elif leading_make and not sticker_noun:
         mode = "image"
-    elif re.search(r"(?:画|绘制|生成)(?:一张|一个|一幅)?", body) and not sticker_noun:
+    elif image_noun and make:
         mode = "image"
     else:
         return None
