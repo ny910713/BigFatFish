@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-state="default">
-<head>
-<meta charset="utf-8">
+<head><meta charset="utf-8">
 <title>猜数字 · 大肥鱼</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="dsh-design" content="app">
@@ -644,7 +643,7 @@ a { -webkit-tap-highlight-color: transparent; }
 }
 .g-score {
   font-family: var(--font-mono);
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
   text-align: center;
   color: var(--accent-ink);
@@ -653,9 +652,9 @@ a { -webkit-tap-highlight-color: transparent; }
 .g-score .u { color: var(--primary); }
 .g-score .s { color: var(--text); }
 .g-score .p { color: var(--danger-ink); }
-.g-prompt { margin: 8px 0 14px; font-size: 18px; color: var(--muted); text-align: center; line-height: 1.55; }
-.g-result { margin-top: 14px; font-size: 24px; font-weight: 600; text-align: center; }
-.g-detail { margin-top: 4px; font-size: 18px; color: var(--muted); text-align: center; line-height: 1.5; }
+.g-prompt { margin: 8px 0 14px; font-size: 14px; color: var(--muted); text-align: center; line-height: 20px; }
+.g-result { margin-top: 14px; font-size: 20px; font-weight: 600; text-align: center; }
+.g-detail { margin-top: 4px; font-size: 14px; color: var(--muted); text-align: center; line-height: 1.5; }
 .g-choice { display: flex; gap: 8px; }
 .g-choice button {
   flex: 1 1 0; min-height: 48px;
@@ -714,7 +713,7 @@ a { -webkit-tap-highlight-color: transparent; }
   font-family: var(--font-mono); font-size: 26px; font-weight: 700;
   color: var(--primary); font-variant-numeric: tabular-nums;
 }
-.g-entry.empty { color: var(--muted); font-size: 15px; font-weight: 500; }
+.g-entry.empty { padding: 0; color: var(--muted); font-size: 15px; font-weight: 500; }
 .g-pad3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
 .g-pad3 button {
   min-height: 50px; border: 1px solid var(--line); border-radius: 12px;
@@ -725,6 +724,26 @@ a { -webkit-tap-highlight-color: transparent; }
 .g-pad3 button:active { background: var(--primary-soft); transform: scale(.96); }
 .g-pad3 button.fn { font-family: var(--font-sans); font-size: 14px; color: var(--muted); }
 .g-guess { flex: 0 0 auto; padding: 0 16px 34px; }
+.g-entry.disabled { opacity: .58; }
+.g-pad3 button:disabled { opacity: .42; cursor: not-allowed; transform: none; }
+.btn.btn-primary:disabled, .btn.btn-primary[disabled] {
+  background: var(--bg-elevated); border-color: var(--line); color: var(--muted);
+  cursor: not-allowed; opacity: 1; transform: none;
+}
+#hist { margin-top: 0; max-width: 100%; font-size: 14px; color: var(--muted); line-height: 1.55; text-align: center; overflow-wrap: anywhere; }
+#res:empty, #det:empty { display: none; }
+.screen .g-sub { margin-bottom: 8px; }
+.screen .g-panel { padding: 12px 14px; }
+.screen .g-range { margin-bottom: 4px; }
+.screen .g-prompt { margin: 6px 0; font-size: 14px; line-height: 20px; }
+#res { margin-top: 8px; font-size: 20px; line-height: 1.5; }
+#det { margin-top: 2px; font-size: 15px; line-height: 1.5; }
+.screen .g-actions { margin-top: 10px; }
+</style>
+
+<style data-mobile-typography-align="2026-12-19">
+/* 所有游戏面板：主提示到说明文案的4px间距（以掷骰子面板为基准） */
+.g-detail{margin-top:4px!important}
 </style>
 </head>
 <body>
@@ -746,20 +765,20 @@ a { -webkit-tap-highlight-color: transparent; }
   </header>
 
   <main class="screen" style="padding-bottom:8px">
-    <p class="g-sub">我想了一个 1 到 100 的整数，来猜猜看。</p>
+    <p class="g-sub">我心里想了一个 1–100 的数字。最多猜 5 次，我会提示偏大或偏小。</p>
 
     <div class="g-panel">
       <div class="g-range"><b id="lo">1</b><span>—</span><b id="hi">100</b></div>
-      <div class="g-score"><span class="u">已猜 <span id="times">0</span> 次</span><span class="s"> · </span><span class="p">还剩 <span id="left">8</span> 次</span></div>
-      <div class="g-prompt" id="prompt">先试试 50 附近？</div>
+      <div class="g-score"><span class="u">已猜 <span id="times">0</span> / 5 次</span></div>
+      <div class="g-prompt" id="prompt" aria-live="polite">输入数字后按 Enter 或点「猜一猜」。</div>
 
-      <div class="g-hist" id="hist"></div>
+      <div class="g-hist" id="hist" aria-live="polite"></div>
 
-      <div class="g-result" id="res"></div>
-      <div class="g-detail" id="det">猜完 8 次还没中就揭晓答案</div>
+      <div class="g-result" id="res" aria-live="polite"></div>
+      <div class="g-detail" id="det"></div>
 
       <div class="g-actions">
-        <button class="btn btn-ghost" id="reset" type="button">重新开始</button>
+        <button class="btn btn-primary" id="reset" type="button" disabled>再来一局</button>
       </div>
     </div>
 
@@ -787,95 +806,162 @@ a { -webkit-tap-highlight-color: transparent; }
 
   <script>
     (function () {
-      var MAX = 8;
-      var answer = 0, times = 0, lo = 1, hi = 100, buf = '', over = false;
+      var MAX_TRIES = 5;
+      var answer = 1, tries = 0, history = [], buf = '', over = false;
       var el = function (id) { return document.getElementById(id); };
+      var promptEl = el('prompt');
+      var timesEl = el('times');
+      var histEl = el('hist');
+      var resultEl = el('res');
+      var detailEl = el('det');
+      var entryEl = el('entry');
+      var guessBtn = el('guess');
+      var resetBtn = el('reset');
+      var padButtons = document.querySelectorAll('#pad button');
 
-      function reset() {
-        answer = 1 + Math.floor(Math.random() * 100);
-        times = 0; lo = 1; hi = 100; buf = ''; over = false;
-        el('lo').textContent = 1;
-        el('hi').textContent = 100;
-        el('times').textContent = 0;
-        el('left').textContent = MAX;
-        el('hist').innerHTML = '';
-        el('res').textContent = '';
-        el('det').textContent = '猜完 8 次还没中就揭晓答案';
-        el('prompt').textContent = '先试试 50 附近？';
-        render();
+      function say(text, color) {
+        promptEl.textContent = text;
+        promptEl.style.color = color || '';
       }
 
-      function render() {
-        var entry = el('entry');
-        entry.textContent = buf || '请输入数字';
-        entry.className = buf ? 'g-entry' : 'g-entry empty';
+      function renderInput() {
+        entryEl.textContent = buf || '请输入数字';
+        entryEl.className = 'g-entry' + (buf ? '' : ' empty') + (over ? ' disabled' : '');
       }
 
-      function pushResult(n, text, tag, cls) {
-        var row = document.createElement('div');
-        row.innerHTML = '<span>' + n + ' · ' + text + '</span><span>' + tag + '</span>';
-        if (cls) row.style.color = cls;
-        el('hist').insertBefore(row, el('hist').firstChild);
-      }
-
-      function finish(won) {
-        over = true;
-        el('left').textContent = Math.max(0, MAX - times);
-        if (won) {
-          el('res').textContent = '猜中了！就是 ' + answer;
-          el('res').style.color = 'var(--primary)';
-          el('det').textContent = '你用了 ' + times + ' 次';
-          el('prompt').textContent = '大肥鱼：厉害，这么准';
-        } else {
-          el('res').textContent = '次数用完了，答案是 ' + answer;
-          el('res').style.color = 'var(--danger-ink)';
-          el('det').textContent = '点「重新开始」再来一次';
-          el('prompt').textContent = '大肥鱼：下次再试试';
+      function setControlsEnabled(enabled) {
+        guessBtn.disabled = !enabled;
+        for (var i = 0; i < padButtons.length; i += 1) {
+          padButtons[i].disabled = !enabled;
         }
+        entryEl.setAttribute('aria-disabled', enabled ? 'false' : 'true');
       }
 
-      document.querySelectorAll('#pad button[data-k]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          if (over) return;
-          if (buf.length >= 3) return;
-          buf += b.getAttribute('data-k');
-          render();
-        });
-      });
+      function startGame(message) {
+        answer = 1 + Math.floor(Math.random() * 100);
+        tries = 0;
+        history = [];
+        buf = '';
+        over = false;
+        timesEl.textContent = '0';
+        histEl.textContent = '';
+        resultEl.textContent = '';
+        detailEl.textContent = '';
+        resultEl.style.color = '';
+        detailEl.style.color = '';
+        say(message, 'var(--muted)');
+        renderInput();
+        setControlsEnabled(true);
+        resetBtn.disabled = true;
+      }
 
-      el('clear').addEventListener('click', function () { buf = ''; render(); });
-      el('back').addEventListener('click', function () { buf = buf.slice(0, -1); render(); });
+      function appendDigit(digit) {
+        if (over || buf.length >= 3) return;
+        buf += String(digit);
+        renderInput();
+      }
 
-      el('guess').addEventListener('click', function () {
+      function backspace() {
         if (over) return;
-        var n = parseInt(buf, 10);
-        if (!n || n < 1 || n > 100) {
-          el('prompt').textContent = '请输入 1 到 100 之间的整数';
+        buf = buf.slice(0, -1);
+        renderInput();
+      }
+
+      function clearInput() {
+        if (over) return;
+        buf = '';
+        renderInput();
+      }
+
+      function finish(title, won, line) {
+        over = true;
+        buf = '';
+        renderInput();
+        setControlsEnabled(false);
+        resetBtn.disabled = false;
+        resultEl.textContent = title;
+        resultEl.style.color = won ? 'var(--accent)' : 'var(--danger-ink)';
+        detailEl.textContent = line;
+        if (window.__bfGameSettled) window.__bfGameSettled('number', won, { line: line });
+      }
+
+      function guess() {
+        if (over) return;
+        var raw = buf.trim();
+        if (!raw || !/^[0-9]+$/.test(raw)) {
+          say('请输入 1–100 的整数。', 'var(--danger-ink)');
           return;
         }
-        times += 1;
-        el('times').textContent = times;
-        el('left').textContent = Math.max(0, MAX - times);
-        buf = '';
-        render();
-
-        if (n === answer) { finish(true); return; }
-        if (n > answer) {
-          hi = Math.min(hi, n - 1);
-          pushResult(n, '太大了', '偏大', 'var(--danger-ink)');
-          el('prompt').textContent = '比 ' + n + ' 小';
-        } else {
-          lo = Math.max(lo, n + 1);
-          pushResult(n, '太小了', '偏小', 'var(--primary)');
-          el('prompt').textContent = '比 ' + n + ' 大';
+        var n = parseInt(raw, 10);
+        if (!(n >= 1 && n <= 100)) {
+          say('数字要在 1 到 100 之间。', 'var(--danger-ink)');
+          return;
         }
-        el('lo').textContent = lo;
-        el('hi').textContent = hi;
-        if (times >= MAX) finish(false);
+        tries += 1;
+        history.push(n);
+        timesEl.textContent = String(tries);
+        histEl.textContent = '猜过：' + history.join('、');
+
+        if (n === answer) {
+          say('猜中了！就是 ' + answer + '。', 'var(--accent)');
+          finish('你猜中啦！', true,
+            '猜中了！我想的就是' + answer + '，你用了' + tries + '次～');
+          return;
+        }
+        if (tries >= MAX_TRIES) {
+          say('次数用完啦，我想的是 ' + answer + '。', 'var(--danger-ink)');
+          finish('没猜中…', false,
+            '我想的是' + answer + '，下次一定猜得到～');
+          return;
+        }
+
+        var diff = Math.abs(n - answer), hint;
+        if (n > answer) {
+          hint = diff >= 30 ? '太大了' : '大了';
+        } else {
+          hint = diff >= 30 ? '太小了' : '小了';
+        }
+        say(hint + '，再试试～', 'var(--accent)');
+        buf = '';
+        renderInput();
+      }
+
+      for (var i = 0; i < padButtons.length; i += 1) {
+        (function (btn) {
+          if (btn.hasAttribute('data-k')) {
+            btn.addEventListener('click', function () {
+              appendDigit(Number(btn.getAttribute('data-k')));
+            });
+          }
+        })(padButtons[i]);
+      }
+      el('clear').addEventListener('click', clearInput);
+      el('back').addEventListener('click', backspace);
+      guessBtn.addEventListener('click', guess);
+      resetBtn.addEventListener('click', function () {
+        if (over) startGame('新的一局开始，1–100 猜吧！');
       });
 
-      el('reset').addEventListener('click', reset);
-      reset();
+      document.addEventListener('keydown', function (ev) {
+        if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+        if (ev.key.length === 1 && ev.key >= '0' && ev.key <= '9') {
+          ev.preventDefault();
+          appendDigit(Number(ev.key));
+          return;
+        }
+        if (ev.key === 'Backspace') {
+          ev.preventDefault();
+          backspace();
+          return;
+        }
+        if (ev.key === 'Enter') {
+          if (ev.target && ev.target.tagName === 'BUTTON') return;
+          ev.preventDefault();
+          guess();
+        }
+      });
+
+      startGame('输入数字后按 Enter 或点「猜一猜」。');
     })();
   </script>
 

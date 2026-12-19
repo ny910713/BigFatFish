@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-state="default">
-<head>
-<meta charset="utf-8">
+<head><meta charset="utf-8">
 <title>掷骰子 · 大肥鱼</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="dsh-design" content="app">
@@ -644,7 +643,7 @@ a { -webkit-tap-highlight-color: transparent; }
 }
 .g-score {
   font-family: var(--font-mono);
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
   text-align: center;
   color: var(--accent-ink);
@@ -653,9 +652,9 @@ a { -webkit-tap-highlight-color: transparent; }
 .g-score .u { color: var(--primary); }
 .g-score .s { color: var(--text); }
 .g-score .p { color: var(--danger-ink); }
-.g-prompt { margin: 8px 0 14px; font-size: 18px; color: var(--muted); text-align: center; line-height: 1.55; }
-.g-result { margin-top: 14px; font-size: 24px; font-weight: 600; text-align: center; }
-.g-detail { margin-top: 4px; font-size: 18px; color: var(--muted); text-align: center; line-height: 1.5; }
+.g-prompt { margin: 8px 0 14px; font-size: 14px; color: var(--muted); text-align: center; line-height: 20px; }
+.g-result { margin-top: 14px; font-size: 20px; font-weight: 600; text-align: center; }
+.g-detail { margin-top: 4px; font-size: 14px; color: var(--muted); text-align: center; line-height: 1.5; }
 .g-choice { display: flex; gap: 8px; }
 .g-choice button {
   flex: 1 1 0; min-height: 48px;
@@ -697,28 +696,26 @@ a { -webkit-tap-highlight-color: transparent; }
   .screen > * { flex: 0 0 auto; }
   .g-panel { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-start; }
   /* 比分行固定在顶部 15px 处；骰子一组在剩余空间里居中 */
-  .g-panel >
-    .g-panel > * { flex: 0 0 auto; }
+  .g-panel > * { flex: 0 0 auto; }
   /* 棋盘带 margin:0 auto，flex 下不会自动撑满，显式给宽度 */
   .g-panel > .g-board3,
   .g-panel > .g-board7,
   .g-panel > .g-board9 { width: 100%; }
 
   /* 顶部比分与提示（与猜拳/井字棋一致） */
-  .g-score { font-family: var(--font-mono); font-size: 17px; font-weight: 600; text-align: center; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+  .g-score { font-family: var(--font-mono); font-size: 20px; font-weight: 600; text-align: center; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
   .g-score .u { color: var(--primary); }
   .g-score .s { color: var(--text); }
   .g-score .p { color: var(--danger-ink); }
-  .g-prompt { margin: 8px 0 14px; font-size: 13px; color: var(--muted); text-align: center; line-height: 1.55; }
+  .g-prompt { margin: 8px 0 14px; font-size: 14px; color: var(--muted); text-align: center; line-height: 20px; }
 
   /* ---------- 两颗骰子：用户 / 大肥鱼 ---------- */
-  .g-dice-set { display: flex; justify-content: center; gap: 28px; }
-  .g-panel > .g-dice-set { flex: 1 0 auto; margin-top: 20px; }
-  .g-dice-col .g-die2 { margin: auto 0; }
-  .g-dice-col { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
-  .g-dice-col .lbl { font-size: 24px; font-weight: 600; }
-  .g-dice-col.you .lbl { color: var(--primary); }
-  .g-dice-col.pet .lbl { color: var(--danger-ink); }
+  /* 骰子在「3局2胜」提示与「掷骰子吧」结果之间整体垂直居中；
+     不再在骰面上方重复显示用户/大肥鱼标签。 */
+  .g-dice-set { display: flex; justify-content: center; align-items: center; gap: 28px; }
+  .g-panel > .g-dice-set { flex: 1 1 auto; margin-top: 0; }
+  .g-dice-col { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .g-dice-col .g-die2 { margin: 0; }
   .g-die2 {
     width: 100px; height: 100px;
     border-radius: 18px;
@@ -737,6 +734,52 @@ a { -webkit-tap-highlight-color: transparent; }
   .g-die2 i.on { opacity: 1; }
   .g-dice-col.you .g-die2 { color: var(--primary); }
   .g-dice-col.pet .g-die2 { color: var(--danger-ink); }
+
+  /* ============================================================
+     规则 / 钩子对齐 PC：0 点显示「?」，9 点九宫格全亮；按钮状态与 PC 一致
+     ============================================================ */
+  .g-die2 { position: relative; }
+  /* 提示文案最长会折成两行：始终预留两行高度，切换回合/作弊时不会挤动骰子区 */
+  .g-prompt { min-height: 3.1em; display: flex; align-items: center; justify-content: center; }
+  .g-die2[data-value="0"]::after {
+    content: "?";
+    position: absolute; inset: 0; display: grid; place-items: center;
+    color: var(--muted); font-size: 30px; font-weight: 700;
+  }
+  .g-die2[data-value="9"] i { opacity: 1; }
+
+  .btn { transition: transform var(--dur-fast) var(--ease), background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), opacity var(--dur) var(--ease); }
+  .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .btn:disabled { cursor: not-allowed; }
+  /* 「掷骰子」禁用时与猜拳/井字棋的灰色禁用态一致 */
+  .btn.btn-primary:disabled,
+  .btn.btn-primary[disabled] {
+    background: var(--bg-elevated);
+    border-color: var(--line);
+    color: var(--muted);
+    cursor: not-allowed;
+    opacity: 1;
+    transform: none;
+  }
+  /* 「再来一局」是 ghost 按钮：禁用时沿用灰色禁用样式（bg-elevated / line / muted） */
+  .btn.btn-ghost:disabled,
+  .btn.btn-ghost[disabled] {
+    background: var(--bg-elevated);
+    border-color: var(--line);
+    color: var(--muted);
+    cursor: not-allowed;
+    opacity: 1;
+    transform: none;
+  }
+  @media (hover: hover) {
+    .btn-primary:not(:disabled):hover { opacity: .92; }
+    .btn-ghost:not(:disabled):hover { background: var(--bg-elevated); border-color: var(--line-strong); }
+  }
+</style>
+
+<style data-mobile-typography-align="2026-12-19">
+/* 所有游戏面板：主提示到说明文案的4px间距（以掷骰子面板为基准） */
+.g-detail{margin-top:4px!important}
 </style>
 </head>
 <body>
@@ -762,20 +805,18 @@ a { -webkit-tap-highlight-color: transparent; }
 
     <div class="g-panel">
       <div class="g-score"><span class="u">用户 <span id="us">0</span></span><span class="s"> : </span><span class="p"><span id="ps">0</span> 大肥鱼</span></div>
-      <div class="g-prompt" id="prompt">3 局 2 胜 · 掷骰比大小</div>
+      <div class="g-prompt" id="prompt">3 局 2 胜，比谁点数大。</div>
 
-      <div class="g-dice-set">
-        <div class="g-dice-col you">
-          <div class="lbl">用户</div>
-          <div class="g-die2" id="youDie"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-        <div class="g-dice-col pet">
-          <div class="lbl">大肥鱼</div>
-          <div class="g-die2" id="petDie"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="g-dice-set">
+<div class="g-dice-col you">
+<div class="g-die2" id="youDie" data-value="0"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<div class="g-dice-col pet">
+<div class="g-die2" id="petDie" data-value="0"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </div>
       </div>
-      <div class="g-result" id="res">还没掷</div>
-      <div class="g-detail" id="det">点「掷骰子」开始</div>
+      <div class="g-result" id="res">掷骰子吧！</div>
+      <div class="g-detail" id="det">还没开始～</div>
 
       <div class="g-actions">
         <button class="btn btn-primary btn-lg btn-block" id="roll" type="button">掷骰子</button>
@@ -785,76 +826,195 @@ a { -webkit-tap-highlight-color: transparent; }
 
   <div class="bottom-bar">
     <p class="g-foot">连续掷出同一点数，大肥鱼会惊讶</p>
-    <button class="btn btn-ghost btn-lg btn-block" id="reset" type="button">再来一局</button>
+    <button class="btn btn-ghost btn-lg btn-block" id="reset" type="button" disabled>再来一局</button>
   </div>
 
   <script>
     (function () {
       var faces = {
+        0: [],
         1: [4],
         2: [0, 8],
         3: [0, 4, 8],
         4: [0, 2, 6, 8],
         5: [0, 2, 4, 6, 8],
-        6: [0, 2, 3, 5, 6, 8]
+        6: [0, 2, 3, 5, 6, 8],
+        9: [0, 1, 2, 3, 4, 5, 6, 7, 8]
       };
+      var MATCH_TARGET = 2;
       var youDie = document.getElementById('youDie');
       var petDie = document.getElementById('petDie');
       var res = document.getElementById('res');
       var det = document.getElementById('det');
-      var times = 0;
-      var us = 0, ps = 0, over = false;
       var usEl = document.getElementById('us');
       var psEl = document.getElementById('ps');
       var promptEl = document.getElementById('prompt');
       var rollBtn = document.getElementById('roll');
+      var resetBtn = document.getElementById('reset');
+      var youScore = 0, petScore = 0, phase = 'play', pendingCheat = null;
+
+      /* 与 PC app/mini_games.py 的 GAME_CHEAT_HOOKS 同构：只在玩家 1:0 领先时挂起。 */
+      var CHEAT_HOOKS = {
+        dice: function (ctx) {
+          if (ctx.youScore !== 1 || ctx.petScore !== 0) return null;
+          return {
+            game: 'dice', petMove: 9,
+            reveal: '你也没说不能掷9点骰子',
+            result: '大肥鱼获胜！',
+            detail: '我的是 9 点所以我赢了！'
+          };
+        }
+      };
+
+      function armCheat() {
+        pendingCheat = null;
+        if (!(youScore === 1 && petScore === 0)) return null;
+        var hook = CHEAT_HOOKS.dice;
+        if (!hook) return null;
+        var plan = null;
+        try {
+          plan = hook({ game: 'dice', youScore: youScore, petScore: petScore, phase: phase });
+        } catch (e) {
+          return null;
+        }
+        if (!plan || plan.game !== 'dice') return null;
+        pendingCheat = plan;
+        return plan;
+      }
+
+      function consumeCheatPlan() {
+        var plan = pendingCheat;
+        pendingCheat = null;
+        return plan;
+      }
 
       function paint(el, n) {
         var dots = el.querySelectorAll('i');
+        var on = faces[n] || [];
         for (var i = 0; i < dots.length; i += 1) {
-          dots[i].className = faces[n].indexOf(i) >= 0 ? 'on' : '';
+          dots[i].className = on.indexOf(i) >= 0 ? 'on' : '';
         }
+        el.setAttribute('data-value', String(n));
       }
 
-      function roll() {
-        if (over) return;
-        times += 1;
-        var n = 1 + Math.floor(Math.random() * 6);
-        var m = 1 + Math.floor(Math.random() * 6);
+      /* 与 PC 在线页 applyState().colorFor 一致：用户开头主色，大肥鱼危险色，其余正文色。 */
+      function resultColor(text) {
+        if (String(text || '').indexOf('用户') === 0) return 'var(--primary)';
+        if (String(text || '').indexOf('大肥鱼') >= 0) return 'var(--danger-ink)';
+        return 'var(--text)';
+      }
+
+      function setResult(text) {
+        res.textContent = text;
+        res.style.color = resultColor(text);
+      }
+
+      /* WebDiceGame.snapshot: enabled = phase != over, reset_enabled = phase == over */
+      function setButtons() {
+        rollBtn.disabled = phase === 'over';
+        resetBtn.disabled = phase !== 'over';
+      }
+
+      function animateRoll() {
         youDie.classList.add('rolling');
         petDie.classList.add('rolling');
         window.setTimeout(function () {
           youDie.classList.remove('rolling');
           petDie.classList.remove('rolling');
         }, 180);
-        paint(youDie, n);
-        paint(petDie, m);
-        res.textContent = n > m ? '用户胜利！' : (m > n ? '大肥鱼赢！' : '平局！');
-        res.style.color = n > m ? 'var(--primary)' : (m > n ? 'var(--danger-ink)' : 'var(--text)');
-        det.textContent = '用户掷出 ' + n + '，大肥鱼掷出 ' + m;
-        if (n > m) { us += 1; promptEl.textContent = '你 ' + n + ' 点 · 大肥鱼 ' + m + ' 点，这局你赢'; }
-        else if (m > n) { ps += 1; promptEl.textContent = '你 ' + n + ' 点 · 大肥鱼 ' + m + ' 点，这局大肥鱼赢'; }
-        else { promptEl.textContent = '都是 ' + n + ' 点，平局重掷'; }
-        usEl.textContent = us;
-        psEl.textContent = ps;
-        if (us >= 2 || ps >= 2) {
-          over = true;
-          rollBtn.disabled = true;
-          promptEl.textContent = us >= 2 ? '你先到 2 胜，赢啦！按下方「再来一局」重开' : '大肥鱼先到 2 胜，再来一局吧';
-        }
       }
 
-      paint(youDie, 1);
-      paint(petDie, 1);
-      document.getElementById('roll').addEventListener('click', roll);
-      document.getElementById('reset').addEventListener('click', function () {
-        times = 0; us = 0; ps = 0; over = false; usEl.textContent = '0'; psEl.textContent = '0'; rollBtn.disabled = false; promptEl.textContent = '3 局 2 胜 · 掷骰比大小';
-        paint(youDie, 1);
-        paint(petDie, 1);
-        res.textContent = '还没掷';
-        res.style.color = '';
-        det.textContent = '点「掷骰子」开始';
+      function finishRound(youWon, detail, forced, cheat) {
+        usEl.textContent = youScore;
+        psEl.textContent = petScore;
+        det.textContent = detail;
+        var over = youScore >= MATCH_TARGET || petScore >= MATCH_TARGET;
+        if (over) {
+          phase = 'over';
+          setButtons();
+          setResult(youWon ? '用户赢下比赛！' : '大肥鱼赢下比赛～');
+          promptEl.textContent = '3 局 2 胜 · 最终比分 用户 ' + youScore + ' : ' + petScore + ' 大肥鱼';
+          if (window.__bfGameSettled) {
+            window.__bfGameSettled('dice', youWon, { you: youScore, pet: petScore });
+          }
+          return;
+        }
+
+        phase = 'play';
+        setButtons();
+        if (youWon && youScore === 1 && petScore === 0) armCheat();
+
+        var result, prompt;
+        if (forced) {
+          result = cheat ? cheat.result : '大肥鱼获胜！';
+          prompt = (cheat ? cheat.reveal : '你也没说不能掷9点骰子')
+            + ' · 比分 1:1 · 决胜局！谁赢下这一局谁获胜。';
+        } else if (youScore === petScore) {
+          result = youWon ? '用户赢下这一局！' : '大肥鱼获胜！';
+          prompt = '决胜局！谁赢下这一局谁获胜。';
+        } else if (youWon) {
+          result = '用户赢下这一局！';
+          prompt = '3 局 2 胜 · 继续下一局';
+        } else {
+          result = '大肥鱼获胜！';
+          prompt = '再接再厉，下一局争取扳平。';
+        }
+        setResult(result);
+        promptEl.textContent = prompt;
+      }
+
+      function roll() {
+        if (phase === 'over') return;
+        /* 钩子在玩家先拿第一分（1:0）时挂起，下一回合消费：大肥鱼掏出 9 点骰子。 */
+        var plan = consumeCheatPlan();
+        if (plan) {
+          var player = 1 + Math.floor(Math.random() * 6);
+          var pet = parseInt(plan.petMove, 10);
+          if (!isFinite(pet)) pet = 9;
+          paint(youDie, player);
+          paint(petDie, pet);
+          animateRoll();
+          petScore += 1;
+          finishRound(false, plan.detail, true, plan);
+          return;
+        }
+
+        var n = 1 + Math.floor(Math.random() * 6);
+        var m = 1 + Math.floor(Math.random() * 6);
+        paint(youDie, n);
+        paint(petDie, m);
+        animateRoll();
+        if (n === m) {
+          setResult('平局！');
+          promptEl.textContent = '平局，这一局重来（当前比分 用户 ' + youScore + ' : ' + petScore + ' 大肥鱼）';
+          det.textContent = '用户掷出 ' + n + '，大肥鱼掷出 ' + m;
+          return;
+        }
+        var youWon = n > m;
+        if (youWon) youScore += 1; else petScore += 1;
+        finishRound(youWon, '用户掷出 ' + n + '，大肥鱼掷出 ' + m);
+      }
+
+      function resetMatch() {
+        pendingCheat = null;
+        youScore = 0; petScore = 0; phase = 'play';
+        usEl.textContent = '0';
+        psEl.textContent = '0';
+        paint(youDie, 0);
+        paint(petDie, 0);
+        setResult('掷骰子吧！');
+        promptEl.textContent = '3 局 2 胜，比谁点数大。';
+        det.textContent = '还没开始～';
+        setButtons();
+      }
+
+      rollBtn.addEventListener('click', roll);
+      resetBtn.addEventListener('click', function () {
+        if (phase !== 'over') return;
+        resetMatch();
       });
+
+      resetMatch();
     })();
   </script>
 

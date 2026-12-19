@@ -749,6 +749,7 @@ a { -webkit-tap-highlight-color: transparent; }
   .mf-select.drop-up .select-menu { top: auto; bottom: calc(100% + 6px); }
   .card.has-select { overflow: visible; }
 </style>
+<link rel="stylesheet" href="bf-platform.css">
 </head>
 <body>
 
@@ -899,90 +900,15 @@ a { -webkit-tap-highlight-color: transparent; }
     <button class="btn btn-primary btn-lg btn-block" type="button" id="addReminder">添加</button>
   </div>
 
-  <script>
-(function () {
-  // 开关：按钮上的 aria-pressed 直接切换
-  document.querySelectorAll('button.switch').forEach(function (sw) {
-    sw.addEventListener('click', function () {
-      var on = sw.getAttribute('aria-pressed') === 'true';
-      sw.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-  // 滑块：把数值同步到标题右侧
-  document.querySelectorAll('input[type="range"]').forEach(function (r) {
-    var row = r.closest('.slider-row') || r.closest('.card-pad');
-    var out = row ? row.querySelector('.val') : null;
-    if (!out) return;
-    r.addEventListener('input', function () {
-      out.textContent = out.textContent.replace(/^[0-9.]+/, r.value);
-    });
-  });
-  // 多选胶囊
-  document.querySelectorAll('.chip[aria-pressed]').forEach(function (c) {
-    c.addEventListener('click', function () {
-      var on = c.getAttribute('aria-pressed') === 'true';
-      c.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-})();
+  
 
-  /* 提醒类型切换 */
-  (function () {
-    var seg = document.getElementById('typeSeg');
-    var intervalRow = document.getElementById('intervalRow');
-    var timeRow = document.getElementById('timeRow');
-    var onceRow = document.getElementById('onceRow');
-    seg.querySelectorAll('button').forEach(function (b) {
-      b.addEventListener('click', function () {
-        seg.querySelectorAll('button').forEach(function (x) { x.className = ''; x.setAttribute('aria-pressed', 'false'); });
-        b.className = 'on'; b.setAttribute('aria-pressed', 'true');
-        var loop = b.getAttribute('data-type') === 'loop';
-        intervalRow.hidden = !loop;
-        timeRow.hidden = loop;
-        onceRow.hidden = loop;
-      });
-    });
-  })();
 
-  /* 自定义下拉 */
-  (function () {
-    function closeAll(except) {
-      document.querySelectorAll('.mf-select').forEach(function (sel) {
-        if (sel === except) return;
-        sel.querySelector('.select-menu').hidden = true;
-        sel.querySelector('.select-trigger').setAttribute('aria-expanded', 'false');
-      });
-    }
-    document.querySelectorAll('.mf-select').forEach(function (sel) {
-      var trigger = sel.querySelector('.select-trigger');
-      var text = sel.querySelector('.trigger-text');
-      var menu = sel.querySelector('.select-menu');
-      trigger.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var willOpen = menu.hidden;
-        closeAll(sel);
-        if (willOpen) {
-          var r = trigger.getBoundingClientRect();
-          sel.classList.toggle('drop-up', (window.innerHeight - r.bottom) < 300);
-        }
-        menu.hidden = !willOpen;
-        trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-      });
-      menu.querySelectorAll('.select-option').forEach(function (opt) {
-        opt.addEventListener('click', function (e) {
-          e.stopPropagation();
-          text.textContent = opt.textContent;
-          menu.querySelectorAll('.select-option').forEach(function (o) { o.setAttribute('aria-selected', 'false'); });
-          opt.setAttribute('aria-selected', 'true');
-          menu.hidden = true;
-          trigger.setAttribute('aria-expanded', 'false');
-        });
-      });
-    });
-    document.addEventListener('click', function () { closeAll(null); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
-  })();
 
-</script>
+
+
+
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-runtime.js"></script>
 </body>
 </html>

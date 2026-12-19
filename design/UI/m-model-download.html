@@ -640,7 +640,8 @@ a { -webkit-tap-highlight-color: transparent; }
   :root { --dl-warn-ink: #8A5A12; --dl-ok-ink: #0F6B54; }
 
   /* ---------- 下载模型选择 ---------- */
-  .dl-sub { margin: 0 4px 16px; font-size: 14px; color: var(--muted); line-height: 1.55; }
+  .dl-sub { margin: 0 4px 16px; font-size: 14px; color: var(--muted); line-height: 1.55; overflow-wrap: anywhere; word-break: break-word; }
+  .dl-path-label { white-space: nowrap; }
   .dl-group { margin-bottom: 20px; }
   .dl-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin: 0 4px 10px; }
   .dl-head-copy strong { display: block; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
@@ -714,6 +715,7 @@ a { -webkit-tap-highlight-color: transparent; }
   .dl-sum { font-size: 14px; color: var(--muted); margin-bottom: 8px; text-align: center; }
   .dl-sum b { font-family: var(--font-mono); font-size: 18px; font-weight: 700; color: var(--text); }
 </style>
+<link rel="stylesheet" href="bf-platform.css">
 </head>
 <body>
 
@@ -734,7 +736,7 @@ a { -webkit-tap-highlight-color: transparent; }
   </header>
 
   <main class="screen has-tabbar">
-    <p class="dl-sub">手机端只列适合本地运行的轻量模型（文案 4 个 / 视觉 2 个），更大的模型请在 PC 端下载。</p>
+    <p class="dl-sub">手机端只列适合本地运行的轻量模型（文案 4 个 / 视觉 2 个），更大的模型请在 PC 端下载。安卓本地聊天使用文案模型，拍照、图片和图文分析使用视觉主模型与 mmproj。安卓本地聊天使用文案模型，拍照、图片和图文分析使用视觉主模型与 mmproj。安卓本地聊天使用文案模型，拍照、图片和图文分析使用视觉主模型与 mmproj。</p>
     <section class="dl-group">
       <div class="dl-head">
         <div class="dl-head-copy">
@@ -817,64 +819,16 @@ a { -webkit-tap-highlight-color: transparent; }
     <button class="btn btn-primary btn-lg btn-block" id="startDl" type="button">开始下载</button>
   </div>
 
-  <script>
-    (function () {
-      var rows = [].slice.call(document.querySelectorAll('.dl-row'));
-      var sumCount = document.getElementById('sumCount');
-      var sumSize = document.getElementById('sumSize');
-      var startBtn = document.getElementById('startDl');
-      var LABEL = { missing: '未下载', downloaded: '已下载', downloading: '下载中' };
+  
 
-      function stateOf(row) {
-        var m = row.className.match(/is-(missing|downloaded|downloading)/);
-        return m ? m[1] : 'missing';
-      }
 
-      function refresh() {
-        var n = 0, total = 0;
-        rows.forEach(function (row) {
-          var box = row.querySelector('.dl-check');
-          if (box && box.checked && stateOf(row) === 'missing') {
-            n += 1;
-            total += parseFloat(row.getAttribute('data-size') || '0');
-          }
-        });
-        sumCount.textContent = n;
-        sumSize.textContent = total.toFixed(2).replace(/\.00$/, '');
-      }
 
-      rows.forEach(function (row) {
-        var box = row.querySelector('.dl-check');
-        if (!box || box.disabled) return;
-        box.addEventListener('change', refresh);
-      });
 
-      startBtn.addEventListener('click', function () {
-        var picked = rows.filter(function (row) {
-          var box = row.querySelector('.dl-check');
-          return box && box.checked && !box.disabled && stateOf(row) === 'missing';
-        });
-        if (!picked.length) {
-          sumCount.textContent = '0';
-          sumSize.textContent = '0';
-          startBtn.textContent = '请先勾选要下载的模型';
-          setTimeout(function () { startBtn.textContent = '开始下载'; }, 1600);
-          return;
-        }
-        picked.forEach(function (row) {
-          row.className = row.className.replace(/is-missing/, 'is-downloading');
-          row.querySelector('.dl-state').textContent = LABEL.downloading;
-          row.querySelector('.dl-check').checked = false;
-          row.querySelector('.dl-check').disabled = true;
-        });
-        refresh();
-        startBtn.textContent = '已加入下载队列（' + picked.length + ' 个）';
-        setTimeout(function () { startBtn.textContent = '开始下载'; }, 1800);
-      });
 
-      refresh();
-    })();
-  </script>
 
+
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-runtime.js"></script>
 </body>
 </html>

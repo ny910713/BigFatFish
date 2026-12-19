@@ -1,0 +1,997 @@
+<!doctype html>
+<html lang="zh-CN" data-state="default">
+<head><meta charset="utf-8">
+<title>猜拳 · 大肥鱼</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="app">
+<style>
+:root {
+  --bg: #F5F7FB;
+  --bg-elevated: #EDF2F9;
+  --card: #FFFFFF;
+  --card-soft: #F8FAFD;
+  --text: #0F172A;
+  --muted: #55657D;
+  --line: #E2E8F0;
+  --line-strong: #CBD5E1;
+  --primary: #2457F5;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #EDF2FF;
+  --accent: #0F8F8E;
+  --accent-soft: #E7F6F4;
+  --accent-ink: #0B6B6A;
+  --danger: #D64545;
+  --danger-soft: #FEF2F2;
+  --warning: #B7791F;
+  --success: #16876B;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-window: 0 16px 48px rgba(15, 23, 42, 0.14);
+  --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Consolas, monospace;  
+    /* 动效（移动端与桌面端共用） */
+    --dur-fast: 120ms;
+    --dur: 200ms;
+    --dur-sheet: 300ms;
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+    --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  
+    /* 圆角阶梯 */
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+    --radius-pill: 9999px;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0B1220;
+  --bg-elevated: #101A2B;
+  --card: #111B2E;
+  --card-soft: #162338;
+  --text: #E8EEF8;
+  --muted: #94A3B8;
+  --line: #243247;
+  --line-strong: #33465F;
+  --primary: #6B8FFF;
+  --primary-ink: #081022;
+  --primary-soft: #1A2B52;
+  --accent: #2DD4BF;
+  --accent-soft: #123B39;
+  --danger: #F87171;
+  --danger-soft: #371D22;
+  --warning: #E2B45E;
+  --success: #34D399;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-window: 0 24px 64px rgba(0, 0, 0, 0.42);
+}
+
+/* ===========================================================
+   大肥鱼 · 移动端公共样式
+   依赖 tokens.css。所有移动端页面引用这一份，只写自己特有的部分。
+   =========================================================== */
+
+* { box-sizing: border-box; }
+
+:root { --danger-ink: #B3261E; }
+html { height: 100%; -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; padding: 0; }
+
+body {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button { font-family: inherit; }
+a { -webkit-tap-highlight-color: transparent; }
+
+/* ---------- 状态栏（54px，中间留给灵动岛） ---------- */
+.statusbar {
+  flex: 0 0 auto;
+  height: 54px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 22px 9px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.statusbar .sb-time { font-variant-numeric: tabular-nums; }
+.statusbar .sb-icons { display: flex; align-items: center; gap: 6px; }
+.statusbar svg { display: block; }
+
+/* ---------- 页面顶栏（二级页：返回 + 标题 + 右侧操作） ---------- */
+.page-head {
+  flex: 0 0 auto;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 16px 0 4px;
+}
+.page-head .back {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radius-pill);
+  transition: background-color var(--dur) var(--ease);
+}
+.page-head .back:active { background: var(--bg-elevated); }
+.page-head h1 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-head .head-action {
+  flex: 0 0 auto;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.page-head .head-action:active { background: var(--primary-soft); }
+
+/* ---------- 滚动内容区 ---------- */
+.screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 16px 24px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.screen::-webkit-scrollbar { display: none; }
+.screen.has-tabbar { padding-bottom: 20px; }
+
+/* 大标题（一级页面） */
+.big-title {
+  margin: 4px 4px 2px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.big-title small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+.big-sub {
+  margin: 0 4px 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* ---------- 卡片 ---------- */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.card + .card { margin-top: 12px; }
+
+.card-pad { padding: 16px; }
+
+/* 卡片内的小标题（比如「状态」「互动」） */
+.section-title {
+  margin: 18px 4px 8px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.section-title small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+/* ---------- 列表行 ---------- */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 12px 16px;
+  text-decoration: none;
+  color: inherit;
+}
+.row + .row { position: relative; }
+    .row + .row::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--line); }
+.row.tappable { transition: background-color var(--dur-fast) var(--ease); }
+.row.tappable:active { background: var(--bg-elevated); }
+
+.row-icon {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.row-icon svg { width: 18px; height: 18px; }
+
+.row-copy { flex: 1 1 auto; min-width: 0; }
+.row-copy strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.row-copy span {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.row .chev { flex: 0 0 auto; color: var(--line-strong); }
+.row .value {
+  flex: 0 0 auto;
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 分组标题（列表上方的小字） */
+.group-label {
+  margin: 20px 16px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* ---------- 开关（51×31，iOS 比例） ---------- */
+/* 触摸区 51×44，视觉轨道仍是 31 高（夹在 ::before 里） */
+.switch {
+  display: block;
+  flex: 0 0 auto;
+  position: relative;
+  width: 51px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 31px;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+  transition: background-color var(--dur) var(--ease);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.22);
+  transition: transform var(--dur) var(--ease-spring);
+}
+.switch[aria-pressed="true"]::before { background: var(--primary); }
+.switch[aria-pressed="true"]::after { transform: translateX(20px); }
+.switch:active::after { width: 29px; }
+
+/* 用 checkbox + label 实现的开关（真实可点） */
+.sw-ctl:checked + .switch::before { background: var(--primary); }
+.sw-ctl:checked + .switch::after { transform: translateX(20px); }
+
+/* 开关两侧的「关 / 开」文字 */
+.switch-wrap { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.switch-wrap .sw-label { font-size: 13px; color: var(--muted); }
+
+/* ---------- 按钮 ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease),
+              background-color var(--dur) var(--ease),
+              border-color var(--dur) var(--ease);
+}
+.btn:active { transform: scale(0.97); }
+.btn svg { width: 16px; height: 16px; }
+
+.btn-primary { background: var(--primary); color: var(--primary-ink); }
+.btn-primary:active { background: #1b46d4; }
+
+.btn-ghost {
+  background: var(--card);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.btn-ghost:active { background: var(--bg-elevated); }
+
+.btn-soft { background: var(--primary-soft); color: var(--primary); }
+.btn-danger { background: var(--danger-soft); color: var(--danger-ink); }
+
+.btn-block { width: 100%; }
+.btn-lg { min-height: 50px; font-size: 15px; border-radius: 14px; }
+.btn-sm { min-height: 44px; font-size: 13px; border-radius: 10px; }
+
+/* 按钮排（等分或两列） */
+.btn-row { display: flex; gap: 10px; }
+.btn-row > .btn { flex: 1 1 0; min-width: 0; }
+.btn-row.cols-3 > .btn { flex: 1 1 0; }
+
+/* ---------- 表单 ---------- */
+.field {
+  width: 100%;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card-soft);
+  color: var(--text);
+  padding: 0 14px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.field::placeholder { color: var(--muted); }
+.field:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+
+.field-row { margin-bottom: 12px; }
+.field-row:last-child { margin-bottom: 0; }
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* 下拉：包一层放箭头 */
+.select-wrap { position: relative; }
+.select-wrap::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  margin-top: -3px;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid var(--muted);
+  pointer-events: none;
+}
+.select-wrap select {
+  padding-right: 34px;
+  cursor: pointer;
+}
+
+/* ---------- 滑块 ---------- */
+.slider-row { padding: 14px 16px; }
+.slider-row + .slider-row { position: relative; }
+    .slider-row + .slider-row::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--line); }
+/* 标题 + 数值一行，说明文案另起一行（贴着标题） */
+.slider-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 12px;
+  margin-bottom: 8px;
+}
+.slider-head strong { font-size: 18px; font-weight: 500; }
+.slider-head .val {
+  justify-self: end;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+.slider-head .slider-hint {
+  grid-column: 1 / -1;
+  margin: 3px 0 0;
+  line-height: 1.45;
+}
+.slider {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.slider-hint { margin-top: 4px; font-size: 14px; color: var(--muted); }
+
+/* ---------- 胶囊选择（动作范围这类多选） ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease),
+              border-color var(--dur) var(--ease),
+              color var(--dur) var(--ease),
+              transform var(--dur-fast) var(--ease);
+}
+.chip:active { transform: scale(0.96); }
+.chip[aria-pressed="true"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 500;
+}
+.chip .tick { display: none; }
+.chip[aria-pressed="true"] .tick { display: block; }
+
+/* ---------- 状态数值（饥饿 / 心情） ---------- */
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.stat-box {
+  padding: 16px 14px;
+  text-align: center;
+}
+.stat-box + .stat-box { border-left: 1px solid var(--line); }
+.stat-num {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.stat-num em { font-style: normal; font-size: 13px; font-weight: 500; color: var(--muted); }
+.stat-label { margin-top: 2px; font-size: 13px; color: var(--muted); }
+.stat-bar {
+  margin-top: 8px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+  overflow: hidden;
+}
+.stat-bar i {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+}
+
+/* ---------- 小提示 ---------- */
+.note {
+  margin: 10px 4px 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.note.in-card { margin: 0 16px 14px; }
+
+.note-inline {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.note-inline svg { width: 13px; height: 13px; flex: 0 0 auto; margin-top: 2px; }
+
+/* ---------- 头像 ---------- */
+.avatar {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  overflow: hidden;
+  background: var(--primary-soft);
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar.sm { width: 34px; height: 34px; border-radius: 10px; }
+.avatar.lg { width: 56px; height: 56px; border-radius: 16px; }
+
+/* ---------- 底部标签栏（83px = 49 + 34 横条） ---------- */
+.tabbar {
+  flex: 0 0 auto;
+  height: 83px;
+  padding-bottom: 34px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-top: 0.5px solid var(--line);
+}
+.tabbar a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 49px;
+  font-size: 11px;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color var(--dur) var(--ease);
+}
+.tabbar a svg { width: 22px; height: 22px; }
+.tabbar a.active { color: var(--primary); font-weight: 600; }
+.tabbar a:active { color: var(--primary); }
+
+/* ---------- 底部固定操作栏 ---------- */
+.bottom-bar {
+  flex: 0 0 auto;
+  padding: 10px 16px 34px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-top: 0.5px solid var(--line);
+}
+
+/* ---------- 空状态 ---------- */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 56px 24px;
+  text-align: center;
+}
+.empty-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.empty-icon svg { width: 30px; height: 30px; }
+.empty strong { font-size: 15px; font-weight: 600; }
+.empty p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+
+/* ---------- 深色 ---------- */
+:root[data-theme="dark"] .tabbar,
+:root[data-theme="dark"] .bottom-bar { background: rgba(17, 27, 46, 0.92); }
+:root[data-theme="dark"] .switch::after { background: #E8EEF8; }
+
+/* ---------- 减少动效 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; }
+}
+/* ---------- 深色补充：页面里写死的浅色块 ---------- */
+:root[data-theme="dark"] .stage {
+  background: radial-gradient(120% 90% at 50% 8%, #16233A 0%, #101A2B 58%, #0B1220 100%);
+}
+:root[data-theme="dark"] .stage .bubble,
+:root[data-theme="dark"] .stage .bubble::after,
+:root[data-theme="dark"] .stage-tag { background: rgba(17, 27, 46, .94); }
+:root[data-theme="dark"] .thumb { background: linear-gradient(135deg, #16233A, #101A2B); }
+:root[data-theme="dark"] .thumb::before,
+:root[data-theme="dark"] .thumb::after { background: #243247; }
+:root[data-theme="dark"] .danger-zone { border-color: #3A2226; }
+:root[data-theme="dark"] .danger-zone .row + .row { border-top-color: #3A2226; }
+:root[data-theme="dark"] .guess.high .tag { background: #371D22; }
+:root[data-theme="dark"] .guess.low .tag { background: #12233F; }
+:root[data-theme="dark"] .badge-on { color: #34D399; }
+:root[data-theme="dark"] .tip-card { background: #16233A; }
+/* ---------- 小游戏通用 ---------- */
+.g-sub { margin: -2px 4px 14px; font-size: 14px; color: var(--muted); line-height: 1.55; }
+.g-panel {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  padding: 15px 14px 30px;
+  box-shadow: var(--shadow);
+}
+.g-score {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+.g-score .u { color: var(--primary); }
+.g-score .s { color: var(--text); }
+.g-score .p { color: var(--danger-ink); }
+  .g-prompt { margin: 8px 0 0; font-size: 14px; color: var(--muted); text-align: center; line-height: 20px; }
+.g-result { margin-top: 14px; font-size: 20px; font-weight: 600; text-align: center; }
+.g-detail { margin-top: 4px; font-size: 14px; color: var(--muted); text-align: center; line-height: 1.5; }
+.g-choice { display: flex; gap: 8px; }
+.g-choice button {
+  flex: 1 1 0; min-height: 48px;
+  border: 1px solid var(--line); border-radius: 7px;
+  background: var(--card); color: var(--text);
+  font-family: var(--font-sans); font-size: 15px; font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.g-choice button:active { transform: scale(.96); background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.g-choice button[disabled] { opacity: .45; }
+.g-hands { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.g-hand { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.g-hand .val { margin: auto 0; font-size: 40px; font-weight: 700; line-height: 1; }
+  .g-hand .val svg { width: 60px; height: 60px; display: block; margin: 0 auto; }
+.g-actions { display: flex; gap: 8px; margin-top: 16px; }
+.g-actions .btn { flex: 1 1 0; }
+.g-foot { margin-top: 12px; font-size: 14px; color: var(--muted); text-align: center; }
+  .bottom-bar .g-foot { margin: 0 0 10px; }
+.g-hist { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+.g-hist div { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+/* 骰子 */
+.g-die {
+  width: 118px; height: 118px; margin: 4px auto 2px;
+  border-radius: 22px; background: #FFFFFF;
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow);
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+  padding: 16px; gap: 7px;
+  transition: transform var(--dur) var(--ease-spring);
+}
+.g-die.rolling { transform: rotate(18deg) scale(.92); }
+.g-die i { display: block; border-radius: 50%; background: var(--text); opacity: 0; }
+.g-die i.on { opacity: 1; }
+
+/* 井字棋 / 扫雷 / 数独 棋盘 */
+.g-board3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 300px; margin: 0 auto; }
+.g-board3 button {
+  aspect-ratio: 1; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--card-soft); color: var(--primary);
+  font-size: 34px; font-weight: 700; line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.g-board3 button:active { transform: scale(.95); }
+.g-board3 button.o { color: var(--danger); }
+.g-board3 button.win { background: var(--accent-soft); border-color: var(--accent); }
+
+  /* 再来一局：与「开始下载」一致的全宽主按钮，禁用时灰化 */
+  .btn.btn-primary:disabled,
+  .btn.btn-primary[disabled] {
+    background: var(--bg-elevated);
+    border-color: var(--line);
+    color: var(--muted);
+    cursor: not-allowed;
+    opacity: 1;
+    transform: none;
+  }
+  /* 游戏区域撑满到操作栏上方 15px */
+  .screen { display: flex; flex-direction: column; padding: 0 16px 15px; }
+  .screen > * { flex: 0 0 auto; }
+  .g-panel { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-start; }
+  .g-panel > * { flex: 0 0 auto; }
+  /* 比分行固定在顶部 15px 处；其余内容在剩余空间居中 */
+  .g-panel > .g-choice { margin-top: 16px; }
+  /* 去掉手势上方重复的用户/大肥鱼标签后，整组手势图标在提示与结果之间居中。
+     上、下留白都取结果区同一 margin（14px），两侧相等。 */
+  .g-panel > .g-hands { flex: 1 1 auto; margin-top: 14px; }
+
+  /* 棋盘带 margin:0 auto，flex 下不会自动撑满，显式给宽度 */
+  .g-panel > .g-board3,
+  .g-panel > .g-board7,
+  .g-panel > .g-board9 { width: 100%; }
+
+  /* ============================================================
+     规则 / 钩子对齐 PC：手势区固定高度，作弊时只把大肥鱼图标放大 2.5 倍
+     ============================================================ */
+  .g-hands { --rps-icon: min(60px, calc((100vw - 72px) / 5)); align-items: stretch; }
+  /* 提示文案最长会折成两行：始终预留两行高度，切换回合/作弊时不会挤动下方手势区 */
+  .g-prompt { min-height: 3.1em; display: flex; align-items: center; justify-content: center; }
+  .g-hand { min-width: 0; }
+  .g-hand .val { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; width: 100%; min-height: calc(var(--rps-icon) * 2.5); margin: 0; }
+  .g-hand .val svg { width: var(--rps-icon); height: var(--rps-icon); flex: 0 0 auto; margin: 0 auto; transform-origin: center center; }
+  .g-hand .val.cheat svg { transform: scale(2.5); }
+
+  /* 按钮：可用 / 悬停 / 按下 / 禁用 */
+  .g-choice button { transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur-fast) var(--ease); }
+  .g-choice button:focus-visible, .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .g-choice button[disabled] { opacity: .45; cursor: not-allowed; }
+  .btn { transition: transform var(--dur-fast) var(--ease), background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), opacity var(--dur) var(--ease); }
+  .btn:disabled { cursor: not-allowed; }
+  .btn.btn-primary:disabled:active { transform: none; background: var(--bg-elevated); }
+  @media (hover: hover) {
+    .g-choice button:not([disabled]):hover { border-color: var(--primary); color: var(--primary); }
+    .btn-primary:not(:disabled):hover { opacity: .92; }
+  }
+  /* 短屏（如 360×740）：压缩上下留白，保证整块面板仍能一屏放下（原页面在这里同样不滚动） */
+  @media (max-height: 760px) {
+    .g-panel { padding-top: 10px; padding-bottom: 18px; }
+    .g-panel > .g-choice { margin-top: 16px; }
+    .g-panel > .g-hands { margin-top: 14px; }
+  }
+  /* 360px 及更窄：作弊台词（17 个全角字）仍保持单行，不把结果区撑高 */
+  @media (max-width: 370px) {
+    .g-detail { font-size: 14px; }
+  }
+</style>
+
+<style data-mobile-typography-align="2026-12-19">
+/* 所有游戏面板：主提示到说明文案的4px间距（以掷骰子面板为基准） */
+.g-detail{margin-top:4px!important}
+</style>
+<link rel="stylesheet" href="bf-platform.css">
+</head>
+<body>
+
+<div class="statusbar">
+    <span class="sb-time">9:41</span>
+    <span class="sb-icons">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1 4.2a10 10 0 0 1 14 0M3.6 6.9a6.2 6.2 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+      <svg width="25" height="12" viewBox="0 0 25 12" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="21" height="11" rx="3.2" stroke="currentColor" stroke-opacity=".35"/><rect x="2" y="2" width="16" height="8" rx="1.8" fill="currentColor"/><path d="M23 4.2v3.6a2 2 0 0 0 0-3.6Z" fill="currentColor" fill-opacity=".4"/></svg>
+    </span>
+  </div>
+
+  <header class="page-head">
+    <a class="back" href="m-pet.html" aria-label="返回">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <h1>猜拳</h1>
+  </header>
+
+  <main class="screen">
+    <p class="g-sub">和 大肥鱼 玩个小游戏，赢了会开心哦～</p>
+
+    <div class="g-panel">
+      <div class="g-score"><span class="u">用户 <span id="us">0</span></span><span class="s"> : </span><span class="p"><span id="ps">0</span> 大肥鱼</span></div>
+      <div class="g-prompt" id="prompt">3 局 2 胜 · 选一个手势吧</div>
+
+<div class="g-hands">
+<div class="g-hand">
+<div class="val" id="you" style="color:var(--primary)">？</div>
+</div>
+<div class="g-hand">
+<div class="val" id="pet" style="color:var(--danger-ink)">？</div>
+        </div>
+      </div>
+
+      <div class="g-result" id="res">出拳吧！</div>
+      <div class="g-detail" id="det">我还没出手～</div>
+
+      <div class="g-choice">
+        <button type="button" data-rps="石头">石头</button>
+        <button type="button" data-rps="剪刀">剪刀</button>
+        <button type="button" data-rps="布">布</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="bottom-bar">
+    <p class="g-foot">结果会影响大肥鱼的心情</p>
+    <button class="btn btn-primary btn-lg btn-block" id="reset" type="button" disabled>再来一局</button>
+  </div>
+
+  <script>
+    (function () {
+      var options = ['石头', '剪刀', '布'];
+      var beatedBy = { '石头': '布', '剪刀': '石头', '布': '剪刀' };
+      var MATCH_TARGET = 2;
+      var userScore = 0, petScore = 0, phase = 'play', pendingCheat = null;
+      var el = function (id) { return document.getElementById(id); };
+
+      /* 与 PC app/mini_games.py 的 GAME_CHEAT_HOOKS 同构：只在玩家 1:0 领先时挂起。 */
+      var CHEAT_HOOKS = {
+        rps: function (ctx) {
+          if (ctx.youScore !== 1 || ctx.petScore !== 0) return null;
+          return {
+            game: 'rps', petMove: 'same',
+            reveal: '大的胜过小的',
+            result: '大肥鱼获胜！',
+            detail: '和我出的一样，但我的更大所以我赢！'
+          };
+        }
+      };
+
+      /* 手势图标：与 PC 端 game-rps.html 一致 */
+      var icons = {
+  "剪刀": "<svg fill=\"currentColor\" aria-hidden=\"true\" t=\"1796660995616\" class=\"icon\" viewBox=\"0 0 1024 1024\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" p-id=\"7144\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><path d=\"M567.1 512l318.5-319.3c5-5 1.5-13.7-5.6-13.7h-90.5c-2.1 0-4.2 0.8-5.6 2.3l-273.3 274-90.2-90.5c12.5-22.1 19.7-47.6 19.7-74.8 0-83.9-68.1-152-152-152s-152 68.1-152 152 68.1 152 152 152c27.7 0 53.6-7.4 75.9-20.3l90 90.3-90.1 90.3C341.6 589.4 315.7 582 288 582c-83.9 0-152 68.1-152 152s68.1 152 152 152 152-68.1 152-152c0-27.2-7.2-52.7-19.7-74.8l90.2-90.5 273.3 274c1.5 1.5 3.5 2.3 5.6 2.3H880c7.1 0 10.7-8.6 5.6-13.7L567.1 512zM288 370c-44.1 0-80-35.9-80-80s35.9-80 80-80 80 35.9 80 80-35.9 80-80 80z m0 444c-44.1 0-80-35.9-80-80s35.9-80 80-80 80 35.9 80 80-35.9 80-80 80z\" p-id=\"7145\"></path></svg>",
+  "石头": "<svg fill=\"currentColor\" aria-hidden=\"true\" class=\"rock-line icon\" t=\"1796661283400\" class=\"icon\" viewBox=\"0 0 1024 1024\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" p-id=\"16236\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><path d=\"M891.38601614 164.69091618a107.00135538 107.00135538 0 0 0-143.60744561-19.64936492 106.94612175 106.94612175 0 0 0-161.03365678-49.29601736 107.08420583 107.08420583 0 0 0-196.36937345-8.0364936 106.95993015 106.95993015 0 0 0-177.60374667 69.84292883l-19.53889763 204.97201178a24.13709758 24.13709758 0 0 0 0.26235975 6.40710143l-53.63185755 49.46171827-0.98039699 1.15990629a147.8190101 147.8190101 0 0 0-24.28899008 44.35260723c-12.35852537 36.24707161-7.59462453 70.94760148 13.80840823 100.35951102l0.26235975 0.34521021 114.85833966 146.93527198c2.23696213 3.60399455 19.46985561 33.30588065 19.46985561 90.25175619v122.6324735A73.6540495 73.6540495 0 0 0 336.53655662 998.05596972h383.40426291a73.72309153 73.72309153 0 0 0 73.65404952-73.6402411V828.37824939c-1.29799037-19.55270605 0.45567747-75.1453576 23.3224015-100.41474465 14.85784726-12.12378243 97.6254462-88.37381268 65.16187843-260.64751377a24.85513482 24.85513482 0 0 0-0.86992972-3.24497594 106.2004677 106.2004677 0 0 0 17.9509307-49.79312008l16.33534695-171.22426206a106.32474337 106.32474337 0 0 0-24.10948077-78.36271671z m-119.88460026 22.90814926a58.68573497 58.68573497 0 0 1 95.78892789 50.81494229l-16.32153853 171.22426205a58.75477703 58.75477703 0 0 1-63.98816374 52.85858672A58.78239383 58.78239383 0 0 1 733.88731185 405.67525663c0.38663543-2.333621 0.70422882-4.6810504 0.93897177-7.05609661l17.19146824-180.32400308a58.18863228 58.18863228 0 0 1 19.48366402-30.6960915z m-123.72333775-62.78683222c1.8503267 0 3.72827022 0.08285045 5.62002216 0.26235975a58.68573497 58.68573497 0 0 1 52.84477829 63.98816374l-2.05745283 21.59635047a108.16126167 108.16126167 0 0 0-1.8503267 12.04093199L685.9859437 393.97953485c-0.23474293 2.37504622-0.34521021 4.75009243-0.41425223 7.09752183a58.67192658 58.67192658 0 0 1-115.76969462-7.82936746l21.18209823-224.35901693a58.81001065 58.81001065 0 0 1 56.79398305-44.07643907z m-155.42744305-49.08889126A58.68573497 58.68573497 0 0 1 545.14017975 139.73912252L543.16557739 161.26643095a105.80002386 105.80002386 0 0 0-1.87794352 12.13759083l-19.53889767 204.91677813a109.65256976 109.65256976 0 0 0-0.40044383 13.94649232l-2.08506964 22.09345318-102.18222092-103.43878606-0.55233632-0.55233633c-0.35901861-0.33140179-1.28418196-1.1875231-2.76168164-2.41647144L425.83553264 177.83652082a104.94390255 104.94390255 0 0 0 0-19.33177152l2.45789666-30.11613836a58.75477703 58.75477703 0 0 1 64.05720578-52.66526898z m-231.47034717 86.41301871a58.68573497 58.68573497 0 0 1 116.48773184-2.89976574l-10.0663296 123.25385186c-33.66489926-10.42534821-67.02601355-5.040069-96.83836692 15.76920221l-1.38084083 0.93897177-23.3500183 21.52730841z m560.22093033 480.04931213c-15.00973975 32.21501639-33.56824042 47.36284023-35.0457401 48.53655493l-1.38084081 0.99420539-1.60177536 1.65700898c-18.90371087 19.62174809-30.95845125 49.21316693-35.83281936 87.95956043a289.81087195 289.81087195 0 0 0-1.94698556 49.39267624v93.64862462A25.35223751 25.35223751 0 0 1 719.94081953 949.72654091H336.53655662a25.26938706 25.26938706 0 0 1-25.25557867-25.25557866v-122.67389872c0-75.94624527-25.5179384-114.22315289-28.43151253-118.32425012l-0.3314018-0.46948589-115.28640031-147.45999149c-11.62667973-16.19726285-14.01553437-34.12057674-7.30464796-54.80557226a103.63210377 103.63210377 0 0 1 15.18924904-29.12193295l124.27567407-114.60978833c17.77142139-11.93046471 36.05375389-14.4297866 55.85501131-7.63604975a88.47047153 88.47047153 0 0 1 27.94821826 16.00394514l169.37393535 171.54185545c11.29527793 11.62667973 8.76833923 20.27074329 5.96523235 24.63420029l-0.93897175 1.38084081c-11.80618903 17.49525323-27.61681646 25.62840566-48.32942881 24.85513482a90.44507392 90.44507392 0 0 1-32.2288248-7.62224135l-3.12070027-1.60177535-3.81112068-0.60756995c-17.9509307-2.87214892-76.19479662-42.12945351-119.95364229-76.87140863A24.1647144 24.1647144 0 0 0 320.0631256 518.90420412c0.99420539 0.80088767 24.85513482 19.74602377 53.57662393 39.69917366 49.77931167 34.63148784 72.54937685 43.57933637 85.17026197 46.35482643a139.28541383 139.28541383 0 0 0 46.49291052 11.04672657c21.27875708 1.15990629 40.51386975-3.14831707 57.13919324-12.60707671l-3.686845 6.54518551-0.19331771-0.12427567c2.22315372 1.38084082 54.63987137 33.14017975 49.97262939 117.37146996a24.1647144 24.1647144 0 0 0 22.78387358 25.47651318h1.38084081a24.1647144 24.1647144 0 0 0 24.09567238-22.8252988c4.99864377-89.93416281-41.06620607-137.0484517-63.10442562-154.26753675 1.25656515-1.6708174 2.48551348-3.36925162 3.686845-5.13672787a64.89951868 64.89951868 0 0 0 11.04672658-27.28541466c2.15411168-13.54604848 0.91135493-33.33349746-15.63111812-53.64566598a107.40179921 107.40179921 0 0 0 25.35223752 5.52336329q5.19196149 0.4971027 10.34249776 0.4971027a106.2004677 106.2004677 0 0 0 67.9649853-24.50992461q3.94920477-3.27259275 7.5393909-6.9042041A106.90469651 106.90469651 0 0 0 782.39624997 510.61915918q5.15053627 0.4971027 10.2320305 0.49710269a106.32474337 106.32474337 0 0 0 45.73344806-10.37011457c6.72469482 54.05991822 0.89754653 102.54123952-17.26051029 141.4395255z\" p-id=\"16237\"></path></svg>",
+  "布": "<svg fill=\"currentColor\" aria-hidden=\"true\" t=\"1796661041590\" class=\"icon\" viewBox=\"0 0 1024 1024\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" p-id=\"11388\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><path d=\"M468.304267 1023.90001h-0.09999c-64.393712 0-125.887706-19.498096-177.982619-56.394493-52.294893-36.996387-90.491163-88.191388-110.5892-148.085538l-0.499951-1.499854-2.199786-6.799336L49.445171 405.260424c-16.598379-48.295284 8.899131-101.490089 57.094425-118.68841l0.29997-0.09999c37.396348-12.89874 77.992384-0.19998 102.589982 28.797188l-15.998438-113.188946c-4.19959-23.897666 1.499854-49.195196 15.598477-69.493214 14.398594-20.597988 35.696514-34.296651 60.094131-38.596231 24.597598-4.39957 49.495166 1.299873 70.193146 16.098428 16.598379 11.798848 28.697198 27.997266 34.996582 46.69544l0.19998-64.793672c0-50.695049 41.995899-91.991017 93.690851-91.991017 51.294991 0 93.190899 40.896006 93.59086 91.191095l5.799434 126.987598 7.599258-43.095791c3.199688-23.997656 15.498486-45.695538 34.696611-61.094034 19.798067-15.898447 44.295674-22.997754 69.093253-20.198027l0.399961 0.09999c24.697588 3.199688 46.69544 15.798457 62.093936 35.396543 15.298506 19.598086 22.197832 44.095694 19.298115 68.793282l-0.19998 1.099893L706.980959 549.346353c-0.399961 2.999707-0.799922 6.299385-1.299873 9.799043-1.499854 10.798945-5.199492 37.696319-3.899619 48.995215 1.599844-1.299873 3.699639-3.499658 5.799433-6.999316l72.492921-131.48716 1.099893-1.599843c18.098233-25.197539 48.695245-41.995899 81.892002-44.895616 31.396934-2.799727 61.394004 7.299287 82.291964 27.597305 21.497901 20.997949 33.396739 46.395469 34.19666 73.392833 0.799922 24.897569-7.499268 50.79504-24.597597 76.892491-4.599551 7.699248-47.095401 79.192266-96.290597 153.984962C763.975393 898.912216 725.179182 933.808808 704.281223 946.507568c-33.99668 24.697588-71.393028 43.795723-111.289132 56.994434-40.296065 13.298701-82.291964 20.198028-124.787814 20.497998l0.09999-0.09999zM240.726492 800.321844c32.496826 95.490675 123.687921 159.484425 227.377795 159.584415 72.29294-0.499951 141.386193-23.297725 199.78049-65.993555l1.299873-0.999903 1.399863-0.799921c8.199199-4.799531 41.995899-31.396934 134.786837-172.383166 50.99502-77.492432 94.590763-151.285226 94.990724-151.985158l0.899912-1.399863c24.597598-37.196368 13.498682-56.194512-0.499951-69.893175-7.499268-7.299287-19.198125-10.798945-31.996875-9.699052-13.998633 1.199883-27.097354 7.799238-34.596622 17.29831l-70.893077 128.687433-0.19998 0.299971c-16.698369 28.497217-43.995704 43.795723-71.193048 39.896104-22.497803-3.199688-35.796504-18.898154-40.196074-23.997657l-0.499951-0.499951c-17.998242-20.697979-14.998535-53.694756-8.899131-98.190411 0.499951-3.399668 0.899912-6.599356 1.299873-9.499072l0.09999-0.799922 53.594766-349.765843c1.599844-15.998438-9.899033-30.597012-25.797481-32.796798-15.598477-1.699834-30.996973 10.598965-32.896787 26.397423l-0.199981 1.699834L586.992676 477.353383l-0.899912 2.599747c-6.599356 18.298213-22.697783 28.997168-40.196074 26.497412-13.298701-1.899814-29.297139-12.59877-30.896983-36.496436v-0.699932L497.801387 92.790938V91.991017c0-15.498486-13.298701-27.997266-29.59711-27.997266-16.398399 0-29.6971 12.59877-29.6971 27.997266v0.09999l-1.199883 377.963089c0.499951 18.798164-12.89874 34.596621-30.996973 36.296456-18.298213 1.699834-33.89669-11.098916-36.796406-29.897081l-54.694659-294.871204c-2.899717-15.898447-19.098135-27.297334-34.596621-24.597598h-0.099991c-7.499268 1.299873-14.098623 5.599453-18.598183 12.098819-4.599551 6.599356-6.399375 14.598574-5.099502 22.097842l0.19998 1.299873 49.095206 348.066009v2.199785c0 24.097647-14.998535 35.396543-27.897276 37.8963-12.69876 2.399766-30.597012-2.499756-38.996192-24.297628l-0.09999-0.19998-72.892882-190.281418c-5.599453-15.498486-22.997754-24.197637-37.996289-19.098135-15.198516 5.499463-23.197735 22.397813-17.898252 37.696319l0.29997 0.999902 127.587541 406.160336 2.899717 8.699151z\" p-id=\"11389\"></path></svg>"
+      };
+
+      function armCheat() {
+        pendingCheat = null;
+        if (!(userScore === 1 && petScore === 0)) return null;
+        var hook = CHEAT_HOOKS.rps;
+        if (!hook) return null;
+        var plan = null;
+        try {
+          plan = hook({ game: 'rps', youScore: userScore, petScore: petScore, phase: phase });
+        } catch (e) {
+          return null;
+        }
+        if (!plan || plan.game !== 'rps') return null;
+        pendingCheat = plan;
+        return plan;
+      }
+
+      function consumeCheatPlan() {
+        var plan = pendingCheat;
+        pendingCheat = null;
+        return plan;
+      }
+
+      function setScore() {
+        el('us').textContent = userScore;
+        el('ps').textContent = petScore;
+      }
+
+      /* 与 PC 在线页 applyState().colorFor 一致：用户开头主色，大肥鱼危险色，其余正文色。 */
+      function resultColor(text) {
+        if (String(text || '').indexOf('用户') === 0) return 'var(--primary)';
+        if (String(text || '').indexOf('大肥鱼') >= 0) return 'var(--danger-ink)';
+        return 'var(--text)';
+      }
+
+      function setResult(text) {
+        var res = el('res');
+        res.textContent = text;
+        res.style.color = resultColor(text);
+      }
+
+      function setHands(you, pet, special) {
+        var youEl = el('you'), petEl = el('pet');
+        if (you) youEl.innerHTML = icons[you]; else youEl.textContent = '？';
+        if (pet) petEl.innerHTML = icons[pet]; else petEl.textContent = '？';
+        petEl.classList.toggle('cheat', !!special);
+      }
+
+      /* WebRockPaperScissorsGame.snapshot: enabled = phase != over, reset_enabled = phase == over */
+      function setButtons() {
+        var enabled = phase !== 'over';
+        document.querySelectorAll('[data-rps]').forEach(function (b) { b.disabled = !enabled; });
+        el('reset').disabled = phase !== 'over';
+      }
+
+      function finishRound(youWon, detail, forced, cheat) {
+        setScore();
+        el('det').textContent = detail;
+        var over = userScore >= MATCH_TARGET || petScore >= MATCH_TARGET;
+        if (over) {
+          phase = 'over';
+          setButtons();
+          setResult(youWon ? '用户赢下比赛！' : '大肥鱼赢下比赛～');
+          el('prompt').textContent = '3 局 2 胜 · 最终比分 用户 ' + userScore + ' : ' + petScore + ' 大肥鱼';
+          if (window.__bfGameSettled) {
+            window.__bfGameSettled('rps', youWon, { you: userScore, pet: petScore });
+          }
+          return;
+        }
+
+        phase = 'play';
+        setButtons();
+        if (youWon && userScore === 1 && petScore === 0) armCheat();
+
+        var result, prompt;
+        if (forced) {
+          result = cheat ? cheat.result : '大肥鱼获胜！';
+          prompt = (cheat ? cheat.reveal : '大的胜过小的')
+            + ' · 比分 1:1 · 决胜局！谁赢下这一局谁获胜。';
+        } else if (userScore === petScore) {
+          result = youWon ? '用户胜利！' : '大肥鱼获胜！';
+          prompt = '决胜局！谁赢下这一局谁获胜。';
+        } else if (youWon) {
+          result = '用户胜利！';
+          prompt = '3 局 2 胜 · 继续下一局';
+        } else {
+          result = '大肥鱼获胜！';
+          prompt = '再接再厉，下一局争取扳平。';
+        }
+        setResult(result);
+        el('prompt').textContent = prompt;
+      }
+
+      function choose(you) {
+        if (phase === 'over') return;
+        /* 钩子在玩家先拿第一分（1:0）时挂起，下一回合消费：同手势但大肥鱼的手势放大。 */
+        var plan = consumeCheatPlan();
+        if (plan) {
+          var samePet = (plan.petMove === 'same' || plan.petMove === null || plan.petMove === undefined)
+            ? you : String(plan.petMove);
+          petScore += 1;
+          setHands(you, samePet, true);
+          finishRound(false, plan.detail, true, plan);
+          return;
+        }
+
+        var pet = options[Math.floor(Math.random() * 3)];
+        setHands(you, pet, false);
+        if (you === pet) {
+          setResult('平局！');
+          el('prompt').textContent = '平局，这一局重来（当前比分 用户 ' + userScore + ' : ' + petScore + ' 大肥鱼）';
+          el('det').textContent = '用户出 ' + you + '   ·   大肥鱼出 ' + pet;
+          return;
+        }
+        var youWon = beatedBy[you] !== pet;
+        if (youWon) userScore += 1; else petScore += 1;
+        finishRound(youWon, '用户出 ' + you + '   ·   大肥鱼出 ' + pet);
+      }
+
+      function resetMatch() {
+        pendingCheat = null;
+        userScore = 0; petScore = 0; phase = 'play';
+        setScore();
+        setHands();
+        setResult('出拳吧！');
+        el('prompt').textContent = '3 局 2 胜 · 选一个手势吧';
+        el('det').textContent = '我还没出手～';
+        setButtons();
+      }
+
+      document.querySelectorAll('[data-rps]').forEach(function (btn) {
+        btn.addEventListener('click', function () { choose(btn.getAttribute('data-rps')); });
+      });
+
+      el('reset').addEventListener('click', function () {
+        if (phase !== 'over') return;
+        resetMatch();
+      });
+
+      resetMatch();
+    })();
+  </script>
+
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-game-bridge.js"></script>
+</body>
+</html>

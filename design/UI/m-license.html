@@ -686,6 +686,7 @@ a { -webkit-tap-highlight-color: transparent; }
   .credit strong { display: block; color: var(--text); font-size: 13px; font-weight: 600; margin-bottom: 2px; }
   .credit .mono { font-family: var(--font-mono); font-size: 12px; }
 </style>
+<link rel="stylesheet" href="bf-platform.css">
 </head>
 <body>
 
@@ -729,8 +730,16 @@ a { -webkit-tap-highlight-color: transparent; }
       </div>
       <div class="credit">
         <strong>语音运行时 · sherpa-onnx</strong>
-        使用 sherpa-onnx Android AAR（静态链接 ONNX Runtime）完成离线 VITS 推理。<br>
+        使用 sherpa-onnx Android AAR（静态链接 ONNX Runtime）完成离线 VITS 语音合成与中文语音识别。<br>
         来源：https://github.com/k2-fsa/sherpa-onnx<br>
+        <span class="mono">Apache-2.0</span>
+      </div>
+      <div class="credit">
+        <strong>本地流式语音识别 · Zipformer CTC 中文模型</strong>
+        聊天语音输入使用 sherpa-onnx 的 OnlineRecognizer 在手机本地边录边识别，不上传录音，也不依赖系统语音服务。<br>
+        模型：sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01（byte-BPE，仅中文）<br>
+        来源：https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models ·
+        https://huggingface.co/csukuangfj/icefall-streaming-zipformer-small-ctc-zh-2025-04-01<br>
         <span class="mono">Apache-2.0</span>
       </div>
       <div class="credit">
@@ -741,8 +750,9 @@ a { -webkit-tap-highlight-color: transparent; }
       </div>
       <div class="credit">
         <strong>本地模型运行时 · llama.cpp / llama-kotlin-android</strong>
-        手机端 GGUF 模型加载与生成使用 llama.cpp 的 Android JNI 运行库<br>
-        （llama-kotlin-android 0.1.7，libllama-android.so / libc++_shared.so）。<br>
+        手机端文案模型使用 llama.cpp Android JNI 运行库<br>
+        （llama-kotlin-android 0.1.7，libllama-android.so / libc++_shared.so）；视觉模型使用
+        llama.cpp b12602 的 llama-server 与 libllama / libggml / libmtmd 运行库。<br>
         来源：https://github.com/ggml-org/llama.cpp · https://github.com/codeshipping/llama-kotlin-android<br>
         <span class="mono">llama.cpp MIT；llama-kotlin-android MIT</span>
       </div>
@@ -759,40 +769,15 @@ a { -webkit-tap-highlight-color: transparent; }
 
   </main>
 
-<script>
-(function () {
-  // 开关：按钮上的 aria-pressed 直接切换
-  document.querySelectorAll('button.switch').forEach(function (sw) {
-    sw.addEventListener('click', function () {
-      var on = sw.getAttribute('aria-pressed') === 'true';
-      sw.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-  // 滑块：把数值同步到标题右侧
-  document.querySelectorAll('input[type="range"]').forEach(function (r) {
-    var row = r.closest('.slider-row') || r.closest('.card-pad');
-    var out = row ? row.querySelector('.val') : null;
-    if (!out) return;
-    r.addEventListener('input', function () {
-      out.textContent = out.textContent.replace(/^[0-9.]+/, r.value);
-    });
-  });
-  // 多选胶囊
-  document.querySelectorAll('.chip[aria-pressed]').forEach(function (c) {
-    c.addEventListener('click', function () {
-      var on = c.getAttribute('aria-pressed') === 'true';
-      c.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-})();(function () {
-  document.querySelectorAll('a.row[href="#"]').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      e.preventDefault();
-      var sub = a.querySelector('.row-copy span');
-      if (sub) sub.textContent = '已是最新版本 · 刚刚检查过';
-    });
-  });
-})();
-</script>
+
+
+
+
+
+
+
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-runtime.js"></script>
 </body>
 </html>

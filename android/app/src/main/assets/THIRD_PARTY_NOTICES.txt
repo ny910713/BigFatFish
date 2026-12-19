@@ -1,0 +1,99 @@
+大肥鱼 Android v2.0.0 — 第三方组件与模型许可说明
+====================================================
+
+本应用包含以下第三方组件/模型。原许可文本在可能的情况下随组件一起提供；
+本文件仅作汇总，最终以各项目原始许可为准。
+
+0. 大肥鱼主程序代码
+   许可：MIT（Copyright (c) 2026 炒麵南瓜粥 (ny910713)）
+   许可文件：assets/licenses/BigFatFish-LICENSE.txt
+
+1. sherpa-onnx
+   用途：Android 端离线 VITS 语音合成（Piper / MeloTTS）与本地流式中文语音识别
+   来源：https://github.com/k2-fsa/sherpa-onnx
+   许可：Apache License 2.0
+   说明：Android AAR 静态链接 ONNX Runtime，随 AAR 自带相应的 libsherpa-onnx-jni.so。
+
+2. Piper
+   用途：离线中文语音合成（zh_CN-huayan-medium）
+   来源：https://github.com/rhasspy/piper
+         https://huggingface.co/rhasspy/piper-voices
+   许可：Piper 代码为 MIT；中文音色的 MODEL_CARD 标注数据集许可 Unknown。
+         本项目沿用 PC 端已使用的同一 Piper 音色资源进行本地分发。
+   模型卡：assets/tts/piper/MODEL_CARD
+
+3. MeloTTS
+   用途：离线中英混读语音合成（vits-melo-tts-zh_en int8 ONNX）
+   与英文女声语音合成（vits-melo-tts-en；官方发布包为 FP32 ONNX，
+   随包为等结构的动态 int8 量化版，speaker 0 EN-US）
+   来源：https://github.com/myshell-ai/MeloTTS
+         https://huggingface.co/csukuangfj/vits-melo-tts-zh_en
+         https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models (vits-melo-tts-en.tar.bz2)
+   许可：MIT
+   许可文件：assets/tts/melo/LICENSE、assets/tts/melo_en/LICENSE
+   说明：英文女声包为官方 sherpa-onnx 发布包，含 5 个英文女声；应用选用第 0 个 EN-US 音色，与 PC 的 EN_FEMALE 一致。
+
+4. Kotlin Standard Library
+   来源：https://github.com/JetBrains/kotlin
+   许可：Apache License 2.0
+   用途：sherpa-onnx AAR 与 llama-kotlin-android 的运行时依赖（随包 2.0.21）。
+
+5. ZXing Core
+   用途：解码系统相机拍摄的电脑关联二维码
+   来源：https://github.com/zxing/zxing
+   许可：Apache License 2.0
+
+6. Android / Java 原生接口
+   使用 Android SDK 提供的 WebView、Notification、AlarmManager、
+   WindowManager、MediaStore、TextToSpeech 等系统接口。
+
+7. llama.cpp（Android JNI 运行库与视觉推理服务）
+    用途：手机端本地 GGUF 文案推理（libllama-android.so、libc++_shared.so）
+          与拍照/图片/图文分析（llama.cpp b12602 的 libllama_server.so、
+          libllama-server-impl.so、libllama-common.so、libllama.so、libmtmd.so、
+          libggml*.so 运行库）
+    来源：https://github.com/ggml-org/llama.cpp
+          https://github.com/ggml-org/llama.cpp/releases/tag/b12602
+   许可：MIT
+   许可文件：assets/licenses/llama.cpp.LICENSE.txt
+
+8. llama-kotlin-android 0.1.7
+   用途：llama.cpp JNI 的 Java 桥接与 NativeConfig / LlamaNative 接口
+   来源：https://github.com/codeshipping/llama-kotlin-android
+   许可：MIT
+   许可文件：assets/licenses/llama-kotlin-android.LICENSE.txt
+
+9. 手机端下载的本地 GGUF 模型
+   应用本身不内置模型文件；用户在「下载模型」页选择下载后，模型文件来自
+   Hugging Face（hf-mirror.com 镜像）上的对应模型仓库。模型的使用和再分发
+   条件以各模型仓库的模型卡/许可证为准。
+   当前模型列表见 assets/local_models.json。
+
+10. PDFBox-Android 2.0.27.0
+    用途：聊天附件中的 PDF 文字提取
+    来源：https://github.com/TomRoush/PdfBox-Android
+    许可：Apache License 2.0
+    许可文件：assets/licenses/PDFBox-Android-LICENSE.txt
+
+11. Bouncy Castle 1.72
+    用途：PDFBox-Android 解析加密 PDF 时使用的加密 Provider
+    来源：https://www.bouncycastle.org/
+    许可：Bouncy Castle License（MIT 风格）
+    许可文件：assets/licenses/BouncyCastle-LICENSE.txt
+
+12. Zipformer CTC 流式中文语音识别模型
+    模型：sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01
+          （byte-BPE，仅中文；PyTorch checkpoint 来自 icefall）
+    用途：聊天室本地流式中文语音输入（边说边显示识别文字）
+    来源：https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
+          https://huggingface.co/csukuangfj/icefall-streaming-zipformer-small-ctc-zh-2025-04-01
+    许可：Apache License 2.0
+    许可文件：assets/licenses/streaming-zipformer-small-ctc-zh-LICENSE.txt
+    说明：使用 sherpa-onnx OnlineRecognizer 在本机边录边识别，录音不上传。
+
+注意
+----
+* 在线聊天使用用户自行填写的 OpenAI 兼容 API 时，聊天内容会发送到该服务。
+* 电脑关联模式通过局域网连接到用户自己的 BigFatFish PC 端，电脑端会再使用
+  其配置的模型服务，手机端不是将内容上传给本应用的开发者。
+* 手机上的设置、聊天记录、人设、记忆与提醒保存在本机应用私有目录中。

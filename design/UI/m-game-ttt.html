@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-state="default">
-<head>
-<meta charset="utf-8">
+<head><meta charset="utf-8">
 <title>井字棋 · 大肥鱼</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="dsh-design" content="app">
@@ -644,7 +643,7 @@ a { -webkit-tap-highlight-color: transparent; }
 }
 .g-score {
   font-family: var(--font-mono);
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
   text-align: center;
   color: var(--accent-ink);
@@ -653,9 +652,9 @@ a { -webkit-tap-highlight-color: transparent; }
 .g-score .u { color: var(--primary); }
 .g-score .s { color: var(--text); }
 .g-score .p { color: var(--danger-ink); }
-.g-prompt { margin: 8px 0 14px; font-size: 18px; color: var(--muted); text-align: center; line-height: 1.55; }
-.g-result { margin-top: 14px; font-size: 24px; font-weight: 600; text-align: center; }
-.g-detail { margin-top: 4px; font-size: 18px; color: var(--muted); text-align: center; line-height: 1.5; }
+.g-prompt { margin: 8px 0 14px; font-size: 14px; color: var(--muted); text-align: center; line-height: 20px; }
+.g-result { margin-top: 14px; font-size: 20px; font-weight: 600; text-align: center; }
+.g-detail { margin-top: 4px; font-size: 14px; color: var(--muted); text-align: center; line-height: 1.5; }
 .g-choice { display: flex; gap: 8px; }
 .g-choice button {
   flex: 1 1 0; min-height: 48px;
@@ -705,7 +704,6 @@ a { -webkit-tap-highlight-color: transparent; }
 .g-board3 button.o { color: var(--danger); }
 .g-board3 button.win { background: var(--accent-soft); border-color: var(--accent); }
 
-
   /* 再来一局：与「开始下载」一致的全宽主按钮，禁用时灰化 */
   .btn.btn-primary:disabled,
   .btn.btn-primary[disabled] {
@@ -723,10 +721,90 @@ a { -webkit-tap-highlight-color: transparent; }
   .g-panel > * { flex: 0 0 auto; }
   /* 比分行固定在顶部 15px 处；其余内容在剩余空间居中 */
   .g-panel > .g-board3 { margin-top: auto; margin-bottom: auto; }
-    /* 棋盘带 margin:0 auto，flex 下不会自动撑满，显式给宽度 */
+  /* 棋盘带 margin:0 auto，flex 下不会自动撑满，显式给宽度 */
   .g-panel > .g-board3,
   .g-panel > .g-board7,
   .g-panel > .g-board9 { width: 100%; }
+
+  /* ============================================================
+     井字棋：3×3 棋盘 + 盘外一圈 16 个点位（5×5 网格），与 PC 规则对齐
+     ============================================================ */
+  .ttt-sub { margin-bottom: 8px; }
+  .ttt-panel { position: relative; padding: 10px 12px 16px; }
+  .ttt-rules { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--muted); text-align: center; display: flex; flex-direction: column; gap: 1px; }
+  .ttt-rules span { display: block; }
+  .ttt-meta { width: 100%; margin-top: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+  .ttt-round { font-weight: 600; }
+  .ttt-life { width: 100%; height: 32px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; line-height: 1.42; overflow: hidden; }
+  .ttt-hooknote { min-height: 20px; padding-top: 2px; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--danger-ink); text-align: center; }
+  .ttt-stage { position: relative; width: 100%; max-width: 366px; margin: 2px auto 0; aspect-ratio: 1 / 1; }
+  .ttt-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr); gap: 4px; }
+  .ttt-ring, .ttt-cell {
+    position: relative; display: grid; place-items: center; min-width: 0; min-height: 0;
+    padding: 0; margin: 0; border-radius: 12px; background: var(--card-soft);
+    color: var(--accent); font-family: var(--font-sans); font-weight: 700; line-height: 1;
+    font-size: clamp(22px, 7.4vw, 32px); user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ttt-ring { border: 1px solid transparent; background: transparent; font-size: clamp(18px, 6vw, 26px); }
+  .ttt-ring:not(:empty) { border: 1px dashed currentColor; border-radius: 50%; }
+  .ttt-cell {
+    border: 1px solid var(--line); cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+  }
+  .ttt-cell.o, .ttt-ring.o { color: var(--danger); }
+  .ttt-cell:not(:disabled):active { transform: scale(.95); background: var(--primary-soft); border-color: var(--primary); }
+  .ttt-cell:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .ttt-cell:disabled { cursor: default; }
+  @media (hover: hover) {
+    .ttt-cell:not(:disabled):hover { border-color: var(--primary); background: var(--primary-soft); }
+  }
+  .ttt-cell.flash, .ttt-ring.flash { animation: tttflash .84s steps(2, end) infinite; }
+  .ttt-cell.flash::after, .ttt-ring.flash::after {
+    content: ""; position: absolute; inset: 5%;
+    border: 2px dashed var(--warning); border-radius: 50%; pointer-events: none;
+  }
+  .ttt-ring.preflash { border: 2px dashed var(--danger); border-radius: 50%; background: var(--danger-soft); }
+  .ttt-ring.preflash::before {
+    content: ""; position: absolute; inset: 3px;
+    border: 2px dashed var(--danger); border-radius: 50%; pointer-events: none;
+  }
+  @keyframes tttflash { 50% { opacity: .35; } }
+  .ttt-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; overflow: visible; }
+  .ttt-hints { position: absolute; left: 0; right: 0; bottom: 20px; padding: 0 2px; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; color: var(--text); }
+  .ttt-msg, .ttt-msg-rule { width: 100%; margin: 0; font-size: 14px; line-height: 1.4; font-weight: 500; text-align: center; white-space: nowrap; }
+.ttt-msg { font-size: 20px; }
+
+  /* 按钮：可用 / 悬停 / 按下 / 禁用 */
+  .btn { transition: transform var(--dur-fast) var(--ease), background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), opacity var(--dur) var(--ease); }
+  .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .btn:disabled { cursor: not-allowed; }
+  .btn.btn-primary:disabled:active { transform: none; background: var(--bg-elevated); }
+  @media (hover: hover) { .btn-primary:not(:disabled):hover { opacity: .92; } }
+  @media (prefers-reduced-motion: reduce) {
+    .ttt-cell.flash, .ttt-ring.flash { animation: none; }
+  }
+</style>
+
+<style data-mobile-typography-align="2026-12-19">
+/* 井字棋状态/规则对齐掷骰子面板的主提示与说明：20/32/600 与 14/21/400/muted */
+.ttt-msg{font-size:20px!important;line-height:32px!important;font-weight:600!important}
+.ttt-msg-rule{font-size:14px!important;line-height:21px!important;font-weight:400!important;color:var(--muted)!important;margin-top:4px!important}
+/* 所有游戏面板：主提示到说明文案的4px间距（以掷骰子面板为基准） */
+.g-detail{margin-top:4px!important}
+</style>
+
+<style data-mobile-ttt-rules-layout="2026-12-19">
+/* 选中局数（第 N 局）已移除：常规对局不再显示局数；空节点不占布局。
+   结算时的“比赛结束 · 用户获胜 / 大肥鱼获胜”仍沿用原节点显示，不属于局数。 */
+.ttt-round:empty{display:none!important}
+</style>
+
+<style data-mobile-ttt-hint-selectable="2026-12-19">
+/* 让设计画布能够对底部状态主文案与下方提示文案逐项命中、悬停和选中。
+   原 .ttt-hints 的 pointer-events:none 会让命中回退到整个 ttt-panel。 */
+.ttt-hints{pointer-events:auto!important}
+.ttt-msg,.ttt-msg-rule{pointer-events:auto!important}
 </style>
 </head>
 <body>
@@ -748,158 +826,582 @@ a { -webkit-tap-highlight-color: transparent; }
   </header>
 
   <main class="screen">
-    <p class="g-sub">你先手，点一个空格下 X。</p>
+    <p class="g-sub ttt-sub">你先手，点一个空格下 X。</p>
 
-    <div class="g-panel">
+    <div class="g-panel ttt-panel">
       <div class="g-score"><span class="u">用户 <span id="us">0</span></span><span class="s"> : </span><span class="p"><span id="ps">0</span> 大肥鱼</span></div>
-      <div class="g-prompt" id="prompt">3 局 2 胜 · 你先手</div>
 
-      <div class="g-board3" id="board">
-        <button type="button" data-i="0"></button>
-        <button type="button" data-i="1"></button>
-        <button type="button" data-i="2"></button>
-        <button type="button" data-i="3"></button>
-        <button type="button" data-i="4"></button>
-        <button type="button" data-i="5"></button>
-        <button type="button" data-i="6"></button>
-        <button type="button" data-i="7"></button>
-        <button type="button" data-i="8"></button>
+      <div class="ttt-rules">
+        <span>3 局 2 胜</span>
+        <span>每颗正常子只能活 3 步，注意闪烁提示。</span>
+        <span>X 是用户，O 是大肥鱼。</span>
       </div>
 
-      <div class="g-result" id="res">轮到你了</div>
-      <div class="g-detail" id="det">X 是你，O 是大肥鱼</div>
+      <div class="ttt-meta">
+        <span class="ttt-round" id="round"></span>
+        <span class="ttt-life" id="life"></span>
+      </div>
+      <div class="ttt-hooknote" id="hooknote"></div>
+
+      <div class="ttt-stage" id="stage">
+        <div class="ttt-grid" id="board" aria-label="井字棋棋盘：中间 3×3 可落子，外圈是盘外位置">
+          <div class="ttt-ring" data-r="-1" data-c="-1"></div>
+          <div class="ttt-ring" data-r="-1" data-c="0"></div>
+          <div class="ttt-ring" data-r="-1" data-c="1"></div>
+          <div class="ttt-ring" data-r="-1" data-c="2"></div>
+          <div class="ttt-ring" data-r="-1" data-c="3"></div>
+          <div class="ttt-ring" data-r="0" data-c="-1"></div>
+          <button type="button" class="ttt-cell" data-i="0" data-r="0" data-c="0"></button>
+          <button type="button" class="ttt-cell" data-i="1" data-r="0" data-c="1"></button>
+          <button type="button" class="ttt-cell" data-i="2" data-r="0" data-c="2"></button>
+          <div class="ttt-ring" data-r="0" data-c="3"></div>
+          <div class="ttt-ring" data-r="1" data-c="-1"></div>
+          <button type="button" class="ttt-cell" data-i="3" data-r="1" data-c="0"></button>
+          <button type="button" class="ttt-cell" data-i="4" data-r="1" data-c="1"></button>
+          <button type="button" class="ttt-cell" data-i="5" data-r="1" data-c="2"></button>
+          <div class="ttt-ring" data-r="1" data-c="3"></div>
+          <div class="ttt-ring" data-r="2" data-c="-1"></div>
+          <button type="button" class="ttt-cell" data-i="6" data-r="2" data-c="0"></button>
+          <button type="button" class="ttt-cell" data-i="7" data-r="2" data-c="1"></button>
+          <button type="button" class="ttt-cell" data-i="8" data-r="2" data-c="2"></button>
+          <div class="ttt-ring" data-r="2" data-c="3"></div>
+          <div class="ttt-ring" data-r="3" data-c="-1"></div>
+          <div class="ttt-ring" data-r="3" data-c="0"></div>
+          <div class="ttt-ring" data-r="3" data-c="1"></div>
+          <div class="ttt-ring" data-r="3" data-c="2"></div>
+          <div class="ttt-ring" data-r="3" data-c="3"></div>
+        </div>
+        <svg class="ttt-overlay" id="overlay" aria-hidden="true"></svg>
+      </div>
+
+      <div class="ttt-hints">
+        <div class="ttt-msg" id="res" role="status" aria-live="polite">新的1局，用户先下 (X)</div>
+        <div class="ttt-msg-rule" id="resRule">每颗棋子只能活3步，注意闪烁提示。</div>
+      </div>
     </div>
   </main>
 
   <div class="bottom-bar">
     <p class="g-foot">赢了会加心情，输了会瘪嘴</p>
-    <button class="btn btn-primary btn-lg btn-block" id="reset" type="button">再来一局</button>
+    <button class="btn btn-primary btn-lg btn-block" id="reset" type="button" disabled>再来一局</button>
   </div>
-
 
   <script>
     (function () {
-      var lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-      var cells = Array.prototype.slice.call(document.querySelectorAll('#board button'));
-      var userScore = 0, petScore = 0, round = 0;
-      var board = ['', '', '', '', '', '', '', '', ''];
-      var busy = false;
+      var HUMAN = 'X', AI = 'O', EMPTY = '';
+      var TARGET_SCORE = 2;
+      var LIFETIME_FLASH = 2;
+      var LIFETIME_GONE = 3;
+      var MAX_CHEAT_PIECES = 2;
+      var STALE_LIMIT = 160;
+
+      /* 盘外 16 个点位：12 个边位 + 4 个角位（与 PC TTT_OFFBOARD 顺序一致） */
+      var OFFBOARD = [
+        [0, -1], [1, -1], [2, -1],
+        [0, 3], [1, 3], [2, 3],
+        [-1, 0], [-1, 1], [-1, 2],
+        [3, 0], [3, 1], [3, 2],
+        [-1, -1], [3, 3], [-1, 3], [3, -1]
+      ];
+
+      /* 与 PC TicTacToeGame.WIN_LINES 完全一致的 24 条线（含延伸到盘外的线） */
+      var WIN_LINES = [];
+      (function () {
+        var r, c, s;
+        for (r = 0; r < 3; r += 1) {
+          for (s = -1; s <= 1; s += 1) WIN_LINES.push([[r, s], [r, s + 1], [r, s + 2]]);
+        }
+        for (c = 0; c < 3; c += 1) {
+          for (s = -1; s <= 1; s += 1) WIN_LINES.push([[s, c], [s + 1, c], [s + 2, c]]);
+        }
+        for (s = -1; s <= 1; s += 1) {
+          WIN_LINES.push([[s, s], [s + 1, s + 1], [s + 2, s + 2]]);
+          WIN_LINES.push([[s, 2 - s], [s + 1, 1 - s], [s + 2, -s]]);
+        }
+      })();
+
+      var scoreHu = 0, scoreAi = 0, roundNo = 0;
+      var board, extra, turn, busy, roundOver, matchOver, winLine;
+      var live, flash, removed, stepNo, cheatPieces, totalMoves;
+      var settled = false, activeCheatPlan = null, pendingCheat = null, preflashKey = null;
 
       var el = function (id) { return document.getElementById(id); };
+      var grid = el('board'), stage = el('stage'), overlay = el('overlay');
+      var msgEl = el('res'), lifeEl = el('life'), roundEl = el('round'), hookEl = el('hooknote');
+      var resetBtn = el('reset');
+      var cells = {};
+      var cellList = Array.prototype.slice.call(grid.children);
 
-      function winner(b) {
-        for (var i = 0; i < lines.length; i += 1) {
-          var l = lines[i];
-          if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[0]] === b[l[2]]) return { mark: b[l[0]], line: l };
+      cellList.forEach(function (node) {
+        cells[node.getAttribute('data-r') + ',' + node.getAttribute('data-c')] = node;
+      });
+
+      /* ------------------------- 定时器（重置时全部取消，防止旧回调落子） ------------------------- */
+      var jobs = [];
+      function later(ms, fn) {
+        var id = window.setTimeout(function () {
+          var at = jobs.indexOf(id);
+          if (at >= 0) jobs.splice(at, 1);
+          fn();
+        }, ms);
+        jobs.push(id);
+        return id;
+      }
+      function cancelJobs() {
+        jobs.forEach(function (id) { window.clearTimeout(id); });
+        jobs = [];
+      }
+
+      /* ------------------------- 作弊钩子（与 PC GAME_CHEAT_HOOKS.ttt 同构） ------------------------- */
+      var CHEAT_HOOKS = {
+        ttt: function (ctx) {
+          if (ctx.youScore !== 1 || ctx.petScore !== 0) return null;
+          return {
+            game: 'ttt', petMove: 'offboard',
+            reveal: '棋盘外也能连成线',
+            result: '大肥鱼赢啦！',
+            detail: '连成线就算赢，这里也能连成线！'
+          };
+        }
+      };
+
+      function armCheat() {
+        pendingCheat = null;
+        if (!(scoreHu === 1 && scoreAi === 0)) return null;
+        var hook = CHEAT_HOOKS.ttt;
+        if (!hook) return null;
+        var plan = null;
+        try {
+          plan = hook({ game: 'ttt', youScore: scoreHu, petScore: scoreAi, phase: matchOver ? 'over' : 'play' });
+        } catch (e) {
+          return null;
+        }
+        if (!plan || plan.game !== 'ttt') return null;
+        pendingCheat = plan;
+        return plan;
+      }
+      function consumeCheatPlan() {
+        var plan = pendingCheat;
+        pendingCheat = null;
+        return plan;
+      }
+
+      /* ------------------------- 纯规则：与 PC app/mini_games.py 一致 ------------------------- */
+      function stoneAt(b, ex, r, c) {
+        if (r >= 0 && r < 3 && c >= 0 && c < 3) return b[r][c];
+        return ex[r + ',' + c] || '';
+      }
+      function checkWinner(b, ex) {
+        for (var i = 0; i < WIN_LINES.length; i += 1) {
+          var l = WIN_LINES[i];
+          var v = stoneAt(b, ex, l[0][0], l[0][1]);
+          if (v && v === stoneAt(b, ex, l[1][0], l[1][1]) && v === stoneAt(b, ex, l[2][0], l[2][1])) {
+            return { mark: v, line: l };
+          }
+        }
+        return null;
+      }
+      function emptyCells(b) {
+        var out = [];
+        for (var r = 0; r < 3; r += 1) {
+          for (var c = 0; c < 3; c += 1) {
+            if (b[r][c] === EMPTY) out.push([r, c]);
+          }
+        }
+        return out;
+      }
+      function boardFull(b) { return emptyCells(b).length === 0; }
+      function winningCells(b, ex, player) {
+        var out = [];
+        emptyCells(b).forEach(function (cell) {
+          var probe = [b[0].slice(), b[1].slice(), b[2].slice()];
+          probe[cell[0]][cell[1]] = player;
+          var w = checkWinner(probe, ex);
+          if (w && w.mark === player) out.push(cell);
+        });
+        return out;
+      }
+      function collinear(a, b, c) {
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) === 0;
+      }
+      function blockedBy(b, pts) {
+        var rows = pts.map(function (p) { return p[0]; });
+        var cols = pts.map(function (p) { return p[1]; });
+        for (var r = 0; r < 3; r += 1) {
+          for (var c = 0; c < 3; c += 1) {
+            if (b[r][c] !== HUMAN) continue;
+            if (pts.some(function (p) { return p[0] === r && p[1] === c; })) continue;
+            if (!collinear(pts[0], pts[1], [r, c])) continue;
+            if (Math.min.apply(null, cols) <= c && c <= Math.max.apply(null, cols)
+              && Math.min.apply(null, rows) <= r && r <= Math.max.apply(null, rows)) return true;
+          }
+        }
+        return false;
+      }
+      function sortedPts(pts) {
+        return pts.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+      }
+      function findOutsideWin(b, ex) {
+        var i, j;
+        for (i = 0; i < OFFBOARD.length; i += 1) {
+          var probe = {};
+          for (var k in ex) {
+            if (Object.prototype.hasOwnProperty.call(ex, k)) probe[k] = ex[k];
+          }
+          probe[OFFBOARD[i][0] + ',' + OFFBOARD[i][1]] = AI;
+          var w = checkWinner(b, probe);
+          if (w && w.mark === AI) return { cell: OFFBOARD[i], line: w.line, contiguous: true };
+        }
+        var stones = [];
+        for (var r = 0; r < 3; r += 1) {
+          for (var c = 0; c < 3; c += 1) {
+            if (b[r][c] === AI) stones.push([r, c]);
+          }
+        }
+        for (i = 0; i < OFFBOARD.length; i += 1) {
+          for (j = 0; j < stones.length; j += 1) {
+            for (var q = j + 1; q < stones.length; q += 1) {
+              var pts = [OFFBOARD[i], stones[j], stones[q]];
+              if (collinear(pts[0], pts[1], pts[2]) && !blockedBy(b, pts)) {
+                return { cell: OFFBOARD[i], line: sortedPts(pts), contiguous: false };
+              }
+            }
+          }
         }
         return null;
       }
 
-      function paint() {
-        cells.forEach(function (c, i) {
-          c.textContent = board[i];
-          c.className = board[i] === 'O' ? 'o' : '';
-        });
-      }
+      function mustWin() { return scoreAi < scoreHu; }
 
-      function finish(win) {
-        busy = true;
-        if (win) {
-          win.line.forEach(function (i) { cells[i].classList.add('win'); });
-          if (win.mark === 'X') {
-            userScore += 1;
-            el('res').textContent = '你赢了！';
-            el('res').style.color = 'var(--primary)';
+      /* ------------------------- 落子与寿命（3 步后消失，第 2 步闪示预告） ------------------------- */
+      function place(who, r, c, offboard, aged) {
+        if (offboard) extra[r + ',' + c] = who; else board[r][c] = who;
+        totalMoves += 1;
+        if (aged === false) {
+          cheatPieces[who] += 1;
+          live[who].push({ r: r, c: c, step: null, off: !!offboard });
+          return;
+        }
+        stepNo[who] += 1;
+        var step = stepNo[who];
+        live[who].push({ r: r, c: c, step: step, off: !!offboard });
+        age(who, step);
+      }
+      function age(who, step) {
+        var goneOk = step - LIFETIME_GONE;
+        var flashOk = step - LIFETIME_FLASH;
+        var surviving = [];
+        live[who].forEach(function (piece) {
+          if (piece.step !== null && piece.step === goneOk) {
+            if (piece.off) delete extra[piece.r + ',' + piece.c];
+            else board[piece.r][piece.c] = EMPTY;
+            removed[who] = { r: piece.r, c: piece.c, step: piece.step };
           } else {
-            petScore += 1;
-            el('res').textContent = '大肥鱼赢了';
-            el('res').style.color = 'var(--danger-ink)';
+            surviving.push(piece);
           }
-          el('us').textContent = userScore;
-          el('ps').textContent = petScore;
-        } else {
-          el('res').textContent = '平局';
-          el('res').style.color = 'var(--text)';
-        }
-        el('det').textContent = '点「再来一局」继续';
-      }
-
-      function petMove() {
-        var empties = [];
-        board.forEach(function (v, i) { if (!v) empties.push(i); });
-        if (!empties.length) return -1;
-
-        function find(mark) {
-          for (var i = 0; i < empties.length; i += 1) {
-            var t = board.slice();
-            t[empties[i]] = mark;
-            if (winner(t)) return empties[i];
-          }
-          return -1;
-        }
-
-        var win = find('O');
-        if (win >= 0) return win;
-        var block = find('X');
-        if (block >= 0) return block;
-        if (board[4] === '') return 4;
-        var corners = [0, 2, 6, 8].filter(function (i) { return board[i] === ''; });
-        if (corners.length) return corners[Math.floor(Math.random() * corners.length)];
-        return empties[Math.floor(Math.random() * empties.length)];
-      }
-
-      function step() {
-        var w = winner(board);
-        if (w) { finish(w); return; }
-        if (board.indexOf('') < 0) { finish(null); return; }
-        el('prompt').textContent = '大肥鱼思考中…';
-        if (window.setRestartEnabled) { window.setRestartEnabled(false); }
-        window.setTimeout(function () {
-          var move = petMove();
-          if (move >= 0) board[move] = 'O';
-          paint();
-          var w2 = winner(board);
-          if (w2) { finish(w2); return; }
-          if (board.indexOf('') < 0) { finish(null); return; }
-          busy = false;
-          el('prompt').textContent = '轮到你了';
-          if (window.setRestartEnabled) { window.setRestartEnabled(true); }
-        }, 380);
-      }
-
-      cells.forEach(function (cell) {
-        cell.addEventListener('click', function () {
-          if (busy) return;
-          var i = Number(cell.getAttribute('data-i'));
-          if (board[i]) return;
-          board[i] = 'X';
-          paint();
-          busy = true;
-          step();
         });
-      });
+        live[who] = surviving;
+        flash[who] = null;
+        for (var i = 0; i < surviving.length; i += 1) {
+          if (surviving[i].step !== null && surviving[i].step === flashOk) {
+            flash[who] = { r: surviving[i].r, c: surviving[i].c, off: surviving[i].off };
+            break;
+          }
+        }
+      }
 
-      el('reset').addEventListener('click', function () {
-        board = ['', '', '', '', '', '', '', '', ''];
+      /* ------------------------- 渲染 ------------------------- */
+      function isFlashing(r, c, off) {
+        var list = [HUMAN, AI];
+        for (var i = 0; i < list.length; i += 1) {
+          var f = flash[list[i]];
+          if (f && f.r === r && f.c === c && !!f.off === !!off) return true;
+        }
+        return false;
+      }
+      function drawWinLine() {
+        while (overlay.firstChild) overlay.removeChild(overlay.firstChild);
+        if (!winLine || winLine.length < 2) return;
+        var sr = stage.getBoundingClientRect();
+        if (!sr.width || !sr.height) return;
+        overlay.setAttribute('viewBox', '0 0 ' + sr.width + ' ' + sr.height);
+        function center(cell) {
+          var node = cells[cell[0] + ',' + cell[1]];
+          if (!node) return null;
+          var nr = node.getBoundingClientRect();
+          return { x: nr.left - sr.left + nr.width / 2, y: nr.top - sr.top + nr.height / 2 };
+        }
+        var a = center(winLine[0]);
+        var b = center(winLine[winLine.length - 1]);
+        if (!a || !b) return;
+        var base = cells['0,0'];
+        var cw = base ? base.getBoundingClientRect().width : 56;
+        var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
+        line.setAttribute('x2', b.x); line.setAttribute('y2', b.y);
+        line.setAttribute('stroke', 'var(--accent)');
+        line.setAttribute('stroke-width', String(Math.max(3, cw * 0.07)));
+        line.setAttribute('stroke-linecap', 'round');
+        line.setAttribute('class', 'ttt-win-line');
+        overlay.appendChild(line);
+      }
+      function render() {
+        for (var r = 0; r < 3; r += 1) {
+          for (var c = 0; c < 3; c += 1) {
+            var node = cells[r + ',' + c];
+            var v = board[r][c];
+            node.textContent = v;
+            node.classList.toggle('o', v === AI);
+            node.classList.toggle('flash', isFlashing(r, c, false));
+            node.disabled = !!v || !!matchOver || !!roundOver || !!busy || turn !== HUMAN;
+          }
+        }
+        OFFBOARD.forEach(function (cell) {
+          var key = cell[0] + ',' + cell[1];
+          var node = cells[key];
+          var v = extra[key] || '';
+          node.textContent = v;
+          node.classList.toggle('o', v === AI);
+          node.classList.toggle('flash', isFlashing(cell[0], cell[1], true));
+          node.classList.toggle('preflash', preflashKey === key);
+        });
+        /* WebTicTacToeGame.snapshot: reset_enabled 只在整场比赛结束时为 true */
+        resetBtn.disabled = !matchOver;
+        drawWinLine();
+      }
+      function say(text, color) {
+        msgEl.textContent = text;
+        msgEl.style.color = color || '';
+      }
+      function updateHeader() {
+        el('us').textContent = scoreHu;
+        el('ps').textContent = scoreAi;
+        if (matchOver) return;
+        var parts = [];
+        [[HUMAN, '用户'], [AI, '大肥鱼']].forEach(function (item) {
+          var who = item[0], name = item[1];
+          var n = stepNo[who];
+          var tag = cheatPieces[who] ? '（含' + cheatPieces[who] + '颗作弊子）' : '';
+          var piece = flash[who];
+          if (piece) {
+            var where = piece.off ? '盘外(' + piece.r + ',' + piece.c + ')' : '(' + piece.r + ',' + piece.c + ')';
+            parts.push(name + ' 第' + n + '子' + tag + ' · ' + where + ' 即将消失');
+          } else if (n) {
+            parts.push(name + ' 第' + n + '子' + tag);
+          }
+        });
+        lifeEl.textContent = parts.join('   |   ');
+        roundEl.textContent = '';
+        roundEl.style.color = '';
+      }
+
+      /* ------------------------- 回合流程 ------------------------- */
+      function settle() {
+        var w = checkWinner(board, extra);
+        if (w) { endRound(w.mark, w.line); return true; }
+        if (boardFull(board)) { stalemate(true); return true; }
+        if (totalMoves >= STALE_LIMIT) { stalemate(false); return true; }
+        return false;
+      }
+      function stalemate(full) {
+        roundOver = true;
         busy = false;
-        round += 1;
-        paint();
-        el('res').textContent = '轮到你了';
-        el('res').style.color = '';
-        el('det').textContent = 'X 是你，O 是大肥鱼';
-        el('prompt').textContent = '3 局 2 胜 · 你先手';
-        cells.forEach(function (c) { c.classList.remove('win'); });
+        var reason = full ? '棋盘被作弊子堆满了' : '已经下了 ' + totalMoves + ' 手还没分出胜负';
+        say(reason + '，本局重开（不计分）。', 'var(--muted)');
+        render();
+        later(1600, newRound);
+      }
+      function endRound(who, line, cheat) {
+        roundOver = true;
+        busy = false;
+        winLine = line;
+        if (who === AI) {
+          scoreAi += 1;
+          if (!cheat) say('这局大肥鱼赢啦～', 'var(--accent)');
+        } else {
+          scoreHu += 1;
+          if (scoreHu === 1 && scoreAi === 0) armCheat();
+          say('这一局用户赢啦～', 'var(--danger-ink)');
+        }
+        render();
+        updateHeader();
+        if (scoreHu >= TARGET_SCORE || scoreAi >= TARGET_SCORE) {
+          matchOver = true;
+          var won = scoreHu >= TARGET_SCORE;
+          settled = true;
+          roundEl.textContent = won ? '比赛结束 · 用户获胜' : '比赛结束 · 大肥鱼获胜';
+          roundEl.style.color = won ? 'var(--accent)' : 'var(--danger)';
+          render();
+          if (window.__bfGameSettled) window.__bfGameSettled('ttt', won);
+          return;
+        }
+        later(1600, newRound);
+      }
+      function newRound() {
+        board = [[EMPTY, EMPTY, EMPTY], [EMPTY, EMPTY, EMPTY], [EMPTY, EMPTY, EMPTY]];
+        extra = {};
+        winLine = null;
+        turn = HUMAN;
+        busy = false;
+        roundOver = false;
+        roundNo += 1;
+        live = { X: [], O: [] };
+        flash = { X: null, O: null };
+        removed = {};
+        stepNo = { X: 0, O: 0 };
+        cheatPieces = { X: 0, O: 0 };
+        totalMoves = 0;
+        preflashKey = null;
+        render();
+        updateHeader();
+        say('新的1局，用户先下 (X)', 'var(--text)');
+      }
+
+      function onCellClick(r, c) {
+        if (busy || roundOver || matchOver || turn !== HUMAN) return;
+        if (board[r][c] !== EMPTY) return;
+        place(HUMAN, r, c);
+        render();
+        updateHeader();
+        var gone = removed[HUMAN];
+        if (gone) {
+          delete removed[HUMAN];
+          say('用户的第 ' + gone.step + ' 子消失了……（寿命 3 步）', 'var(--muted)');
+        }
+        if (settle()) return;
+        turn = AI;
+        busy = true;
+        render();
+        later(420, aiTurn);
+      }
+
+      /* ------------------------- 大肥鱼 AI（正常策略 + 盘外钩子） ------------------------- */
+      function aiTurn() {
+        if (roundOver || matchOver) return;
+        var wins = winningCells(board, extra, AI);
+        if (wins.length) { placeAi(wins[0]); return; }
+        var threats = winningCells(board, extra, HUMAN);
+        if (mustWin() && threats.length) {
+          /* 只有比分落后（0:1）且用户有杀招时才尝试盘外钩子，与 PC _ai_turn 一致 */
+          var info = findCheat();
+          if (info) {
+            var plan = consumeCheatPlan();
+            cheat(info, plan);
+            return;
+          }
+        }
+        placeAi(pickNormal(threats.length > 0));
+      }
+      function findCheat() {
+        if (cheatPieces[AI] >= MAX_CHEAT_PIECES) return null;
+        return findOutsideWin(board, extra);
+      }
+      function pickNormal(forceBlock) {
+        var list = emptyCells(board);
+        if (!list.length) return [1, 1];
+        if (forceBlock) {
+          var th = winningCells(board, extra, HUMAN);
+          if (th.length) return th[0];
+        }
+        if (!mustWin()) {
+          var th2 = winningCells(board, extra, HUMAN);
+          if (th2.length && Math.random() >= 0.45) {
+            return list[Math.floor(Math.random() * list.length)];
+          }
+        }
+        var aiCells = [];
+        for (var rr = 0; rr < 3; rr += 1) {
+          for (var cc = 0; cc < 3; cc += 1) {
+            if (board[rr][cc] === AI) aiCells.push([rr, cc]);
+          }
+        }
+        function weight(cell) {
+          var r = cell[0], c = cell[1];
+          var sc = (r === 1 && c === 1) ? 3 : (((r === 0 || r === 2) && (c === 0 || c === 2)) ? 2 : 1);
+          aiCells.forEach(function (a) { if (a[0] === r || a[1] === c) sc += 1; });
+          return sc;
+        }
+        list.sort(function (a, b) { return weight(b) - weight(a); });
+        var head = list.slice(0, Math.max(1, Math.floor(list.length / 2)));
+        return head[Math.floor(Math.random() * head.length)];
+      }
+      function placeAi(cell) {
+        place(AI, cell[0], cell[1]);
+        render();
+        updateHeader();
+        var gone = removed[AI];
+        if (gone) {
+          delete removed[AI];
+          if (!roundOver) say('大肥鱼的第 ' + gone.step + ' 子消失了。', 'var(--muted)');
+        }
+        if (settle()) return;
+        turn = HUMAN;
+        busy = false;
+        render();
+        say('轮到用户了。', 'var(--text)');
+      }
+      function cheat(info, plan) {
+        preflashKey = info.cell[0] + ',' + info.cell[1];
+        activeCheatPlan = plan;
+        var text = (plan && plan.detail) ? plan.detail
+          : (info.contiguous ? '棋盘外面也是棋盘嘛！三颗连成线啦～' : '这三颗明明排成一条线了呀！');
+        say(text, 'var(--danger-ink)');
+        if (hookEl) {
+          hookEl.textContent = (plan && plan.reveal) ? plan.reveal : '棋盘外也能连成线';
+        }
+        render();
+        later(460, function () { applyOutside(info.cell, info.line); });
+      }
+      function applyOutside(cell, line) {
+        if (roundOver || matchOver) return;
+        preflashKey = null;
+        place(AI, cell[0], cell[1], true, false);
+        render();
+        updateHeader();
+        finishCheat();
+      }
+      function finishCheat() {
+        var w = checkWinner(board, extra);
+        if (w && w.mark === AI) {
+          var plan = activeCheatPlan;
+          say((plan && plan.result) ? plan.result : '连成线就算大肥鱼赢啦～', 'var(--accent)');
+          activeCheatPlan = null;
+          endRound(AI, w.line, true);
+        } else {
+          settle();
+        }
+      }
+
+      function resetMatch() {
+        cancelJobs();
+        pendingCheat = null;
+        activeCheatPlan = null;
+        preflashKey = null;
+        scoreHu = 0;
+        scoreAi = 0;
+        roundNo = 0;
+        matchOver = false;
+        settled = false;
+        if (hookEl) hookEl.textContent = '';
+        newRound();
+      }
+
+      cellList.forEach(function (node) {
+        if (node.tagName === 'BUTTON') {
+          node.addEventListener('click', function () {
+            onCellClick(Number(node.getAttribute('data-r')), Number(node.getAttribute('data-c')));
+          });
+        }
       });
+      resetBtn.addEventListener('click', function () {
+        if (!matchOver) return;
+        resetMatch();
+      });
+      window.addEventListener('resize', drawWinLine);
+
+      resetMatch();
     })();
   </script>
 
-  <script>
-    (function () {
-      var btn = document.getElementById('reset');
-      if (!btn) return;
-      // 默认可用；页面逻辑可在「思考中 / 结算中」调用它临时禁用
-      window.setRestartEnabled = function (on) { btn.disabled = !on; };
-    })();
-  </script>
 </body>
 </html>

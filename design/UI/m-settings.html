@@ -672,6 +672,7 @@ a { -webkit-tap-highlight-color: transparent; }
     color: var(--muted);
   }
 </style>
+<link rel="stylesheet" href="bf-platform.css">
 </head>
 <body>
 
@@ -686,7 +687,7 @@ a { -webkit-tap-highlight-color: transparent; }
 
   <main class="screen has-tabbar">
 
-    <h1 class="big-title">设置 <span class="ver">v1.5.5</span></h1>
+    <h1 class="big-title">设置 <span class="ver">v2.1.0</span></h1>
     <p class="big-sub">宠物怎么叫你、怎么记事，都在这里。</p>
 
     <div class="card">
@@ -703,23 +704,23 @@ a { -webkit-tap-highlight-color: transparent; }
       </div>
       <div class="row">
         <div class="row-copy">
-          <strong>聊天表情包</strong>
-          <span>宠物聊天时发布的表情包</span>
-        </div>
-        <span class="switch-wrap">
-          <span class="sw-label">关</span>
-          <button class="switch" type="button" aria-pressed="true" aria-label="聊天表情包"></button>
-          <span class="sw-label">开</span>
-        </span>
-      </div>
-      <div class="row">
-        <div class="row-copy">
           <strong>宠物免打扰</strong>
           <span>不主动搭话，也不发气泡</span>
         </div>
         <span class="switch-wrap">
           <span class="sw-label">关</span>
           <button class="switch" type="button" aria-pressed="false" aria-label="宠物免打扰"></button>
+          <span class="sw-label">开</span>
+        </span>
+      </div>
+      <div class="row">
+        <div class="row-copy">
+          <strong>聊天表情包</strong>
+          <span>宠物聊天时自动发送表情图</span>
+        </div>
+        <span class="switch-wrap">
+          <span class="sw-label">关</span>
+          <button class="switch" type="button" aria-pressed="true" aria-label="聊天表情包"></button>
           <span class="sw-label">开</span>
         </span>
       </div>
@@ -804,7 +805,7 @@ a { -webkit-tap-highlight-color: transparent; }
       </a>
     </div>
 
-    <p class="footer-note">大肥鱼 · 本地运行，数据只留在本机</p>
+    <p class="footer-note">大肥鱼 · 设置与聊天记录只保存在本机</p>
 
   </main>
 
@@ -823,32 +824,15 @@ a { -webkit-tap-highlight-color: transparent; }
     </a>
   </nav>
 
-<script>
-(function () {
-  // 开关：按钮上的 aria-pressed 直接切换
-  document.querySelectorAll('button.switch').forEach(function (sw) {
-    sw.addEventListener('click', function () {
-      var on = sw.getAttribute('aria-pressed') === 'true';
-      sw.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-  // 滑块：把数值同步到标题右侧
-  document.querySelectorAll('input[type="range"]').forEach(function (r) {
-    var row = r.closest('.slider-row') || r.closest('.card-pad');
-    var out = row ? row.querySelector('.val') : null;
-    if (!out) return;
-    r.addEventListener('input', function () {
-      out.textContent = out.textContent.replace(/^[0-9.]+/, r.value);
-    });
-  });
-  // 多选胶囊
-  document.querySelectorAll('.chip[aria-pressed]').forEach(function (c) {
-    c.addEventListener('click', function () {
-      var on = c.getAttribute('aria-pressed') === 'true';
-      c.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-})();
-</script>
+
+
+
+
+
+
+
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-runtime.js"></script>
 </body>
 </html>

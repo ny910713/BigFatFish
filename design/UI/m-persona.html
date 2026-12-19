@@ -740,6 +740,7 @@ a { -webkit-tap-highlight-color: transparent; }
   line-height: 1.2;
 }
 </style>
+<link rel="stylesheet" href="bf-platform.css">
 </head>
 <body>
 
@@ -826,49 +827,15 @@ a { -webkit-tap-highlight-color: transparent; }
   </div>
 
 
-<script>
-(function () {
-  // 开关：按钮上的 aria-pressed 直接切换
-  document.querySelectorAll('button.switch').forEach(function (sw) {
-    sw.addEventListener('click', function () {
-      var on = sw.getAttribute('aria-pressed') === 'true';
-      sw.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-  // 滑块：把数值同步到标题右侧
-  document.querySelectorAll('input[type="range"]').forEach(function (r) {
-    var row = r.closest('.slider-row') || r.closest('.card-pad');
-    var out = row ? row.querySelector('.val') : null;
-    if (!out) return;
-    r.addEventListener('input', function () {
-      out.textContent = out.textContent.replace(/^[0-9.]+/, r.value);
-    });
-  });
-})();(function () {
-  var list = Array.prototype.slice.call(document.querySelectorAll('.persona .switch'));
-  list.forEach(function (sw) {
-    sw.addEventListener('click', function () {
-      var turningOn = sw.getAttribute('aria-pressed') !== 'true';
-      list.forEach(function (o) { o.setAttribute('aria-pressed', 'false'); });
-      if (turningOn) sw.setAttribute('aria-pressed', 'true');
-    });
-  });
-})();
 
-  /* 人设互斥：同一时间最多开启一个（含默认人设） */
-  (function () {
-    var switches = [].slice.call(document.querySelectorAll('.persona .switch'));
-    switches.forEach(function (sw) {
-      sw.addEventListener('click', function () {
-        var on = sw.getAttribute('aria-pressed') === 'true';
-        if (!on) { return; }          // 关掉自己：允许，不必处理别人
-        switches.forEach(function (o) {
-          if (o !== sw) { o.setAttribute('aria-pressed', 'false'); }
-        });
-      });
-    });
-  })();
 
-</script>
+
+
+
+
+
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-runtime.js"></script>
 </body>
 </html>

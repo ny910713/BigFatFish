@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_primary">#2563EB</color>
+    <color name="bubble_border">#2457F5</color>
+    <color name="app_background">#F5F7FB</color>
+    <color name="app_navigation">#FFFFFF</color>
+</resources>

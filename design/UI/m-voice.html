@@ -726,6 +726,7 @@ a { -webkit-tap-highlight-color: transparent; }
 
   .select-option[hidden] { display: none; }
 </style>
+<link rel="stylesheet" href="bf-platform.css">
 </head>
 <body>
 
@@ -775,7 +776,8 @@ a { -webkit-tap-highlight-color: transparent; }
               <svg class="trigger-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
             </button>
             <div class="select-menu" role="listbox" hidden>
-                  <button class="select-option" type="button" role="option" data-value="5 – 10 分钟" aria-selected="false">5 – 10 分钟</button>
+                  <button class="select-option" type="button" role="option" data-value="3 – 5 分钟" aria-selected="false">3 – 5 分钟</button>
+                  <button class="select-option" type="button" role="option" data-value="5 – 10 分钟" aria-selected="true">5 – 10 分钟</button>
                   <button class="select-option" type="button" role="option" data-value="10 – 20 分钟" aria-selected="false">10 – 20 分钟</button>
                   <button class="select-option" type="button" role="option" data-value="20 – 35 分钟" aria-selected="false">20 – 35 分钟</button>
                   <button class="select-option" type="button" role="option" data-value="35 – 60 分钟" aria-selected="false">35 – 60 分钟</button>
@@ -797,6 +799,20 @@ a { -webkit-tap-highlight-color: transparent; }
             <span class="engine-progress-frame" aria-hidden="true">
               <span class="engine-progress" id="engineProgress" hidden></span>
             </span>
+          </div>
+        </div>
+
+        <div class="field-row" id="voiceInputRow" hidden style="display:none">
+          <label class="field-label" for="asrEngine">语音输入</label>
+          <div class="mf-select" data-select="asrEngine" aria-label="语音输入方式">
+            <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="语音输入方式">
+              <span class="trigger-text">自动选择</span>
+              <svg class="trigger-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="select-menu" role="listbox" hidden>
+              <button class="select-option" type="button" role="option" data-value="自动选择" aria-selected="true">自动选择</button>
+              <button class="select-option" type="button" role="option" data-value="本机语音识别" aria-selected="false">本机语音识别</button>
+            </div>
           </div>
         </div>
 
@@ -831,14 +847,14 @@ a { -webkit-tap-highlight-color: transparent; }
 
       <div class="slider-row">
         <div class="slider-head"><strong>语音音量</strong><span class="val">55%</span></div>
-        <input class="slider" type="range" min="0" max="100" value="55" aria-label="语音音量">
+          <input class="slider" type="range" min="0" max="100" step="5" value="55" aria-label="语音音量">
       </div>
 
       <div class="slider-row">
         <div class="slider-head"><strong>语音语速</strong><span class="val">+0</span>
             <span class="slider-hint">往左更慢、往右更快</span>
           </div>
-          <input class="slider" type="range" min="-10" max="10" value="0" aria-label="语音语速">
+          <input class="slider" type="range" min="-10" max="10" step="1" value="0" aria-label="语音语速">
       </div>
 
       <div class="preview-box">
@@ -859,214 +875,15 @@ a { -webkit-tap-highlight-color: transparent; }
 
   </main>
 
-<script>
-(function () {
-  // 开关：按钮上的 aria-pressed 直接切换
-  document.querySelectorAll('button.switch').forEach(function (sw) {
-    sw.addEventListener('click', function () {
-      var on = sw.getAttribute('aria-pressed') === 'true';
-      sw.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-  // 滑块：把数值同步到标题右侧
-  document.querySelectorAll('input[type="range"]').forEach(function (r) {
-    var row = r.closest('.slider-row') || r.closest('.card-pad');
-    var out = row ? row.querySelector('.val') : null;
-    if (!out) return;
-    r.addEventListener('input', function () {
-      out.textContent = out.textContent.replace(/^[0-9.]+/, r.value);
-    });
-  });
-  // 多选胶囊
-  document.querySelectorAll('.chip[aria-pressed]').forEach(function (c) {
-    c.addEventListener('click', function () {
-      var on = c.getAttribute('aria-pressed') === 'true';
-      c.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-})();
-
-  /* ---------- 宠物语音开关：关闭时隐藏下方全部内容 ---------- */
-  (function () {
-    var sw = document.querySelector('button.switch[aria-label="宠物语音"]');
-    var body = document.getElementById('voiceBody');
-    if (!sw || !body) return;
-    function sync() {
-      var on = sw.getAttribute('aria-pressed') === 'true';
-      body.classList.toggle('is-off', !on);
-      body.setAttribute('aria-hidden', on ? 'false' : 'true');
-    }
-    sw.addEventListener('click', sync);
-    sync();
-  })();
-
-  /* ---------- 自定义下拉（与「模型选择」一致） ---------- */
-  (function () {
-    function closeAll(except) {
-      document.querySelectorAll('.mf-select').forEach(function (sel) {
-        var m = sel.querySelector('.select-menu');
-        var t = sel.querySelector('.select-trigger');
-        if (sel === except) return;
-        m.hidden = true;
-        t.setAttribute('aria-expanded', 'false');
-      });
-    }
-    document.querySelectorAll('.mf-select').forEach(function (sel) {
-      var trigger = sel.querySelector('.select-trigger');
-      var text = sel.querySelector('.trigger-text');
-      var menu = sel.querySelector('.select-menu');
-
-      trigger.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var willOpen = menu.hidden;
-        closeAll(sel);
-        if (willOpen) {
-          /* 下方空间不足时向上展开 */
-          var r = trigger.getBoundingClientRect();
-          var below = window.innerHeight - r.bottom;
-          sel.classList.toggle('drop-up', below < 300);
-        }
-        menu.hidden = !willOpen;
-        trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-      });
-
-      menu.querySelectorAll('.select-option').forEach(function (opt) {
-        opt.addEventListener('click', function (e) {
-          e.stopPropagation();
-          text.textContent = opt.textContent;
-          trigger.classList.remove('is-empty');
-          menu.querySelectorAll('.select-option').forEach(function (o) { o.setAttribute('aria-selected', 'false'); });
-          opt.setAttribute('aria-selected', 'true');
-          menu.hidden = true;
-          trigger.setAttribute('aria-expanded', 'false');
-        });
-      });
-    });
-    document.addEventListener('click', function () { closeAll(null); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
-  })();
 
 
-  /* ---------- 语音引擎 ↔ 音色行 / 说明 / 加载进度 ---------- */
-  (function () {
-    var sel = document.querySelector('.mf-select[data-select="engine"]');
-    if (!sel) return;
-    var piperRow = document.getElementById('timbrePiper');
-    var meloRow = document.getElementById('timbreMelo');
-    var note = document.getElementById('ttsNote');
-    var engineLabel = document.getElementById('previewEngine');
-    var voiceLabel = document.getElementById('previewVoice');
-    var previewButton = document.getElementById('previewButton');
-    var progress = document.getElementById('engineProgress');
-    var trigger = sel.querySelector('.select-trigger');
-    var TEXT = {
-      'Piper 语音': 'Piper 与 MeloTTS 模型已随安装包内置，可离线合成；无需下载部署。',
-      'MeloTTS': 'Piper 与 MeloTTS 模型已随安装包内置，可离线合成；无需下载部署。',
-      'CosyVoice2': '改用电脑端 CosyVoice2 合成，手机上不占空间，需要在同一 WiFi 或开启关联模式。',
-      '系统语音': '使用手机自带的语音引擎，响应最快，音色由系统决定。'
-    };
-    var LINK_ON = true;   /* 设计稿演示：关联模式已开启 */
-    var LINK_HINT = document.getElementById('linkHint');
-    var cosyOpt = sel.querySelector('.select-option[data-value="CosyVoice2"]');
-    var loadedEngine = currentEngine();
-    var loading = false;
-    var loadTimer = null;
 
-    function currentEngine() {
-      return (sel.querySelector('.trigger-text').textContent || '').trim();
-    }
 
-    function applyLink() {
-      if (cosyOpt) { cosyOpt.hidden = !LINK_ON; }
-      if (LINK_HINT) { LINK_HINT.hidden = LINK_ON; }
-      var cur = currentEngine();
-      if (!LINK_ON && cur === 'CosyVoice2') {
-        sel.querySelector('.trigger-text').textContent = 'Piper 语音';
-      }
-    }
 
-    function apply() {
-      var v = currentEngine();
-      if (piperRow) piperRow.style.display = v === 'Piper 语音' ? '' : 'none';
-      if (meloRow) meloRow.style.display = v === 'MeloTTS' ? '' : 'none';
-      if (note && TEXT[v]) note.textContent = TEXT[v];
 
-      /* 预览卡片：上方显示引擎名，下方显示对应音色名 */
-      var timbreSel = document.querySelector('.mf-select[data-select="' + (v === 'MeloTTS' ? 'timbre2' : 'timbre') + '"]');
-      var timbre = timbreSel ? (timbreSel.querySelector('.trigger-text').textContent || '').trim() : '';
-      if (engineLabel) engineLabel.textContent = v;
-      if (voiceLabel) voiceLabel.textContent = timbre;
-    }
 
-    function startEngineLoad(next) {
-      if (loading || next === loadedEngine) return;
-      loading = true;
-      sel.classList.add('is-loading');
-      sel.setAttribute('aria-busy', 'true');
-      if (trigger) trigger.setAttribute('aria-disabled', 'true');
-      if (previewButton) previewButton.disabled = true;
-      if (!progress) {
-        loadedEngine = next;
-        window.setTimeout(finishEngineLoad, 360);
-        return;
-      }
-      progress.hidden = false;
-      progress.style.width = '0%';
-      var pct = 0;
-      loadTimer = window.setInterval(function () {
-        pct = Math.min(100, pct + 7);
-        progress.style.width = pct + '%';
-        if (pct >= 100) {
-          window.clearInterval(loadTimer);
-          loadTimer = null;
-          loadedEngine = next;
-          window.setTimeout(finishEngineLoad, 360);
-        }
-      }, 220);
-    }
-
-    function finishEngineLoad() {
-      if (progress) {
-        progress.hidden = true;
-        progress.style.width = '0%';
-      }
-      sel.classList.remove('is-loading');
-      sel.removeAttribute('aria-busy');
-      if (trigger) trigger.removeAttribute('aria-disabled');
-      if (previewButton) previewButton.disabled = false;
-      loading = false;
-    }
-
-    /* 选项自身调用了 stopPropagation，所以在捕获阶段监听，再延后读取最新文案 */
-    function bindSelect(node) {
-      if (!node) { return; }
-      node.addEventListener('click', function (e) {
-        var opt = e.target.closest('.select-option');
-        if (!opt) return;
-        if (node === sel) {
-          if (loading) {
-            e.preventDefault();
-            e.stopPropagation();
-            return;
-          }
-          var next = (opt.textContent || '').trim();
-          if (next !== loadedEngine) startEngineLoad(next);
-        }
-        setTimeout(apply, 0);
-      }, true);
-    }
-    bindSelect(sel);
-    document.querySelectorAll('.mf-select[data-select="timbre"], .mf-select[data-select="timbre2"]').forEach(bindSelect);
-
-    /* 关联模式状态：关闭时隐藏 CosyVoice2 并给出说明 */
-    window.__setLinkState = function (on) {
-      LINK_ON = !!on;
-      applyLink();
-      apply();
-    };
-    applyLink();
-    apply();
-  })();
-</script>
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-runtime.js"></script>
 </body>
 </html>

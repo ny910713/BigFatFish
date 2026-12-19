@@ -688,9 +688,6 @@ a { -webkit-tap-highlight-color: transparent; }
     font-variant-numeric: tabular-nums;
   }
   /* 整行下拉：点开就是目录里的模型列表 */
-  .mf
-  .mf
-
   .mf-bar {
     margin-top: 6px;
     height: 4px;
@@ -705,6 +702,14 @@ a { -webkit-tap-highlight-color: transparent; }
     background: var(--primary);
   }
   .mf-bar.is-warn i { background: var(--warning); }
+  .mf-bar.is-loading i { width: 38% !important; animation: mf-loading-bar 1.15s linear infinite; }
+  @keyframes mf-loading-bar {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(275%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mf-bar.is-loading i { width: 100% !important; animation: none; opacity: .7; }
+  }
   .mf-foot { margin-top: 4px; font-size: 14px; color: var(--muted); }
 
   .mf-sep { height: 1px; background: var(--line); margin: 4px 0; }
@@ -881,25 +886,7 @@ a { -webkit-tap-highlight-color: transparent; }
   }
   .link-unlink:active { background: var(--card-soft); color: var(--text); }
 </style>
-
-<style>
-  /* 本地模型加载：模型名称框下边框进度（绿色，裁剪在圆角内） */
-  .model-progress-frame {
-    position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2;
-    border-radius: 12px;
-    overflow: hidden;
-    pointer-events: none;
-  }
-  .model-progress {
-    position: absolute; left: 0; bottom: 0;
-    display: block; width: 0; height: 2px;
-    border-radius: 0 2px 2px 0;
-    background: var(--success);
-    transition: width .35s var(--ease, ease);
-  }
-  .model-progress[hidden] { display: none; }
-  .mf-select.is-loading .select-trigger { pointer-events: none; cursor: progress; }
-</style>
+<link rel="stylesheet" href="bf-platform.css">
 </head>
 <body>
 
@@ -978,7 +965,7 @@ a { -webkit-tap-highlight-color: transparent; }
 
           <div class="note-inline" style="margin:0 0 14px">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-            <span>Key 只保存在本机 config.json 中，不会上传；「测试链接」只发一次最小请求确认可用。</span>
+            <span>Key 只保存在手机本地，不会上传；「测试链接」只发一次最小请求确认可用。</span>
           </div>
 
           <div class="btn-row">
@@ -989,7 +976,7 @@ a { -webkit-tap-highlight-color: transparent; }
       </div>
     </div>
 
-    <p class="note">宠物模式与本地 / 在线互斥；本地和在线可以同时开，同时开时优先走在线。</p>
+    <p class="note">宠物模式与本地 / 在线 / 关联互斥；本地、在线、关联可以同时开启，按「在线 &gt; 关联 &gt; 本地」处理。</p>
 
   <!-- ③ 本地模式 -->
     <div class="card has-select card-local" id="cardLocal">
@@ -1012,7 +999,7 @@ a { -webkit-tap-highlight-color: transparent; }
           <div class="mf">
             <div class="mf-top">
               <span class="mf-label">文案模型</span>
-              <span class="mf-val">0.4 GB</span>
+              <span class="mf-val is-empty">未选择</span>
             </div>
             <div class="mf-select" data-model aria-label="文案模型">
                   <button class="select-trigger is-empty" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="文案模型">
@@ -1020,16 +1007,10 @@ a { -webkit-tap-highlight-color: transparent; }
                     <svg class="trigger-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                   </button>
                   <div class="select-menu" role="listbox" hidden>
-                    <button class="select-option" type="button" role="option" data-value="qwen3-0.6b-q4_k_m.gguf" data-size="0.40" aria-selected="false">qwen3-0.6b-q4_k_m.gguf</button>
-                    <button class="select-option" type="button" role="option" data-value="qwen2.5-1.5b-instruct-q4_k_m.gguf" data-size="1.12" aria-selected="false">qwen2.5-1.5b-instruct-q4_k_m.gguf</button>
                   </div>
-                
-            <span class="model-progress-frame" aria-hidden="true">
-              <span class="model-progress" data-model-progress hidden></span>
-            </span>
-</div>
-            <div class="mf-bar"><i style="width:10%"></i></div>
-            <div class="mf-foot">内存占用 0.4 GB · 已分配 4 GB</div>
+                </div>
+            <div class="mf-bar"><i style="width:0%"></i></div>
+            <div class="mf-foot">请选择已下载的模型</div>
           </div>
 
           <div class="mf-sep"></div>
@@ -1037,7 +1018,7 @@ a { -webkit-tap-highlight-color: transparent; }
           <div class="mf">
             <div class="mf-top">
               <span class="mf-label">视觉主模型</span>
-              <span class="mf-val">6.7 GB</span>
+              <span class="mf-val is-empty">未选择</span>
             </div>
             <div class="mf-select" data-model aria-label="视觉主模型">
                   <button class="select-trigger is-empty" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="视觉主模型">
@@ -1045,13 +1026,8 @@ a { -webkit-tap-highlight-color: transparent; }
                     <svg class="trigger-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                   </button>
                   <div class="select-menu" role="listbox" hidden>
-                    <button class="select-option" type="button" role="option" data-value="qwen3-vl-2b-instruct-q4_k_m.gguf" data-size="1.93" aria-selected="false">qwen3-vl-2b-instruct-q4_k_m.gguf</button>
                   </div>
-                
-            <span class="model-progress-frame" aria-hidden="true">
-              <span class="model-progress" data-model-progress hidden></span>
-            </span>
-</div>
+                </div>
           </div>
 
           <div class="mf">
@@ -1064,18 +1040,13 @@ a { -webkit-tap-highlight-color: transparent; }
                     <svg class="trigger-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                   </button>
                   <div class="select-menu" role="listbox" hidden>
-                    <button class="select-option" type="button" role="option" data-value="mmproj-f16.gguf" data-size="1.35" aria-selected="false">mmproj-f16.gguf</button>
                   </div>
-                
-            <span class="model-progress-frame" aria-hidden="true">
-              <span class="model-progress" data-model-progress hidden></span>
-            </span>
-</div>
-            <div class="mf-bar is-warn"><i style="width:100%"></i></div>
-            <div class="mf-foot">视觉合计 6.7 GB · 已分配 4 GB，超出部分会用到内存</div>
+                </div>
+            <div class="mf-bar is-warn"><i style="width:0%"></i></div>
+            <div class="mf-foot">请选择已下载的模型</div>
           </div>
 
-          <p class="note" style="margin:12px 0 0">下拉只列<b>已下载</b>的模型，放进 <b>models/</b> 后自动出现。</p>
+          <p class="note" style="margin:12px 0 0">下拉只列<b>已下载</b>的模型：文案模型只列文案类，视觉主模型和 mmproj 只列视觉类并成对选择。安卓端本地聊天使用文案模型；拍照、图片和图文分析使用视觉主模型与 mmproj。安卓端本地聊天使用文案模型；拍照、图片和图文分析使用视觉主模型与 mmproj。安卓端本地聊天使用文案模型；拍照、图片和图文分析使用视觉主模型与 mmproj。</p>
 
         </div>
 <div class="mode-actions">
@@ -1100,7 +1071,7 @@ a { -webkit-tap-highlight-color: transparent; }
         </div>
         <span class="switch-wrap">
           <span class="sw-label">关</span>
-          <input type="checkbox" class="sw-ctl" id="swLink" checked hidden>
+      <input type="checkbox" class="sw-ctl" id="swLink" hidden>
           <label class="switch" for="swLink" aria-label="关联模式"></label>
           <span class="sw-label">开</span>
         </span>
@@ -1133,13 +1104,13 @@ a { -webkit-tap-highlight-color: transparent; }
         <div class="form-body" style="padding:0 16px 16px">
           <div class="note-inline">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="margin-top:3px;flex:0 0 auto" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>
-            <span>不在同一 WiFi 时自动走在线中转，聊天不中断。</span>
+            <span>关联模式使用同一 WiFi 局域网直连；断开或失败后自动回落到本地或离线陪伴。</span>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="form-body" style="padding:0 16px 4px"><div class="note-inline"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="margin-top:3px;flex:0 0 auto" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><span>同时开启时按「在线 &gt; 关联 &gt; 本地」的顺序处理；关联关闭会自动回落到本地。</span></div></div>
+    <div class="form-body" style="padding:0 16px 4px"><div class="note-inline"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="margin-top:3px;flex:0 0 auto" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><span>同时开启时按「在线 &gt; 关联 &gt; 本地」的顺序处理；在线和关联不可用时回落到本地或离线陪伴。</span></div></div>
 </main>
 
   <nav class="tabbar">
@@ -1157,261 +1128,18 @@ a { -webkit-tap-highlight-color: transparent; }
     </a>
   </nav>
 
-  <script>
-    (function () {
-      var pet = document.getElementById('swPet');
-      var local = document.getElementById('swLocal');
-      var link = document.getElementById('swLink');
-      var online = document.getElementById('swOnline');
-      var cardPet = document.getElementById('cardPet');
-      var cardLocal = document.getElementById('cardLocal');
-      var cardLink = document.getElementById('cardLink');
-      var cardOnline = document.getElementById('cardOnline');
+  
 
-      var modes = [
-        { box: pet, card: cardPet },
-        { box: local, card: cardLocal },
-        { box: link, card: cardLink },
-        { box: online, card: cardOnline }
-      ];
 
-      function sync() {
-        modes.forEach(function (m) {
-          m.card.classList.toggle('is-on', m.box.checked);
-        });
-      }
+  
 
-      /* 按「谁被改动」处理，避免互相顶掉：
-         · 开宠物模式  → 下方三种全部关闭（宠物模式独占）
-         · 开下方任一种 → 宠物模式自动关闭（三种之间互不排斥，可以同时开，也可以全关）
-         · 全部关闭是允许的状态，不回落 */
-      function apply(source) {
-        if (source === pet) {
-          if (pet.checked) {
-            local.checked = false;
-            link.checked = false;
-            online.checked = false;
-          }
-        } else if (source && source.checked) {
-          pet.checked = false;
-        }
-        sync();
-      }
 
-      modes.forEach(function (m) {
-        /* 点击 label 直接驱动，避免 hidden checkbox 的 change 在部分环境不触发 */
-        var lab = m.card.querySelector('label.switch');
-        if (lab) {
-          lab.addEventListener('click', function (e) {
-            e.preventDefault();
-            m.box.checked = !m.box.checked;
-            apply(m.box);
-          });
-        } else {
-          m.box.addEventListener('change', function () { apply(m.box); });
-        }
-      });
 
-      sync();
-    })();
-  </script>
 
-<script>
-(function () {
-  // 开关：按钮上的 aria-pressed 直接切换
-  document.querySelectorAll('button.switch').forEach(function (sw) {
-    sw.addEventListener('click', function () {
-      var on = sw.getAttribute('aria-pressed') === 'true';
-      sw.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-  // 滑块：把数值同步到标题右侧
-  document.querySelectorAll('input[type="range"]').forEach(function (r) {
-    var row = r.closest('.slider-row') || r.closest('.card-pad');
-    var out = row ? row.querySelector('.val') : null;
-    if (!out) return;
-    r.addEventListener('input', function () {
-      out.textContent = out.textContent.replace(/^[0-9.]+/, r.value);
-    });
-  });
-  // 多选胶囊
-  document.querySelectorAll('.chip[aria-pressed]').forEach(function (c) {
-    c.addEventListener('click', function () {
-      var on = c.getAttribute('aria-pressed') === 'true';
-      c.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-})();
-</script>
-  <script>
-    (function () {
-      var groups = [].slice.call(document.querySelectorAll('.mf-select'));
-      var status = document.querySelector('.status-line span');
-      var loadBtn = document.getElementById('loadModel');
-      var unloadBtn = document.getElementById('unloadModel');
-      var loading = false;
-      var loadTimer = null;
-      var finishTimer = null;
 
-      function mfOf(g) { return g.closest('.mf'); }
 
-      function sync(g) {
-        var trigger = g.querySelector('.select-trigger');
-        var text = g.querySelector('.trigger-text');
-        var value = g.getAttribute('data-value') || '';
-        var size = g.getAttribute('data-size') || '';
-        var empty = !value;
-
-        text.textContent = empty ? '请选择...' : value;
-        trigger.classList.toggle('is-empty', empty);
-
-        var mf = mfOf(g);
-        if (!mf) { return; }
-        var v = mf.querySelector('.mf-val');
-        var bar = mf.querySelector('.mf-bar i');
-        var foot = mf.querySelector('.mf-foot');
-
-        if (v) {
-          v.textContent = empty ? '未选择' : (size ? size + ' GB' : '—');
-          v.classList.toggle('is-empty', empty);
-        }
-        if (bar) {
-          var order = groups.indexOf(g);
-          bar.style.width = empty ? '0%' : (order === 0 ? '10%' : '100%');
-        }
-        if (foot) {
-          if (!foot.getAttribute('data-rest')) { foot.setAttribute('data-rest', foot.textContent); }
-          foot.textContent = empty ? '选择模型后显示内存占用' : foot.getAttribute('data-rest');
-        }
-      }
-
-      function closeAll(except) {
-        groups.forEach(function (g) {
-          if (g === except) { return; }
-          g.querySelector('.select-menu').hidden = true;
-          g.querySelector('.select-trigger').setAttribute('aria-expanded', 'false');
-        });
-      }
-
-      function chosen() {
-        return groups.filter(function (g) { return g.getAttribute('data-value'); });
-      }
-
-      function setModelProgress(g, pct) {
-        var bar = g.querySelector('[data-model-progress]');
-        if (bar) { bar.style.width = pct + '%'; }
-      }
-
-      function stopModelLoad() {
-        if (loadTimer) { clearInterval(loadTimer); loadTimer = null; }
-        if (finishTimer) { clearTimeout(finishTimer); finishTimer = null; }
-        groups.forEach(function (g) {
-          var bar = g.querySelector('[data-model-progress]');
-          if (bar) { bar.hidden = true; bar.style.width = '0%'; }
-          g.classList.remove('is-loading');
-        });
-        loading = false;
-      }
-
-      function setStatus(text, ok) {
-        if (!status) { return; }
-        status.textContent = text;
-        status.style.color = ok ? 'var(--success)' : '';
-        var dot = status.parentElement.querySelector('i');
-        if (dot) { dot.style.background = ok ? 'var(--success)' : ''; }
-      }
-
-      groups.forEach(function (g) {
-        var trigger = g.querySelector('.select-trigger');
-        var menu = g.querySelector('.select-menu');
-
-        trigger.addEventListener('click', function (e) {
-          e.stopPropagation();
-          if (loading) { return; }
-          var willOpen = menu.hidden;
-          closeAll(g);
-          if (willOpen) {
-            /* 下方空间不足时向上展开 */
-            var r = trigger.getBoundingClientRect();
-            var below = window.innerHeight - r.bottom;
-            g.classList.toggle('drop-up', below < 300);
-          }
-          menu.hidden = !willOpen;
-          trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-        });
-
-        [].slice.call(menu.querySelectorAll('.select-option')).forEach(function (opt) {
-          opt.addEventListener('click', function (e) {
-            e.stopPropagation();
-            if (loading) { return; }
-            g.setAttribute('data-value', opt.getAttribute('data-value'));
-            g.setAttribute('data-size', opt.getAttribute('data-size'));
-            [].slice.call(menu.querySelectorAll('.select-option')).forEach(function (o) {
-              o.setAttribute('aria-selected', o === opt ? 'true' : 'false');
-            });
-            menu.hidden = true;
-            trigger.setAttribute('aria-expanded', 'false');
-            sync(g);
-            var n = chosen().length;
-            setStatus(n ? ('已选择 ' + n + ' 个模型，点「加载模型」开始') : '暂未加载模型，点「加载模型」开始');
-          });
-        });
-
-        sync(g);
-      });
-
-      document.addEventListener('click', function () { closeAll(null); });
-
-      if (loadBtn) {
-        loadBtn.addEventListener('click', function () {
-          if (loading) { return; }
-          var selected = chosen();
-          var n = selected.length;
-          if (!n) { setStatus('请先选择要加载的模型'); return; }
-          loading = true;
-          selected.forEach(function (g) {
-            var bar = g.querySelector('[data-model-progress]');
-            if (bar) { bar.hidden = false; bar.style.width = '0%'; }
-            g.classList.add('is-loading');
-          });
-          setStatus('正在加载 ' + n + ' 个模型…');
-          var pct = 0;
-          loadTimer = window.setInterval(function () {
-            pct = Math.min(100, pct + 7);
-            selected.forEach(function (g) { setModelProgress(g, pct); });
-            if (pct >= 100) {
-              window.clearInterval(loadTimer);
-              loadTimer = null;
-              finishTimer = window.setTimeout(function () {
-                finishTimer = null;
-                selected.forEach(function (g) {
-                  var bar = g.querySelector('[data-model-progress]');
-                  if (bar) { bar.hidden = true; bar.style.width = '0%'; }
-                  g.classList.remove('is-loading');
-                });
-                loading = false;
-                setStatus('已加载 ' + n + ' 个模型', true);
-              }, 360);
-            }
-          }, 220);
-        });
-      }
-
-      if (unloadBtn) {
-        unloadBtn.addEventListener('click', function () {
-          stopModelLoad();
-          groups.forEach(function (g) {
-            g.removeAttribute('data-value');
-            g.removeAttribute('data-size');
-            [].slice.call(g.querySelectorAll('.select-option')).forEach(function (o) {
-              o.setAttribute('aria-selected', 'false');
-            });
-            sync(g);
-          });
-          setStatus('暂未加载模型，点「加载模型」开始');
-        });
-      }
-    })();
-  </script>
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-runtime.js"></script>
 </body>
 </html>

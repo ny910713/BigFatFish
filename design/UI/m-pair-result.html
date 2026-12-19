@@ -753,6 +753,7 @@ a { -webkit-tap-highlight-color: transparent; }
   .scan-screen { display: flex; flex-direction: column; }
   .bottom-hint { margin: 0 0 15px; text-align: center; font-size: 14px; line-height: 1.5; color: var(--muted); }
 </style>
+<link rel="stylesheet" href="bf-platform.css">
 </head>
 <body>
 
@@ -809,45 +810,20 @@ a { -webkit-tap-highlight-color: transparent; }
   </main>
 
   <div class="bottom-bar">
-    <p class="bottom-hint">电脑端：设置 → 人设模型 → 显示二维码</p>
+    <p class="bottom-hint">电脑端：设置 → 模型服务 → 关联手机 → 显示二维码</p>
     <button class="btn btn-primary btn-lg btn-block" type="button">手动输入配对码</button>
   </div>
 
 
-<script>
-(function () {
-  // 开关：按钮上的 aria-pressed 直接切换
-  document.querySelectorAll('button.switch').forEach(function (sw) {
-    sw.addEventListener('click', function () {
-      var on = sw.getAttribute('aria-pressed') === 'true';
-      sw.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-  // 滑块：把数值同步到标题右侧
-  document.querySelectorAll('input[type="range"]').forEach(function (r) {
-    var row = r.closest('.slider-row') || r.closest('.card-pad');
-    var out = row ? row.querySelector('.val') : null;
-    if (!out) return;
-    r.addEventListener('input', function () {
-      out.textContent = out.textContent.replace(/^[0-9.]+/, r.value);
-    });
-  });
-  // 多选胶囊
-  document.querySelectorAll('.chip[aria-pressed]').forEach(function (c) {
-    c.addEventListener('click', function () {
-      var on = c.getAttribute('aria-pressed') === 'true';
-      c.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-})();(function () {
-  document.querySelectorAll('a.row[href="#"]').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      e.preventDefault();
-      var sub = a.querySelector('.row-copy span');
-      if (sub) sub.textContent = '已是最新版本 · 刚刚检查过';
-    });
-  });
-})();
-</script>
+
+
+
+
+
+
+
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-runtime.js"></script>
 </body>
 </html>

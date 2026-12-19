@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-state="default">
-<head>
-<meta charset="utf-8">
+<head><meta charset="utf-8">
 <title>扫雷 · 大肥鱼</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="dsh-design" content="app">
@@ -644,7 +643,7 @@ a { -webkit-tap-highlight-color: transparent; }
 }
 .g-score {
   font-family: var(--font-mono);
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
   text-align: center;
   color: var(--accent-ink);
@@ -653,9 +652,9 @@ a { -webkit-tap-highlight-color: transparent; }
 .g-score .u { color: var(--primary); }
 .g-score .s { color: var(--text); }
 .g-score .p { color: var(--danger-ink); }
-.g-prompt { margin: 8px 0 14px; font-size: 18px; color: var(--muted); text-align: center; line-height: 1.55; }
-.g-result { margin-top: 14px; font-size: 24px; font-weight: 600; text-align: center; }
-.g-detail { margin-top: 4px; font-size: 18px; color: var(--muted); text-align: center; line-height: 1.5; }
+.g-prompt { margin: 8px 0 14px; font-size: 14px; color: var(--muted); text-align: center; line-height: 20px; }
+.g-result { margin-top: 14px; font-size: 20px; font-weight: 600; text-align: center; }
+.g-detail { margin-top: 4px; font-size: 14px; color: var(--muted); text-align: center; line-height: 1.5; }
 .g-choice { display: flex; gap: 8px; }
 .g-choice button {
   flex: 1 1 0; min-height: 48px;
@@ -704,16 +703,21 @@ a { -webkit-tap-highlight-color: transparent; }
 .g-board3 button:active { transform: scale(.95); }
 .g-board3 button.o { color: var(--danger); }
 .g-board3 button.win { background: var(--accent-soft); border-color: var(--accent); }
-.g-board7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; max-width: none; margin: 0 auto; }
+.g-board7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; max-width: none; margin: 0 auto; }
 .g-board7 button {
-  aspect-ratio: 1; border: 1px solid var(--line); border-radius: 8px;
-  background: var(--card-soft); color: var(--text);
-  font-size: 13px; font-weight: 600; line-height: 1;
+display: flex; align-items: center; justify-content: center;
+aspect-ratio: 1; border: 0; border-radius: 3px; padding: 0;
+  background: var(--primary); color: #fff;
+  font-family: var(--font-mono); font-size: 13px; font-weight: 600; line-height: 1;
   cursor: pointer;
 }
-.g-board7 button.open { background: var(--bg-elevated); border-color: var(--line-strong); color: var(--muted); }
+.g-board7 button.open { background: var(--card-soft); border: 1px solid var(--line); color: var(--text); }
+.g-board7 button.flag { background: var(--accent); color: var(--danger); }
+.g-board7 .cell-icon { width: 26px; height: 26px; display: block; flex: 0 0 auto; pointer-events: none; }
+.g-board7 button.open .cell-icon { color: var(--text); }
 .g-board7 button.boom { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
-.g-board7 button.flag { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.g-board7 button.boom .cell-icon { color: var(--danger); }
+.g-board7 button.flag.wrong { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
 
   /* 再来一局：与「开始下载」一致的全宽主按钮，禁用时灰化 */
   .btn.btn-primary:disabled,
@@ -745,6 +749,11 @@ a { -webkit-tap-highlight-color: transparent; }
     touch-action: manipulation;
   }
 </style>
+
+<style data-mobile-typography-align="2026-12-19">
+/* 所有游戏面板：主提示到说明文案的4px间距（以掷骰子面板为基准） */
+.g-detail{margin-top:4px!important}
+</style>
 </head>
 <body>
 
@@ -769,180 +778,326 @@ a { -webkit-tap-highlight-color: transparent; }
 
     <div class="g-panel">
 
-      <div class="g-score"><span class="u">剩余 <span id="left">7</span></span><span class="s"> · </span><span class="p">生命 <span id="life">3</span></span></div>
-      <div class="g-prompt" id="prompt">点击扫雷、长按插旗</div>
+      <div class="g-score" id="status" aria-live="polite">雷 7 / 旗 0，已开 0 / 42</div>
+      <div class="g-prompt" id="prompt">点击翻开格子，长按插旗。</div>
 
       <div class="g-board7" id="board"></div>
 
-      <div class="g-result" id="res">开始吧</div>
-      <div class="g-detail" id="det">踩到雷会掉一条命</div>
+      <div class="g-result" id="res">扫雷开始！</div>
+      <div class="g-detail" id="det">7×7 棋盘，共 7 颗雷。</div>
     </div>
   </main>
 
   <div class="bottom-bar">
     <p class="g-foot">输了会不开心，赢了会得意</p>
-    <button class="btn btn-primary btn-lg btn-block" id="reset" type="button">重新开局</button>
+    <button class="btn btn-primary btn-lg btn-block" id="reset" type="button" disabled>再来一局</button>
   </div>
-
 
   <script>
     (function () {
-      var SIZE = 7, MINES = 7, LIVES = 3;
-      var cells = [], mine = [], open = [], flag = [], started = false, over = false;
-      var lives = LIVES;
-      var boardEl = document.getElementById('board');
+      var SIZE = 7, MINES = 7, SAFE_TOTAL = SIZE * SIZE - MINES;
+      var HOLD_MS = 420;
       var el = function (id) { return document.getElementById(id); };
+      var boardEl = el('board');
+      var statusEl = el('status');
+      var promptEl = el('prompt');
+      var resultEl = el('res');
+      var detailEl = el('det');
+      var resetBtn = el('reset');
+      var cells = [];
+      var mine = [], open = [], flag = [];
+      var placed = false, over = false, won = false, exploded = -1;
+      var hold = null, suppressClick = -1, ignoreContextUntil = 0;
+      var NUMBER_COLORS = ['', 'var(--accent)', 'var(--success)', 'var(--danger)',
+        'var(--text)', 'var(--warning)', 'var(--text)', 'var(--text)', 'var(--muted)'];
+      var MINE_ICON = '<svg class="cell-icon" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" fill="none" ' +
+        'stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>' +
+        '<circle cx="12" cy="12" r="5" fill="currentColor"/>' +
+        '<circle cx="10.4" cy="10.4" r="1.2" fill="var(--card)"/></svg>';
+var FLAG_ICON = '<svg class="cell-icon" viewBox="0 0 24 24" aria-hidden="true">' +
+  // The flag artwork is intrinsically 2 units left of the viewBox centre;
+  // shift the whole glyph right so its drawn extents centre in the mine cell.
+  '<g transform="translate(2 0)">' +
+  '<path d="M7 3v18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+  '<path d="M7 4h10l-2.5 3.5L17 11H7Z" fill="currentColor"/>' +
+  '<path d="M4 21h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g></svg>';
 
-      function idx(r, c) { return r * SIZE + c; }
       function neighbors(i) {
         var r = Math.floor(i / SIZE), c = i % SIZE, out = [];
         for (var dr = -1; dr <= 1; dr += 1) {
           for (var dc = -1; dc <= 1; dc += 1) {
             if (!dr && !dc) continue;
             var nr = r + dr, nc = c + dc;
-            if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) out.push(idx(nr, nc));
+            if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+              out.push(nr * SIZE + nc);
+            }
           }
         }
         return out;
       }
 
-      function reset() {
-        mine = []; open = []; flag = []; cells = [];
-        started = false; over = false; lives = LIVES;
-        boardEl.innerHTML = '';
-        for (var i = 0; i < SIZE * SIZE; i += 1) {
-          mine.push(false); open.push(false); flag.push(false);
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.setAttribute('data-i', i);
-          b.addEventListener('pointerdown', onHoldStart);
-          b.addEventListener('pointerup', onHoldEnd);
-          b.addEventListener('pointerleave', onHoldCancel);
-          b.addEventListener('pointercancel', onHoldCancel);
-          b.addEventListener('contextmenu', onNoCtx);
-          b.addEventListener('click', onTap);
-          boardEl.appendChild(b);
-          cells.push(b);
+      function adjacentMines(i) {
+        var ns = neighbors(i), total = 0;
+        for (var k = 0; k < ns.length; k += 1) {
+          if (mine[ns[k]]) total += 1;
         }
-        el('left').textContent = MINES;
-        el('life').textContent = lives;
-        el('res').textContent = '开始吧';
-        el('res').style.color = '';
-        el('det').textContent = '踩到雷会掉一条命';
-        el('prompt').textContent = '点击扫雷、长按插旗';
+        return total;
       }
 
-
-      function plant(first) {
+      /* 只有第一次“翻开”才布雷；插旗永远不会触发布雷。首格始终安全。 */
+      function placeMines(first) {
         var pool = [];
-        for (var i = 0; i < SIZE * SIZE; i += 1) if (i !== first) pool.push(i);
+        for (var i = 0; i < SIZE * SIZE; i += 1) {
+          if (i !== first) pool.push(i);
+        }
         for (var k = 0; k < MINES; k += 1) {
           var pick = Math.floor(Math.random() * pool.length);
           mine[pool[pick]] = true;
           pool.splice(pick, 1);
         }
+        placed = true;
       }
 
-      function count(i) {
-        return neighbors(i).filter(function (n) { return mine[n]; }).length;
+      function openedSafeCount() {
+        var count = 0;
+        for (var i = 0; i < SIZE * SIZE; i += 1) {
+          if (open[i] && !mine[i]) count += 1;
+        }
+        return count;
       }
 
-      function reveal(i) {
-        if (i < 0 || i >= SIZE * SIZE) return;
-        if (open[i] || flag[i]) return;
-        open[i] = true;
-        var b = cells[i];
-        b.classList.add('open');
-        var n = count(i);
-        if (n > 0) { b.textContent = String(n); }
-        if (n === 0) { neighbors(i).forEach(function (x) { if (!mine[x]) reveal(x); }); }
+      function updateStatus() {
+        var flags = 0;
+        for (var i = 0; i < SIZE * SIZE; i += 1) {
+          if (flag[i]) flags += 1;
+        }
+        statusEl.textContent = '雷 ' + MINES + ' / 旗 ' + flags +
+          '，已开 ' + openedSafeCount() + ' / ' + SAFE_TOTAL;
       }
 
-      function checkWin() {
-        for (var i = 0; i < SIZE * SIZE; i += 1) if (!mine[i] && !open[i]) return false;
-        return true;
+      function render() {
+        for (var i = 0; i < SIZE * SIZE; i += 1) {
+          var cls = '', text = '', icon = '';
+          cells[i].style.color = '';
+          if (open[i]) {
+            cls = 'open';
+            if (mine[i]) {
+              cls += ' mine' + (i === exploded ? ' boom' : '');
+              icon = 'mine';
+            } else {
+              var n = adjacentMines(i);
+              text = n ? String(n) : '';
+              if (n) cells[i].style.color = NUMBER_COLORS[n] || '';
+            }
+          } else if (flag[i]) {
+            cls = 'flag';
+            if (over && !won && !mine[i]) cls += ' wrong';
+            icon = 'flag';
+          } else if (over && mine[i]) {
+            /* 结束后未插旗的雷显形；插对的旗子保持旗面。 */
+            cls = 'open mine';
+            icon = 'mine';
+          }
+          cells[i].className = cls;
+          if (icon === 'flag') {
+            cells[i].innerHTML = FLAG_ICON;
+            cells[i].setAttribute('aria-label', cls.indexOf('wrong') >= 0 ? '错误的旗' : '旗');
+          } else if (icon === 'mine') {
+            cells[i].innerHTML = MINE_ICON;
+            cells[i].setAttribute('aria-label', i === exploded ? '踩中的雷' : '雷');
+          } else {
+            cells[i].textContent = text;
+            cells[i].setAttribute('aria-label', open[i] && text ? '数字 ' + text : '');
+          }
+          cells[i].setAttribute('aria-disabled', over ? 'true' : 'false');
+        }
       }
 
-      var holdTimer = null, longFired = false;
-
-      function onNoCtx(e) { e.preventDefault(); }
-
-      function onHoldStart() {
-        if (over) return;
-        var btn = this;
-        longFired = false;
-        holdTimer = window.setTimeout(function () {
-          longFired = true;
-          toggleFlag(btn);
-        }, 420);
+      function endHold() {
+        if (hold && hold.timer !== null) {
+          window.clearTimeout(hold.timer);
+        }
+        hold = null;
       }
 
-      function onHoldEnd() {
-        if (holdTimer) { window.clearTimeout(holdTimer); holdTimer = null; }
+      function clearBoardState() {
+        mine = []; open = []; flag = [];
+        for (var i = 0; i < SIZE * SIZE; i += 1) {
+          mine.push(false);
+          open.push(false);
+          flag.push(false);
+        }
+        placed = false;
+        over = false;
+        won = false;
+        exploded = -1;
       }
 
-      function onHoldCancel() {
-        if (holdTimer) { window.clearTimeout(holdTimer); holdTimer = null; }
-        longFired = false;
-      }
-
-      function toggleFlag(btn) {
-        if (over) return;
-        var i = Number(btn.getAttribute('data-i'));
-        if (!started) { started = true; plant(i); }
-        if (open[i]) return;
+      function toggleFlag(i) {
+        if (over || i < 0 || i >= SIZE * SIZE || open[i]) return;
         flag[i] = !flag[i];
-        btn.className = flag[i] ? 'flag' : '';
-        btn.textContent = flag[i] ? '旗' : '';
-        el('left').textContent = Math.max(0, MINES - flag.filter(Boolean).length);
-        if (navigator.vibrate) { navigator.vibrate(12); }
+        render();
+        updateStatus();
+        try {
+          if (navigator.vibrate) navigator.vibrate(12);
+        } catch (err) {}
       }
 
-      function onTap(e) {
-        if (longFired) { longFired = false; return; }
+      function onPointerDown(ev) {
         if (over) return;
         var i = Number(this.getAttribute('data-i'));
-        if (!started) { started = true; plant(i); }
-        if (open[i]) return;
-
-        if (mine[i]) {
-          if (flag[i]) return;
-          open[i] = true;
-          this.classList.add('boom');
-          this.textContent = '雷';
-          lives -= 1;
-          el('life').textContent = Math.max(0, lives);
-          if (lives <= 0) gameOver(false);
+        if (ev.pointerType === 'mouse' && ev.button === 2) {
+          ev.preventDefault();
+          toggleFlag(i);
+          ignoreContextUntil = Date.now() + 700;
           return;
         }
-
-        reveal(i);
-        if (checkWin()) gameOver(true);
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        if (open[i]) return;
+        endHold();
+        suppressClick = -1;
+        var token = { index: i, pointerId: ev.pointerId, timer: null };
+        token.timer = window.setTimeout(function () {
+          if (hold !== token || over) return;
+          token.timer = null;
+          hold = null;
+          if (open[i]) return;
+          toggleFlag(i);
+          suppressClick = i;
+          ignoreContextUntil = Date.now() + 900;
+        }, HOLD_MS);
+        hold = token;
       }
 
-      function gameOver(won) {
-        over = true;
-        for (var i = 0; i < SIZE * SIZE; i += 1) {
-          if (mine[i] && !open[i]) { cells[i].className = 'boom'; cells[i].textContent = '雷'; }
+      function onPointerEnd(ev) {
+        if (!hold) return;
+        if (ev && ev.pointerId !== undefined && hold.pointerId !== ev.pointerId) return;
+        endHold();
+      }
+
+      function onContextMenu(ev) {
+        ev.preventDefault();
+        var i = Number(this.getAttribute('data-i'));
+        if (Date.now() < ignoreContextUntil) return;
+        /* 桌面右键或没有先触发 420ms 定时器的原生菜单事件。 */
+        endHold();
+        suppressClick = i;
+        toggleFlag(i);
+      }
+
+      function onCellClick() {
+        var i = Number(this.getAttribute('data-i'));
+        if (suppressClick === i) {
+          suppressClick = -1;
+          return;
         }
-        el('res').textContent = won ? '全部翻开，你赢了！' : '生命用完了';
-        el('res').style.color = won ? 'var(--primary)' : 'var(--danger-ink)';
-        el('det').textContent = won ? '大肥鱼为你鼓掌' : '点「重新开局」再来一次';
+        suppressClick = -1;
+        if (!over) reveal(i);
       }
 
-      el('reset').addEventListener('click', reset);
+      function reveal(index) {
+        if (over || index < 0 || index >= SIZE * SIZE ||
+            open[index] || flag[index]) return;
+        if (!placed) placeMines(index);
+        if (mine[index]) {
+          lose(index);
+          return;
+        }
+        var queue = [index];
+        while (queue.length) {
+          var cur = queue.pop();
+          if (open[cur] || flag[cur]) continue;
+          open[cur] = true;
+          if (adjacentMines(cur) === 0) {
+            var ns = neighbors(cur);
+            for (var k = 0; k < ns.length; k += 1) {
+              if (!open[ns[k]] && !flag[ns[k]]) queue.push(ns[k]);
+            }
+          }
+        }
+        render();
+        updateStatus();
+        if (openedSafeCount() >= SAFE_TOTAL) win();
+      }
+
+      function finishText(result, prompt, detail, color) {
+        resultEl.textContent = result;
+        resultEl.style.color = color;
+        promptEl.textContent = prompt;
+        promptEl.style.color = color;
+        detailEl.textContent = detail;
+      }
+
+      function lose(index) {
+        open[index] = true;
+        /* 只翻开未插旗的雷；正确旗面保留，错误旗标红。 */
+        for (var i = 0; i < SIZE * SIZE; i += 1) {
+          if (mine[i] && !flag[i]) open[i] = true;
+        }
+        exploded = index;
+        over = true;
+        won = false;
+        endHold();
+        suppressClick = -1;
+        finishText('踩到雷了…', '这一局失败了，点“再来一局”再试一次。',
+          '下次小心一点，可以先给可疑格子插旗。', 'var(--danger-ink)');
+        render();
+        updateStatus();
+        resetBtn.disabled = false;
+        if (window.__bfGameSettled) window.__bfGameSettled('mines', false);
+      }
+
+      function win() {
+        over = true;
+        won = true;
+        exploded = -1;
+        endHold();
+        suppressClick = -1;
+        finishText('扫雷成功！', '所有安全格子都翻开了，你避开了全部 7 颗雷。',
+          '这一局胜利，点“再来一局”继续。', 'var(--accent-ink)');
+        render();
+        updateStatus();
+        resetBtn.disabled = false;
+        if (window.__bfGameSettled) window.__bfGameSettled('mines', true);
+      }
+
+      function reset() {
+        endHold();
+        suppressClick = -1;
+        ignoreContextUntil = 0;
+        clearBoardState();
+        promptEl.textContent = '点击翻开格子，长按插旗。';
+        promptEl.style.color = '';
+        resultEl.textContent = '扫雷开始！';
+        resultEl.style.color = '';
+        detailEl.textContent = '7×7 棋盘，共 7 颗雷。';
+        render();
+        updateStatus();
+        resetBtn.disabled = true;
+      }
+
+      for (var i = 0; i < SIZE * SIZE; i += 1) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('data-i', i);
+        b.addEventListener('pointerdown', onPointerDown);
+        b.addEventListener('pointerup', onPointerEnd);
+        b.addEventListener('pointerleave', onPointerEnd);
+        b.addEventListener('pointercancel', onPointerEnd);
+        b.addEventListener('contextmenu', onContextMenu);
+        b.addEventListener('click', onCellClick);
+        boardEl.appendChild(b);
+        cells.push(b);
+      }
+
+      resetBtn.addEventListener('click', function () {
+        if (over) reset();
+      });
 
       reset();
     })();
   </script>
 
-  <script>
-    (function () {
-      var btn = document.getElementById('reset');
-      if (!btn) return;
-      // 默认可用；页面逻辑可在「思考中 / 结算中」调用它临时禁用
-      window.setRestartEnabled = function (on) { btn.disabled = !on; };
-    })();
-  </script>
 </body>
 </html>

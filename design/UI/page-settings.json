@@ -1,80 +1,141 @@
-﻿{
-    "screens":  {
-                    "m-pet.html":  {
-                                       "original":  {
-                                                        "kind":  "app",
-                                                        "size":  "390x844"
-                                                    }
-                                   },
-                    "m-chat.html":  {
-                                        "original":  {
-                                                         "kind":  "app",
-                                                         "size":  "390x844"
-                                                     }
-                                    },
-                    "m-chat-room.html":  {
-                                             "original":  {
-                                                              "kind":  "app",
-                                                              "size":  "390x844"
-                                                          }
-                                         },
-                    "m-game.html":  {
-                                        "original":  {
-                                                         "kind":  "app",
-                                                         "size":  "390x844"
-                                                     }
-                                    },
-                    "m-settings.html":  {
-                                            "original":  {
-                                                             "kind":  "app",
-                                                             "size":  "390x844"
-                                                         }
-                                        },
-                    "m-voice.html":  {
-                                         "original":  {
-                                                          "kind":  "app",
-                                                          "size":  "390x844"
-                                                      }
-                                     },
-                    "m-persona.html":  {
-                                           "original":  {
-                                                            "kind":  "app",
-                                                            "size":  "390x844"
-                                                        }
-                                       },
-                    "m-reminder.html":  {
-                                            "original":  {
-                                                             "kind":  "app",
-                                                             "size":  "390x844"
-                                                         }
-                                        },
-                    "m-proactive.html":  {
-                                             "original":  {
-                                                              "kind":  "app",
-                                                              "size":  "390x844"
-                                                          }
-                                         },
-                    "m-memory.html":  {
-                                          "original":  {
-                                                           "kind":  "app",
-                                                           "size":  "390x844"
-                                                       }
-                                      },
-                    "m-about.html":  {
-                                         "original":  {
-                                                          "kind":  "app",
-                                                          "size":  "390x844"
-                                                      }
-                                     },
-                    "settings-control.html":  {
-                                                  "original":  {
-                                                                   "kind":  "web",
-                                                                   "size":  "1280x800"
-                                                               }
-                                              }
-                },
-    "devices":  [
-                    "1440x900"
-                ],
-    "format":  "dsh-design-studio/page-settings@1"
+{
+  "screens": {
+    "m-pet.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-about.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-game-dice.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-chat-room.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-chat.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-game-mines.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-game-number.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-game-rps.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-game-sudoku.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-game-ttt.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-license.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-memory.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-model-download.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-pair-result.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-pair-scan.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-persona-add.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-persona.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-proactive.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-reminder-add.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-reminder.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-settings.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "m-voice.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    }
+  },
+  "devices": [
+    "390x844",
+    "360x740"
+  ],
+  "format": "dsh-design-studio/page-settings@1"
 }

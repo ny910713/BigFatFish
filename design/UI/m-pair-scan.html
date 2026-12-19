@@ -739,12 +739,23 @@ a { -webkit-tap-highlight-color: transparent; }
   .code-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .code-head strong { display: block; font-size: 18px; font-weight: 600; }
   .code-head span { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
+  .code-host { margin: 12px 0 0; }
+  .code-host label { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .code-host input {
+    width: 100%; height: 44px; padding: 0 12px; box-sizing: border-box;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: var(--card-soft); color: var(--text);
+    font-family: var(--font-mono); font-size: 14px;
+    outline: none;
+  }
+  .code-host input::placeholder { color: var(--muted); font-family: var(--font-sans); }
+  .code-host input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
   .code-close {
     flex: 0 0 auto; width: 30px; height: 30px; border-radius: 9px;
     border: 1px solid var(--line); background: var(--card-soft);
     color: var(--muted); display: grid; place-items: center; cursor: pointer;
   }
-  .code-cells { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 16px 0 18px; }
+  .code-cells { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 12px 0 16px; }
   .code-cells i {
     height: 50px; border-radius: 11px; font-style: normal;
     display: grid; place-items: center;
@@ -765,6 +776,7 @@ a { -webkit-tap-highlight-color: transparent; }
   .keypad button.del { font-family: var(--font-sans); font-size: 14px; font-weight: 500; color: var(--muted); }
   .keypad button.ghost { visibility: hidden; }
 </style>
+<link rel="stylesheet" href="bf-platform.css">
 </head>
 <body>
 
@@ -797,7 +809,7 @@ a { -webkit-tap-highlight-color: transparent; }
   </main>
 
   <div class="bottom-bar">
-    <p class="bottom-hint">电脑端：设置 → 人设模型 → 显示二维码</p>
+    <p class="bottom-hint">电脑端：设置 → 模型服务 → 关联手机 → 显示二维码</p>
     <button class="btn btn-primary btn-lg btn-block" type="button">手动输入配对码</button>
   </div>
 
@@ -808,11 +820,17 @@ a { -webkit-tap-highlight-color: transparent; }
     <div class="code-head">
       <div>
         <strong>输入配对码</strong>
-        <span>电脑端显示在「设置 → 人设模型」里</span>
+        <span>电脑端显示在「设置 → 模型服务 → 关联手机」里</span>
       </div>
       <button class="code-close" id="codeClose" type="button" aria-label="关闭">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
+    </div>
+
+    <div class="code-host">
+      <label for="codeHost">电脑地址</label>
+      <input id="codeHost" type="text" inputmode="url" autocomplete="off" autocapitalize="off"
+             spellcheck="false" placeholder="例如 192.168.1.8:51500" aria-label="电脑地址">
     </div>
 
     <div class="code-cells" id="codeCells">
@@ -835,81 +853,16 @@ a { -webkit-tap-highlight-color: transparent; }
     </div>
   </div>
 
-<script>
-(function () {
-  // 开关：按钮上的 aria-pressed 直接切换
-  document.querySelectorAll('button.switch').forEach(function (sw) {
-    sw.addEventListener('click', function () {
-      var on = sw.getAttribute('aria-pressed') === 'true';
-      sw.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-  // 滑块：把数值同步到标题右侧
-  document.querySelectorAll('input[type="range"]').forEach(function (r) {
-    var row = r.closest('.slider-row') || r.closest('.card-pad');
-    var out = row ? row.querySelector('.val') : null;
-    if (!out) return;
-    r.addEventListener('input', function () {
-      out.textContent = out.textContent.replace(/^[0-9.]+/, r.value);
-    });
-  });
-  // 多选胶囊
-  document.querySelectorAll('.chip[aria-pressed]').forEach(function (c) {
-    c.addEventListener('click', function () {
-      var on = c.getAttribute('aria-pressed') === 'true';
-      c.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-})();(function () {
-  document.querySelectorAll('a.row[href="#"]').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      e.preventDefault();
-      var sub = a.querySelector('.row-copy span');
-      if (sub) sub.textContent = '已是最新版本 · 刚刚检查过';
-    });
-  });
-})();
 
-  /* 手动输入配对码 */
-  (function () {
-    var mask = document.getElementById('codeMask');
-    var sheet = document.getElementById('codeSheet');
-    var cells = [].slice.call(document.querySelectorAll('#codeCells i'));
-    var opened = true;
 
-    function render() {
-      cells.forEach(function (c, i) {
-        c.textContent = state[i] || '';
-        c.className = i < state.length ? 'filled' : (i === state.length ? 'cursor' : '');
-      });
-    }
-    var state = ['8', '2', '9', '3'];
 
-    function open() { mask.hidden = false; sheet.hidden = false; opened = true; }
-    function close() { mask.hidden = true; sheet.hidden = true; opened = false; }
 
-    document.querySelectorAll('#keypad button[data-k]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var k = b.getAttribute('data-k');
-        if (k === 'del') { state.pop(); }
-        else if (state.length < 6) { state.push(k); }
-        render();
-        if (state.length === 6) {
-          window.setTimeout(function () { window.location.href = 'm-pair-result.html'; }, 280);
-        }
-      });
-    });
 
-    document.getElementById('codeClose').addEventListener('click', close);
-    mask.addEventListener('click', close);
-    document.querySelectorAll('.bottom-bar button').forEach(function (b) {
-      b.addEventListener('click', function () { if (!opened) { open(); } });
-    });
 
-    render();
-  })();
 
-</script>
 
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-runtime.js"></script>
 </body>
 </html>

@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-state="default">
-<head>
-<meta charset="utf-8">
+<head><meta charset="utf-8">
 <title>猜拳 · 大肥鱼</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="dsh-design" content="app">
@@ -644,7 +643,7 @@ a { -webkit-tap-highlight-color: transparent; }
 }
 .g-score {
   font-family: var(--font-mono);
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
   text-align: center;
   color: var(--accent-ink);
@@ -653,9 +652,9 @@ a { -webkit-tap-highlight-color: transparent; }
 .g-score .u { color: var(--primary); }
 .g-score .s { color: var(--text); }
 .g-score .p { color: var(--danger-ink); }
-.g-prompt { margin: 8px 0 0; font-size: 18px; color: var(--muted); text-align: center; line-height: 1.55; }
-.g-result { margin-top: 14px; font-size: 24px; font-weight: 600; text-align: center; }
-.g-detail { margin-top: 4px; font-size: 18px; color: var(--muted); text-align: center; line-height: 1.5; }
+  .g-prompt { margin: 8px 0 0; font-size: 14px; color: var(--muted); text-align: center; line-height: 20px; }
+.g-result { margin-top: 14px; font-size: 20px; font-weight: 600; text-align: center; }
+.g-detail { margin-top: 4px; font-size: 14px; color: var(--muted); text-align: center; line-height: 1.5; }
 .g-choice { display: flex; gap: 8px; }
 .g-choice button {
   flex: 1 1 0; min-height: 48px;
@@ -669,7 +668,6 @@ a { -webkit-tap-highlight-color: transparent; }
 .g-choice button[disabled] { opacity: .45; }
 .g-hands { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; }
 .g-hand { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.g-hand .lbl { font-size: 24px; font-weight: 600; }
 .g-hand .val { margin: auto 0; font-size: 40px; font-weight: 700; line-height: 1; }
   .g-hand .val svg { width: 60px; height: 60px; display: block; margin: 0 auto; }
 .g-actions { display: flex; gap: 8px; margin-top: 16px; }
@@ -706,7 +704,6 @@ a { -webkit-tap-highlight-color: transparent; }
 .g-board3 button.o { color: var(--danger); }
 .g-board3 button.win { background: var(--accent-soft); border-color: var(--accent); }
 
-
   /* 再来一局：与「开始下载」一致的全宽主按钮，禁用时灰化 */
   .btn.btn-primary:disabled,
   .btn.btn-primary[disabled] {
@@ -723,13 +720,53 @@ a { -webkit-tap-highlight-color: transparent; }
   .g-panel { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-start; }
   .g-panel > * { flex: 0 0 auto; }
   /* 比分行固定在顶部 15px 处；其余内容在剩余空间居中 */
-  .g-panel > .g-choice { margin-top: 40px; }
-  .g-panel > .g-hands { flex: 1 0 auto; margin-top: 20px; }
+  .g-panel > .g-choice { margin-top: 16px; }
+  /* 去掉手势上方重复的用户/大肥鱼标签后，整组手势图标在提示与结果之间居中。
+     上、下留白都取结果区同一 margin（14px），两侧相等。 */
+  .g-panel > .g-hands { flex: 1 1 auto; margin-top: 14px; }
 
   /* 棋盘带 margin:0 auto，flex 下不会自动撑满，显式给宽度 */
   .g-panel > .g-board3,
   .g-panel > .g-board7,
   .g-panel > .g-board9 { width: 100%; }
+
+  /* ============================================================
+     规则 / 钩子对齐 PC：手势区固定高度，作弊时只把大肥鱼图标放大 2.5 倍
+     ============================================================ */
+  .g-hands { --rps-icon: min(60px, calc((100vw - 72px) / 5)); align-items: stretch; }
+  /* 提示文案最长会折成两行：始终预留两行高度，切换回合/作弊时不会挤动下方手势区 */
+  .g-prompt { min-height: 3.1em; display: flex; align-items: center; justify-content: center; }
+  .g-hand { min-width: 0; }
+  .g-hand .val { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; width: 100%; min-height: calc(var(--rps-icon) * 2.5); margin: 0; }
+  .g-hand .val svg { width: var(--rps-icon); height: var(--rps-icon); flex: 0 0 auto; margin: 0 auto; transform-origin: center center; }
+  .g-hand .val.cheat svg { transform: scale(2.5); }
+
+  /* 按钮：可用 / 悬停 / 按下 / 禁用 */
+  .g-choice button { transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur-fast) var(--ease); }
+  .g-choice button:focus-visible, .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .g-choice button[disabled] { opacity: .45; cursor: not-allowed; }
+  .btn { transition: transform var(--dur-fast) var(--ease), background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), opacity var(--dur) var(--ease); }
+  .btn:disabled { cursor: not-allowed; }
+  .btn.btn-primary:disabled:active { transform: none; background: var(--bg-elevated); }
+  @media (hover: hover) {
+    .g-choice button:not([disabled]):hover { border-color: var(--primary); color: var(--primary); }
+    .btn-primary:not(:disabled):hover { opacity: .92; }
+  }
+  /* 短屏（如 360×740）：压缩上下留白，保证整块面板仍能一屏放下（原页面在这里同样不滚动） */
+  @media (max-height: 760px) {
+    .g-panel { padding-top: 10px; padding-bottom: 18px; }
+    .g-panel > .g-choice { margin-top: 16px; }
+    .g-panel > .g-hands { margin-top: 14px; }
+  }
+  /* 360px 及更窄：作弊台词（17 个全角字）仍保持单行，不把结果区撑高 */
+  @media (max-width: 370px) {
+    .g-detail { font-size: 14px; }
+  }
+</style>
+
+<style data-mobile-typography-align="2026-12-19">
+/* 所有游戏面板：主提示到说明文案的4px间距（以掷骰子面板为基准） */
+.g-detail{margin-top:4px!important}
 </style>
 </head>
 <body>
@@ -757,40 +794,51 @@ a { -webkit-tap-highlight-color: transparent; }
       <div class="g-score"><span class="u">用户 <span id="us">0</span></span><span class="s"> : </span><span class="p"><span id="ps">0</span> 大肥鱼</span></div>
       <div class="g-prompt" id="prompt">3 局 2 胜 · 选一个手势吧</div>
 
-      <div class="g-choice">
-        <button type="button" data-rps="石头">石头</button>
-        <button type="button" data-rps="剪刀">剪刀</button>
-        <button type="button" data-rps="布">布</button>
-      </div>
-
-      <div class="g-hands">
-        <div class="g-hand">
-          <div class="lbl" style="color:var(--primary)">用户</div>
-          <div class="val" id="you" style="color:var(--primary)">？</div>
-        </div>
-        <div class="g-hand">
-          <div class="lbl" style="color:var(--danger-ink)">大肥鱼</div>
-          <div class="val" id="pet" style="color:var(--danger-ink)">？</div>
+<div class="g-hands">
+<div class="g-hand">
+<div class="val" id="you" style="color:var(--primary)">？</div>
+</div>
+<div class="g-hand">
+<div class="val" id="pet" style="color:var(--danger-ink)">？</div>
         </div>
       </div>
 
       <div class="g-result" id="res">出拳吧！</div>
       <div class="g-detail" id="det">我还没出手～</div>
+
+      <div class="g-choice">
+        <button type="button" data-rps="石头">石头</button>
+        <button type="button" data-rps="剪刀">剪刀</button>
+        <button type="button" data-rps="布">布</button>
+      </div>
     </div>
   </main>
 
   <div class="bottom-bar">
     <p class="g-foot">结果会影响大肥鱼的心情</p>
-    <button class="btn btn-primary btn-lg btn-block" id="reset" type="button">再来一局</button>
+    <button class="btn btn-primary btn-lg btn-block" id="reset" type="button" disabled>再来一局</button>
   </div>
-
 
   <script>
     (function () {
       var options = ['石头', '剪刀', '布'];
       var beatedBy = { '石头': '布', '剪刀': '石头', '布': '剪刀' };
-      var userScore = 0, petScore = 0, round = 0, over = false;
+      var MATCH_TARGET = 2;
+      var userScore = 0, petScore = 0, phase = 'play', pendingCheat = null;
       var el = function (id) { return document.getElementById(id); };
+
+      /* 与 PC app/mini_games.py 的 GAME_CHEAT_HOOKS 同构：只在玩家 1:0 领先时挂起。 */
+      var CHEAT_HOOKS = {
+        rps: function (ctx) {
+          if (ctx.youScore !== 1 || ctx.petScore !== 0) return null;
+          return {
+            game: 'rps', petMove: 'same',
+            reveal: '大的胜过小的',
+            result: '大肥鱼获胜！',
+            detail: '和我出的一样，但我的更大所以我赢！'
+          };
+        }
+      };
 
       /* 手势图标：与 PC 端 game-rps.html 一致 */
       var icons = {
@@ -799,70 +847,147 @@ a { -webkit-tap-highlight-color: transparent; }
   "布": "<svg fill=\"currentColor\" aria-hidden=\"true\" t=\"1796661041590\" class=\"icon\" viewBox=\"0 0 1024 1024\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" p-id=\"11388\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><path d=\"M468.304267 1023.90001h-0.09999c-64.393712 0-125.887706-19.498096-177.982619-56.394493-52.294893-36.996387-90.491163-88.191388-110.5892-148.085538l-0.499951-1.499854-2.199786-6.799336L49.445171 405.260424c-16.598379-48.295284 8.899131-101.490089 57.094425-118.68841l0.29997-0.09999c37.396348-12.89874 77.992384-0.19998 102.589982 28.797188l-15.998438-113.188946c-4.19959-23.897666 1.499854-49.195196 15.598477-69.493214 14.398594-20.597988 35.696514-34.296651 60.094131-38.596231 24.597598-4.39957 49.495166 1.299873 70.193146 16.098428 16.598379 11.798848 28.697198 27.997266 34.996582 46.69544l0.19998-64.793672c0-50.695049 41.995899-91.991017 93.690851-91.991017 51.294991 0 93.190899 40.896006 93.59086 91.191095l5.799434 126.987598 7.599258-43.095791c3.199688-23.997656 15.498486-45.695538 34.696611-61.094034 19.798067-15.898447 44.295674-22.997754 69.093253-20.198027l0.399961 0.09999c24.697588 3.199688 46.69544 15.798457 62.093936 35.396543 15.298506 19.598086 22.197832 44.095694 19.298115 68.793282l-0.19998 1.099893L706.980959 549.346353c-0.399961 2.999707-0.799922 6.299385-1.299873 9.799043-1.499854 10.798945-5.199492 37.696319-3.899619 48.995215 1.599844-1.299873 3.699639-3.499658 5.799433-6.999316l72.492921-131.48716 1.099893-1.599843c18.098233-25.197539 48.695245-41.995899 81.892002-44.895616 31.396934-2.799727 61.394004 7.299287 82.291964 27.597305 21.497901 20.997949 33.396739 46.395469 34.19666 73.392833 0.799922 24.897569-7.499268 50.79504-24.597597 76.892491-4.599551 7.699248-47.095401 79.192266-96.290597 153.984962C763.975393 898.912216 725.179182 933.808808 704.281223 946.507568c-33.99668 24.697588-71.393028 43.795723-111.289132 56.994434-40.296065 13.298701-82.291964 20.198028-124.787814 20.497998l0.09999-0.09999zM240.726492 800.321844c32.496826 95.490675 123.687921 159.484425 227.377795 159.584415 72.29294-0.499951 141.386193-23.297725 199.78049-65.993555l1.299873-0.999903 1.399863-0.799921c8.199199-4.799531 41.995899-31.396934 134.786837-172.383166 50.99502-77.492432 94.590763-151.285226 94.990724-151.985158l0.899912-1.399863c24.597598-37.196368 13.498682-56.194512-0.499951-69.893175-7.499268-7.299287-19.198125-10.798945-31.996875-9.699052-13.998633 1.199883-27.097354 7.799238-34.596622 17.29831l-70.893077 128.687433-0.19998 0.299971c-16.698369 28.497217-43.995704 43.795723-71.193048 39.896104-22.497803-3.199688-35.796504-18.898154-40.196074-23.997657l-0.499951-0.499951c-17.998242-20.697979-14.998535-53.694756-8.899131-98.190411 0.499951-3.399668 0.899912-6.599356 1.299873-9.499072l0.09999-0.799922 53.594766-349.765843c1.599844-15.998438-9.899033-30.597012-25.797481-32.796798-15.598477-1.699834-30.996973 10.598965-32.896787 26.397423l-0.199981 1.699834L586.992676 477.353383l-0.899912 2.599747c-6.599356 18.298213-22.697783 28.997168-40.196074 26.497412-13.298701-1.899814-29.297139-12.59877-30.896983-36.496436v-0.699932L497.801387 92.790938V91.991017c0-15.498486-13.298701-27.997266-29.59711-27.997266-16.398399 0-29.6971 12.59877-29.6971 27.997266v0.09999l-1.199883 377.963089c0.499951 18.798164-12.89874 34.596621-30.996973 36.296456-18.298213 1.699834-33.89669-11.098916-36.796406-29.897081l-54.694659-294.871204c-2.899717-15.898447-19.098135-27.297334-34.596621-24.597598h-0.099991c-7.499268 1.299873-14.098623 5.599453-18.598183 12.098819-4.599551 6.599356-6.399375 14.598574-5.099502 22.097842l0.19998 1.299873 49.095206 348.066009v2.199785c0 24.097647-14.998535 35.396543-27.897276 37.8963-12.69876 2.399766-30.597012-2.499756-38.996192-24.297628l-0.09999-0.19998-72.892882-190.281418c-5.599453-15.498486-22.997754-24.197637-37.996289-19.098135-15.198516 5.499463-23.197735 22.397813-17.898252 37.696319l0.29997 0.999902 127.587541 406.160336 2.899717 8.699151z\" p-id=\"11389\"></path></svg>"
       };
 
-      function update() {
+      function armCheat() {
+        pendingCheat = null;
+        if (!(userScore === 1 && petScore === 0)) return null;
+        var hook = CHEAT_HOOKS.rps;
+        if (!hook) return null;
+        var plan = null;
+        try {
+          plan = hook({ game: 'rps', youScore: userScore, petScore: petScore, phase: phase });
+        } catch (e) {
+          return null;
+        }
+        if (!plan || plan.game !== 'rps') return null;
+        pendingCheat = plan;
+        return plan;
+      }
+
+      function consumeCheatPlan() {
+        var plan = pendingCheat;
+        pendingCheat = null;
+        return plan;
+      }
+
+      function setScore() {
         el('us').textContent = userScore;
         el('ps').textContent = petScore;
       }
 
-      function endIfNeeded() {
-        if (userScore >= 2 || petScore >= 2) {
-          over = true;
-          el('prompt').textContent = '这一局结束 · 点「再来一局」重新开始';
-          el('res').textContent = userScore > petScore ? '你赢了这一局！' : '这一局我赢啦～';
-          el('res').style.color = userScore > petScore ? 'var(--primary)' : 'var(--danger-ink)';
-          document.querySelectorAll('[data-rps]').forEach(function (b) { b.disabled = true; });
+      /* 与 PC 在线页 applyState().colorFor 一致：用户开头主色，大肥鱼危险色，其余正文色。 */
+      function resultColor(text) {
+        if (String(text || '').indexOf('用户') === 0) return 'var(--primary)';
+        if (String(text || '').indexOf('大肥鱼') >= 0) return 'var(--danger-ink)';
+        return 'var(--text)';
+      }
+
+      function setResult(text) {
+        var res = el('res');
+        res.textContent = text;
+        res.style.color = resultColor(text);
+      }
+
+      function setHands(you, pet, special) {
+        var youEl = el('you'), petEl = el('pet');
+        if (you) youEl.innerHTML = icons[you]; else youEl.textContent = '？';
+        if (pet) petEl.innerHTML = icons[pet]; else petEl.textContent = '？';
+        petEl.classList.toggle('cheat', !!special);
+      }
+
+      /* WebRockPaperScissorsGame.snapshot: enabled = phase != over, reset_enabled = phase == over */
+      function setButtons() {
+        var enabled = phase !== 'over';
+        document.querySelectorAll('[data-rps]').forEach(function (b) { b.disabled = !enabled; });
+        el('reset').disabled = phase !== 'over';
+      }
+
+      function finishRound(youWon, detail, forced, cheat) {
+        setScore();
+        el('det').textContent = detail;
+        var over = userScore >= MATCH_TARGET || petScore >= MATCH_TARGET;
+        if (over) {
+          phase = 'over';
+          setButtons();
+          setResult(youWon ? '用户赢下比赛！' : '大肥鱼赢下比赛～');
+          el('prompt').textContent = '3 局 2 胜 · 最终比分 用户 ' + userScore + ' : ' + petScore + ' 大肥鱼';
+          if (window.__bfGameSettled) {
+            window.__bfGameSettled('rps', youWon, { you: userScore, pet: petScore });
+          }
+          return;
         }
+
+        phase = 'play';
+        setButtons();
+        if (youWon && userScore === 1 && petScore === 0) armCheat();
+
+        var result, prompt;
+        if (forced) {
+          result = cheat ? cheat.result : '大肥鱼获胜！';
+          prompt = (cheat ? cheat.reveal : '大的胜过小的')
+            + ' · 比分 1:1 · 决胜局！谁赢下这一局谁获胜。';
+        } else if (userScore === petScore) {
+          result = youWon ? '用户胜利！' : '大肥鱼获胜！';
+          prompt = '决胜局！谁赢下这一局谁获胜。';
+        } else if (youWon) {
+          result = '用户胜利！';
+          prompt = '3 局 2 胜 · 继续下一局';
+        } else {
+          result = '大肥鱼获胜！';
+          prompt = '再接再厉，下一局争取扳平。';
+        }
+        setResult(result);
+        el('prompt').textContent = prompt;
+      }
+
+      function choose(you) {
+        if (phase === 'over') return;
+        /* 钩子在玩家先拿第一分（1:0）时挂起，下一回合消费：同手势但大肥鱼的手势放大。 */
+        var plan = consumeCheatPlan();
+        if (plan) {
+          var samePet = (plan.petMove === 'same' || plan.petMove === null || plan.petMove === undefined)
+            ? you : String(plan.petMove);
+          petScore += 1;
+          setHands(you, samePet, true);
+          finishRound(false, plan.detail, true, plan);
+          return;
+        }
+
+        var pet = options[Math.floor(Math.random() * 3)];
+        setHands(you, pet, false);
+        if (you === pet) {
+          setResult('平局！');
+          el('prompt').textContent = '平局，这一局重来（当前比分 用户 ' + userScore + ' : ' + petScore + ' 大肥鱼）';
+          el('det').textContent = '用户出 ' + you + '   ·   大肥鱼出 ' + pet;
+          return;
+        }
+        var youWon = beatedBy[you] !== pet;
+        if (youWon) userScore += 1; else petScore += 1;
+        finishRound(youWon, '用户出 ' + you + '   ·   大肥鱼出 ' + pet);
+      }
+
+      function resetMatch() {
+        pendingCheat = null;
+        userScore = 0; petScore = 0; phase = 'play';
+        setScore();
+        setHands();
+        setResult('出拳吧！');
+        el('prompt').textContent = '3 局 2 胜 · 选一个手势吧';
+        el('det').textContent = '我还没出手～';
+        setButtons();
       }
 
       document.querySelectorAll('[data-rps]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          if (over) return;
-          var you = btn.getAttribute('data-rps');
-          var pet = options[Math.floor(Math.random() * 3)];
-          el('you').innerHTML = icons[you];
-          el('pet').innerHTML = icons[pet];
-          el('det').textContent = '你出 ' + you + ' · 大肥鱼出 ' + pet;
-
-          var res = el('res');
-          if (you === pet) {
-            res.textContent = '平局！';
-            res.style.color = 'var(--text)';
-          } else if (beatedBy[you] === pet) {
-            petScore += 1;
-            res.textContent = '大肥鱼赢！';
-            res.style.color = 'var(--danger-ink)';
-          } else {
-            userScore += 1;
-            res.textContent = '用户胜利！';
-            res.style.color = 'var(--primary)';
-          }
-          round += 1;
-          update();
-          endIfNeeded();
-        });
+        btn.addEventListener('click', function () { choose(btn.getAttribute('data-rps')); });
       });
 
       el('reset').addEventListener('click', function () {
-        userScore = 0; petScore = 0; round = 0; over = false;
-        update();
-        el('you').textContent = '？';
-        el('pet').textContent = '？';
-        el('res').textContent = '出拳吧！';
-        el('res').style.color = '';
-        el('det').textContent = '我还没出手～';
-        el('prompt').textContent = '3 局 2 胜 · 选一个手势吧';
-        document.querySelectorAll('[data-rps]').forEach(function (b) { b.disabled = false; });
+        if (phase !== 'over') return;
+        resetMatch();
       });
+
+      resetMatch();
     })();
   </script>
 
-  <script>
-    (function () {
-      var btn = document.getElementById('reset');
-      if (!btn) return;
-      // 默认可用；页面逻辑可在「思考中 / 结算中」调用它临时禁用
-      window.setRestartEnabled = function (on) { btn.disabled = !on; };
-    })();
-  </script>
 </body>
 </html>

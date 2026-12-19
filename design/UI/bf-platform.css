@@ -1,0 +1,584 @@
+/* Native Android shell integration.
+ *
+ * The mobile design frames draw a mock iOS-style status bar and a home
+ * indicator.  The Android shell shows real system bars instead, so hide the
+ * mock ones and remove the extra safe-area padding those mock bars implied.
+ */
+.statusbar,
+.home-indicator {
+  display: none !important;
+}
+
+html,
+body {
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+/* The templates ship with safe default values (for example a 100% pet and
+ * switches in their default state).  The runtime replaces them with the
+ * saved values inside boot(), which can happen after the first paint.  Keep
+ * these stateful controls hidden until that hydration is complete so users
+ * never see the default value jump to their saved setting. */
+html:not([data-bf-ready]) .stage-figure img,
+html:not([data-bf-ready]) .bubble-wrap,
+html:not([data-bf-ready]) .switch,
+html:not([data-bf-ready]) .slider,
+html:not([data-bf-ready]) .slider-row .val {
+  visibility: hidden;
+}
+
+html:not([data-bf-ready]) .switch,
+html:not([data-bf-ready]) .switch::before,
+html:not([data-bf-ready]) .switch::after {
+  transition: none !important;
+}
+/* After a TAB / app resume, switches are re-synchronised from persisted state.
+   Snap the track/knob to that repaired value for the first frames so a stale
+   cached frame or a late WebView form restore can never animate through the
+   wrong on/off position. */
+html.bf-state-restoring .switch,
+html.bf-state-restoring .switch::before,
+html.bf-state-restoring .switch::after {
+  transition: none !important;
+}
+
+/* The design reserves 34px at the bottom for an iPhone home indicator.  The
+ * native navigation bar already occupies that space on Android. */
+.tabbar {
+  height: 64px !important;
+  padding-bottom: 10px !important;
+}
+
+.bottom-bar {
+  padding-bottom: 10px !important;
+}
+
+.bf-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  z-index: 99999;
+  max-width: min(84vw, 420px);
+  transform: translate(-50%, 12px);
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.bf-toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.bf-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, .35);
+}
+
+.bf-sheet {
+  width: min(100%, 520px);
+  padding: 16px;
+  border: 1px solid var(--line, #e5eaf2);
+  border-radius: 20px;
+  background: var(--card, #fff);
+  color: var(--text, #0f172a);
+  box-shadow: 0 20px 60px rgba(15, 23, 42, .25);
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.bf-sheet h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.bf-sheet p {
+  margin: 0 0 12px;
+  color: var(--muted, #55657d);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.bf-sheet-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.bf-sheet-actions button {
+  min-width: 66px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line, #e5eaf2);
+  border-radius: 10px;
+  background: var(--card, #fff);
+  color: var(--text, #0f172a);
+  font: inherit;
+}
+
+.bf-sheet-actions button.primary {
+  border-color: transparent;
+  background: var(--primary, #2563eb);
+  color: #fff;
+}
+
+/* Local GGUF download manager additions. */
+.dl-row {
+  position: relative;
+  overflow: hidden;
+}
+
+.dl-row.is-error {
+  border-color: rgba(229, 72, 77, .28);
+  background: rgba(229, 72, 77, .05);
+}
+
+.dl-row.is-error strong,
+.dl-row.is-error .dl-state {
+  color: #b42318;
+}
+
+.dl-row .dl-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.dl-row .dl-act {
+  min-width: 0;
+  padding: 2px 3px;
+  border: 0;
+  background: transparent;
+  color: var(--primary, #2563eb);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dl-row .dl-act[data-act="delete"] {
+  color: #b42318;
+}
+
+.bf-dl-progress {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 5px;
+  display: none;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(183, 121, 31, .16);
+  pointer-events: none;
+}
+
+.dl-row.is-downloading .bf-dl-progress {
+  display: block;
+}
+
+.bf-dl-progress i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--dl-warn-ink, #b7791f);
+  transition: width .25s linear;
+}
+
+.mf-select .select-trigger:disabled {
+  opacity: .65;
+}
+
+/* Pet chat replies: click the text to read it again. */
+.bf-msg-text {
+  cursor: pointer;
+}
+
+.bf-msg-text:active {
+  opacity: .82;
+}
+
+.bf-tts-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 600;
+  opacity: .88;
+}
+
+.bf-tts-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.bf-tts-state[hidden] {
+  display: none !important;
+}
+
+.bf-tts-state.is-paused {
+  opacity: .64;
+}
+
+/* Full-screen camera result preview. Matches the shot state of m-camera.html. */
+.bf-shot-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  flex-direction: column;
+  background: #0a0e17;
+  color: #f8fafc;
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.bf-shot-top {
+  flex: 0 0 auto;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 16px;
+}
+
+.bf-shot-close {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .1);
+  color: #f8fafc;
+  cursor: pointer;
+}
+
+.bf-shot-close svg {
+  width: 20px;
+  height: 20px;
+}
+
+.bf-shot-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #e8eef8;
+}
+
+.bf-shot-title i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f87171;
+}
+
+.bf-shot-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+}
+
+.bf-shot-photo {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  display: block;
+  padding: 0;
+  background:
+    radial-gradient(120% 90% at 50% 20%, #223049 0%, #131b28 60%, #0a0e17 100%);
+}
+
+.bf-shot-photo img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.bf-shot-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 16px 0 0;
+}
+
+.bf-shot-overlay .btn {
+  min-height: 50px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.bf-shot-overlay .btn-ghost {
+  border-color: rgba(255, 255, 255, .22);
+  background: rgba(255, 255, 255, .12);
+  color: #f8fafc;
+}
+
+.bf-shot-hint {
+  margin: 10px 0 0;
+  padding-bottom: 20px;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(248, 250, 252, .58);
+}
+
+/* ---------- 聊天输入区的解析附件卡片（对齐移动端新设计稿） ---------- */
+.attach-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-soft);
+}
+
+.attach-thumb {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.attach-thumb svg { display: block; width: 100%; height: 100%; }
+.attach-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.attach-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.attach-meta strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.attach-meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.attach-remove {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.attach-remove:active { background: var(--bg-elevated); }
+.attach-remove svg { width: 18px; height: 18px; display: block; }
+
+.composer.is-attached {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 0 0 10px;
+}
+
+.composer.is-attached .composer-input {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 64px;
+  padding: 10px 14px;
+  line-height: 1.5;
+  resize: none;
+  display: block;
+}
+
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.composer-tools .send-btn { margin-left: auto; }
+
+.attach-thumb.photo-thumb {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  background: radial-gradient(120% 90% at 50% 20%, #223049 0%, #131B28 60%, #0A0E17 100%);
+}
+
+.photo-screen {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 6px;
+  border-radius: 4px;
+  background: #F8FAFC;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
+  transform: rotate(-2deg);
+}
+
+.photo-screen i {
+  display: block;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: #CBD5E1;
+}
+
+.photo-screen i:nth-child(2) { width: 78%; }
+.photo-screen i.error { width: 62%; background: #B3261E; }
+
+.attach-thumb.pdf-thumb {
+  display: grid;
+  place-items: center;
+  background: var(--card);
+}
+
+.pdf-page {
+  position: relative;
+  width: 40px;
+  height: 48px;
+  padding: 7px 4px 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
+}
+
+.pdf-tag {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 1px 2px;
+  border-radius: 2px;
+  background: var(--danger-ink);
+  color: #fff;
+  font: 10px/1 var(--font-mono);
+}
+
+.pdf-lines {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 6px;
+  height: 17px;
+  background: repeating-linear-gradient(180deg, var(--line-strong) 0 1px, transparent 1px 4px);
+}
+
+.attach-thumb.doc-thumb,
+.attach-thumb.chart-thumb {
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: var(--card);
+}
+
+.attach-thumb.doc-thumb svg { width: 30px; height: 30px; color: var(--muted); }
+
+/* ---------- 扫码页：用下层原生 TextureView 显示相机画面 ---------- */
+html.bf-scan-preview,
+html.bf-scan-preview body {
+  background: transparent !important;
+}
+
+html.bf-scan-preview .scan-view {
+  background: transparent !important;
+}
+
+/* ---------- 聊天文案长按菜单（对齐 PC 右键菜单） ---------- */
+.msg {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.bf-msg-context {
+  position: fixed;
+  z-index: 10020;
+  min-width: 158px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .18);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.bf-msg-context button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bf-msg-context button:active { background: var(--card-soft); color: var(--accent); }
+.bf-msg-context button.danger { color: var(--danger); }
+.bf-msg-context button.danger:active { background: var(--danger-soft); color: var(--danger); }

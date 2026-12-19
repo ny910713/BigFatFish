@@ -697,6 +697,59 @@ a { -webkit-tap-highlight-color: transparent; }
   }
   .thumb::before { left: 12px; top: 16px; width: 90px; height: 7px; }
   .thumb::after { left: 12px; top: 31px; width: 136px; height: 5px; box-shadow: 0 12px 0 var(--line), 0 24px 0 var(--line), 0 36px 0 var(--line); }
+  .thumb.has-img { background: var(--card); }
+  .thumb.has-img::before,
+  .thumb.has-img::after { display: none; }
+  .thumb.has-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .thumbs .thumb { width: calc(50% - 3px); margin: 0; }
+  .msg .bubble.sticker-bubble,
+  .msg.pet .bubble.sticker-bubble {
+    background: transparent;
+    color: var(--muted);
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  .msg .bubble.sticker-bubble .sticker-img {
+    display: block;
+    width: 168px;
+    max-width: 100%;
+    height: auto;
+    border-radius: 14px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, .12);
+  }
+    .msg .bubble.sticker-bubble .time { color: var(--muted); opacity: .72; }
+    /* PC ComfyUI output: keep the full generated image, never crop it into a
+       wide chat attachment thumbnail. Stickers are square transparent PNGs. */
+    .msg .bubble.generated-bubble {
+      background: transparent;
+      color: var(--muted);
+      border: 0;
+      box-shadow: none;
+      padding: 0;
+      max-width: 184px;
+    }
+    .msg .bubble.generated-bubble .generated-img {
+      display: block;
+      width: 168px;
+      max-width: 100%;
+      height: auto;
+      object-fit: contain;
+      border-radius: 14px;
+      background: transparent;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, .12);
+    }
+    .msg .bubble.generated-bubble .generated-img + .generated-img { margin-top: 6px; }
+    .msg .bubble.generated-bubble .generated-caption {
+      max-width: 168px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+      text-align: center;
+    }
+    .msg .bubble.generated-bubble .time { color: var(--muted); opacity: .72; text-align: right; }
 
   /* 附件菜单 */
   /* 输入框下方的功能区：与输入法互斥，高度 = 键盘高度 */
@@ -739,15 +792,44 @@ a { -webkit-tap-highlight-color: transparent; }
     }
     .attach-grid button:active { background: var(--primary-soft); transform: scale(.97); }
     .attach-grid svg { width: 24px; height: 24px; }
+    /* ComfyUI (PC端) adds a fourth action inside the fixed-height sheet.
+       Give the three original tools the upper half, with equal-height rows;
+       each is half the former single-row height. The PC draw action sits on
+       its own centred full-width second row. */
+    .attach-grid.has-pc-comfy {
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+    .attach-grid.has-pc-comfy > button {
+      min-height: 0;
+      height: 100%;
+      padding: 0 8px;
+      gap: 6px;
+      line-height: 1.25;
+    }
+    .attach-grid.has-pc-comfy > button[data-tool] {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .attach-grid.has-pc-comfy > button[data-pc-comfyui] {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+    }
     .attach-note { font-size: 13px; color: var(--muted); text-align: center; }
     .icon-btn svg { transition: transform var(--dur) var(--ease); }
-    .icon-btn.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
-    .icon-btn.on svg { transform: rotate(45deg); }
+  .icon-btn.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+  .icon-btn.on svg { transform: rotate(45deg); }
+  .icon-btn.listening { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
 
   /* 输入区 */
   .composer {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 8px;
     padding: 10px 16px 0;
   }
@@ -755,13 +837,18 @@ a { -webkit-tap-highlight-color: transparent; }
     flex: 1 1 auto;
     min-width: 0;
     height: 44px;
-    padding: 0 14px;
+    min-height: 44px;
+    max-height: 132px;
+    padding: 10px 14px;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--card);
     color: var(--text);
     font-family: var(--font-sans);
     font-size: 14px;
+    line-height: 1.5;
+    resize: none;
+    overflow-y: auto;
   }
   .composer-input::placeholder { color: var(--muted); }
   .composer-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
@@ -808,6 +895,7 @@ a { -webkit-tap-highlight-color: transparent; }
   }
   .link-bar i { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
 </style>
+<link rel="stylesheet" href="bf-platform.css">
 </head>
 <body>
 
@@ -876,11 +964,11 @@ a { -webkit-tap-highlight-color: transparent; }
 
   <div class="bottom-bar" style="padding-top:0">
     <div class="composer" style="padding:10px 0 10px">
-      <input class="composer-input" type="text" placeholder="和大肥鱼说点什么…" aria-label="输入消息">
+      <textarea class="composer-input" rows="1" placeholder="和大肥鱼说点什么…" aria-label="输入消息"></textarea>
       <button class="icon-btn" type="button" id="attachToggle" aria-label="添加附件" aria-pressed="false" aria-controls="attachPanel">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
-      <button class="icon-btn" type="button" aria-label="语音输入">
+<button class="icon-btn" type="button" aria-label="语音输入" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></svg>
       </button>
       <button class="send-btn" type="button">发送</button>
@@ -910,105 +998,19 @@ a { -webkit-tap-highlight-color: transparent; }
       <div class="attach-note">分析结果会作为一条消息发出去</div>
     </div>
   </div>
-<script>
-(function () {
-  // 开关：按钮上的 aria-pressed 直接切换
-  document.querySelectorAll('button.switch').forEach(function (sw) {
-    sw.addEventListener('click', function () {
-      var on = sw.getAttribute('aria-pressed') === 'true';
-      sw.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-  // 滑块：把数值同步到标题右侧
-  document.querySelectorAll('input[type="range"]').forEach(function (r) {
-    var row = r.closest('.slider-row') || r.closest('.card-pad');
-    var out = row ? row.querySelector('.val') : null;
-    if (!out) return;
-    r.addEventListener('input', function () {
-      out.textContent = out.textContent.replace(/^[0-9.]+/, r.value);
-    });
-  });
-  // 多选胶囊
-  document.querySelectorAll('.chip[aria-pressed]').forEach(function (c) {
-    c.addEventListener('click', function () {
-      var on = c.getAttribute('aria-pressed') === 'true';
-      c.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-})();(function () {
-  var input = document.querySelector('.composer-input');
-  var send = document.querySelector('.send-btn');
-  var log = document.querySelector('.screen');
-  if (!input || !send || !log) return;
-  function esc(s) {
-    return s.replace(/[<>&]/g, function (c) {
-      return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c];
-    });
-  }
-  function push() {
-    var v = (input.value || '').trim();
-    if (!v) return;
-    var d = document.createElement('div');
-    d.className = 'msg me';
-    d.innerHTML = '<div class="bubble">' + esc(v) + '<span class="time">现在</span></div>';
-    log.appendChild(d);
-    input.value = '';
-    log.scrollTop = log.scrollHeight;
-  }
-  send.addEventListener('click', push);
-  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') push(); });
-})();
-</script>
-  <script>
-    (function () {
-      var panel = document.getElementById('attachPanel');
-      var plus = document.getElementById('attachToggle');
-      var input = document.querySelector('.composer-input');
-      if (!panel || !plus) return;
 
-      function openPanel() {
-        panel.classList.add('open');
-        panel.setAttribute('aria-hidden', 'false');
-        plus.classList.add('on');
-        plus.setAttribute('aria-pressed', 'true');
-        if (input) { input.blur(); }
-      }
+  
 
-      function closePanel(focusInput) {
-        if (!panel.classList.contains('open')) return;
-        panel.classList.remove('open');
-        panel.setAttribute('aria-hidden', 'true');
-        plus.classList.remove('on');
-        plus.setAttribute('aria-pressed', 'false');
-        if (focusInput && input) { input.focus(); }
-      }
 
-      plus.addEventListener('click', function (e) {
-        e.preventDefault();
-        if (panel.classList.contains('open')) { closePanel(true); }
-        else { openPanel(); }
-      });
 
-      if (input) {
-        input.addEventListener('focus', function () { closePanel(false); });
-        input.addEventListener('pointerdown', function () { closePanel(false); });
-      }
 
-      var TARGETS = {
-        '拍照分析': 'm-camera.html',
-        '图片分析': 'm-album.html',
-        '文件分析': 'm-file.html'
-      };
 
-      document.querySelectorAll('.attach-grid button').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var page = TARGETS[btn.getAttribute('data-tool')];
-          if (!page) return;
-          closePanel(false);
-          window.location.href = page;
-        });
-      });
-    })();
-  </script>
+
+
+
+<script src="chat-stickers.js"></script>
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-runtime.js"></script>
 </body>
 </html>

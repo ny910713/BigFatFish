@@ -1,36 +1,11 @@
-# Build artifacts
-_internal/
-runtime/
-vendor/
-dist/
-build/
-*.spec
-
-# Executables
-BigFatFish.exe
-*.exe
-*.dll
-*.pyd
-
-# Caches
-__pycache__/
-*.py[cod]
+# Generated Android build/test artifacts and local caches
+android/build/
+android/.android_packager.lock
+android/.gradle/
+**/__pycache__/
+*.pyc
 *.log
 *.tmp
-.cache/
 
-# User data
-data/
-chat/
-logs/
-/.webview2/
-models/*.gguf
-*.gguf
-
-# Editors and local files
-.vscode/
-.idea/
-Thumbs.db
-desktop.ini
-.env
-*.local
+# The signed installer is published as a GitHub Release asset (not a Git blob).
+BigFatFish_Android_*.apk

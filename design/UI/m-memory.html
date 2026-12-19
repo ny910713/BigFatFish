@@ -458,25 +458,30 @@ a { -webkit-tap-highlight-color: transparent; }
 }
 .slider-hint { margin-top: 4px; font-size: 14px; color: var(--muted); }
 
-/* ---------- 胶囊选择（动作范围这类多选） ---------- */
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* ---------- 多选按钮：与 m-pet 的动作范围按钮共用同一套样式 ----------
+   4 列等宽网格、选中标记占固定左列，文字在右侧居中；请与 m-pet.html
+   的 .chips / .chip 规则保持逐项一致。 */
+.chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .chip {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 6px;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: var(--card);
   color: var(--text);
   font-size: 13px;
   font-family: var(--font-sans);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
   cursor: pointer;
   transition: background-color var(--dur) var(--ease),
-              border-color var(--dur) var(--ease),
-              color var(--dur) var(--ease),
-              transform var(--dur-fast) var(--ease);
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    transform var(--dur-fast) var(--ease);
 }
 .chip:active { transform: scale(0.96); }
 .chip[aria-pressed="true"] {
@@ -485,8 +490,14 @@ a { -webkit-tap-highlight-color: transparent; }
   color: var(--primary);
   font-weight: 500;
 }
-.chip .tick { display: none; }
-.chip[aria-pressed="true"] .tick { display: block; }
+.chip .tick {
+  grid-column: 1;
+  justify-self: center;
+  width: 10px;
+  height: 10px;
+  visibility: hidden;
+}
+.chip[aria-pressed="true"] .tick { visibility: visible; }
 
 /* ---------- 状态数值（饥饿 / 心情） ---------- */
 .stat-grid { display: grid; grid-template-columns: 1fr 1fr; }
@@ -666,6 +677,7 @@ a { -webkit-tap-highlight-color: transparent; }
   .danger-zone .row + .row { border-top: 1px solid #F3D6D6; }
   .danger-zone .row-copy strong { color: var(--danger-ink); }
 </style>
+<link rel="stylesheet" href="bf-platform.css">
 </head>
 <body>
 
@@ -700,6 +712,26 @@ a { -webkit-tap-highlight-color: transparent; }
         </span>
       </div>
 
+      <div class="row">
+        <div class="row-copy">
+          <strong>学习聊天</strong>
+          <span>只从你说的话里挑重点，每天有上限</span>
+        </div>
+        <span class="switch-wrap">
+          <button class="switch" type="button" aria-pressed="true" aria-label="学习聊天"></button>
+        </span>
+      </div>
+
+      <div class="row">
+        <div class="row-copy">
+          <strong>关时回忆</strong>
+          <span>只有当前话题命中时才注入提示词</span>
+        </div>
+        <span class="switch-wrap">
+          <button class="switch" type="button" aria-pressed="true" aria-label="关时回忆"></button>
+        </span>
+      </div>
+
       <div class="mem-stats" style="border-top:1px solid var(--line)">
         <div class="mem-stat"><b>128</b><span>已记条目</span></div>
         <div class="mem-stat"><b>6.4</b><span>占用 MB</span></div>
@@ -707,19 +739,28 @@ a { -webkit-tap-highlight-color: transparent; }
       </div>
     </div>
 
-    <h2 class="section-title">检索</h2>
+    <h2 class="section-title">记忆规则</h2>
 
     <div class="card">
       <div class="slider-row">
-        <div class="slider-head"><strong>每次检索条数</strong><span class="val">5 条</span>
-            <span class="slider-hint">数值越大，回答越有上下文，也越慢</span>
+        <div class="slider-head"><strong>记忆半衰期</strong><span class="val">30 天</span>
+            <span class="slider-hint">时间越久远，这段记忆在回忆中的权重越低</span>
           </div>
-          <input class="slider" type="range" min="1" max="12" value="5" aria-label="每次检索条数">
+          <input class="slider" type="range" min="7" max="90" step="1" value="30" aria-label="记忆半衰期">
       </div>
 
       <div class="slider-row">
-        <div class="slider-head"><strong>保留时长</strong><span class="val">180 天</span></div>
-        <input class="slider" type="range" min="7" max="365" value="180" aria-label="记忆保留时长">
+        <div class="slider-head"><strong>每天最多学习</strong><span class="val">8 条</span>
+            <span class="slider-hint">每天自动记住的新内容上限</span>
+          </div>
+          <input class="slider" type="range" min="1" max="20" step="1" value="8" aria-label="每天最多学习">
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-head"><strong>一次最多回忆</strong><span class="val">6 条</span>
+            <span class="slider-hint">数值越大，回答越有上下文，也越慢</span>
+          </div>
+          <input class="slider" type="range" min="1" max="10" step="1" value="6" aria-label="一次最多回忆">
       </div>
     </div>
 
@@ -769,36 +810,19 @@ a { -webkit-tap-highlight-color: transparent; }
       </div>
     </div>
 
-    <p class="note">记忆只存在本机的内存文件里，不会上传到任何服务器。</p>
+    <p class="note">记忆保存在手机本地；使用在线模型时，与当前对话相关的记忆会随提示词发送到你配置的模型服务。</p>
 
   </main>
 
-<script>
-(function () {
-  // 开关：按钮上的 aria-pressed 直接切换
-  document.querySelectorAll('button.switch').forEach(function (sw) {
-    sw.addEventListener('click', function () {
-      var on = sw.getAttribute('aria-pressed') === 'true';
-      sw.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-  // 滑块：把数值同步到标题右侧
-  document.querySelectorAll('input[type="range"]').forEach(function (r) {
-    var row = r.closest('.slider-row') || r.closest('.card-pad');
-    var out = row ? row.querySelector('.val') : null;
-    if (!out) return;
-    r.addEventListener('input', function () {
-      out.textContent = out.textContent.replace(/^[0-9.]+/, r.value);
-    });
-  });
-  // 多选胶囊
-  document.querySelectorAll('.chip[aria-pressed]').forEach(function (c) {
-    c.addEventListener('click', function () {
-      var on = c.getAttribute('aria-pressed') === 'true';
-      c.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-})();
-</script>
+
+
+
+
+
+
+
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-runtime.js"></script>
 </body>
 </html>

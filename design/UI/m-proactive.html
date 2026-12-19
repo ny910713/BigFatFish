@@ -713,6 +713,7 @@ a { -webkit-tap-highlight-color: transparent; }
   /* 空间不足时向上展开 */
   .mf-select.drop-up .select-menu { top: auto; bottom: calc(100% + 6px); }
 </style>
+<link rel="stylesheet" href="bf-platform.css">
 </head>
 <body>
 
@@ -752,20 +753,27 @@ a { -webkit-tap-highlight-color: transparent; }
 
     <div class="card has-select">
       <div class="card-pad">
-        <div class="field-row">
-          <label class="field-label" for="gap">搭话间隔</label>
-          <div class="mf-select" data-select="gap" aria-label="搭话间隔">
-            <button class="select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="搭话间隔">
-              <span class="trigger-text">30 分钟</span>
-              <svg class="trigger-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-            </button>
-            <div class="select-menu" role="listbox" hidden>
-                  <button class="select-option" type="button" role="option" data-value="30 分钟" aria-selected="false">30 分钟</button>
-                  <button class="select-option" type="button" role="option" data-value="45 分钟" aria-selected="false">45 分钟</button>
-                  <button class="select-option" type="button" role="option" data-value="60 分钟" aria-selected="false">60 分钟</button>
-                  <button class="select-option" type="button" role="option" data-value="120 分钟" aria-selected="false">120 分钟</button>
-            </div>
+        <div class="slider-row">
+          <div class="slider-head"><strong>判定间隔</strong><span class="val">30 分钟</span>
+            <span class="slider-hint">每隔多久判断一次是否搭话，每 10 分钟一档</span>
           </div>
+          <input class="slider" type="range" min="10" max="180" step="10" value="30" aria-label="判定间隔">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><strong>搭话冷却</strong><span class="val">20 分钟</span></div>
+          <input class="slider" type="range" min="0" max="180" step="1" value="20" aria-label="搭话冷却">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><strong>基础命中率</strong><span class="val">35%</span></div>
+          <input class="slider" type="range" min="5" max="95" step="1" value="35" aria-label="基础命中率">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><strong>没中加成</strong><span class="val">10 个百分点</span></div>
+          <input class="slider" type="range" min="0" max="30" step="1" value="10" aria-label="没中加成">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><strong>加成上限</strong><span class="val">40 个百分点</span></div>
+          <input class="slider" type="range" min="0" max="80" step="1" value="40" aria-label="加成上限">
         </div>
 
         <div class="field-row" style="margin-bottom:0">
@@ -896,7 +904,7 @@ a { -webkit-tap-highlight-color: transparent; }
       <div class="row">
         <div class="row-copy">
           <strong>试运行模式</strong>
-          <span>只生成搭话内容并记录，不真的发气泡</span>
+          <span>命中时显示预览气泡并记录，不写入聊天</span>
         </div>
         <span class="switch-wrap">
           <button class="switch" type="button" aria-pressed="true" aria-label="试运行模式"></button>
@@ -908,85 +916,26 @@ a { -webkit-tap-highlight-color: transparent; }
         <button class="btn btn-ghost btn-sm" type="button">清空记录</button>
       </div>
 
-      <div class="status-line"><i></i>当前为试运行，不会真实发送，只记录</div>
+      <div class="status-line"><i></i>当前为试运行 · 命中时显示预览气泡</div>
 
       <div class="record"><span class="t">14:20</span><span class="txt">刚才聊到工作，问你要不要先休息一下</span></div>
       <div class="record"><span class="t">13:45</span><span class="txt">提醒午饭时间，语气轻一点</span></div>
       <div class="record"><span class="t">11:02</span><span class="txt">你很久没说话，问一句在忙什么</span></div>
     </div>
 
-    <p class="note">宠物只在你在电脑前时搭话；连续三次没回应会自动拉长间隔。</p>
+    <p class="note">宠物只在你打开手机时搭话；搭话记录会保存在本机。</p>
 
   </main>
 
-<script>
-(function () {
-  // 开关：按钮上的 aria-pressed 直接切换
-  document.querySelectorAll('button.switch').forEach(function (sw) {
-    sw.addEventListener('click', function () {
-      var on = sw.getAttribute('aria-pressed') === 'true';
-      sw.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-  // 滑块：把数值同步到标题右侧
-  document.querySelectorAll('input[type="range"]').forEach(function (r) {
-    var row = r.closest('.slider-row') || r.closest('.card-pad');
-    var out = row ? row.querySelector('.val') : null;
-    if (!out) return;
-    r.addEventListener('input', function () {
-      out.textContent = out.textContent.replace(/^[0-9.]+/, r.value);
-    });
-  });
-  // 多选胶囊
-  document.querySelectorAll('.chip[aria-pressed]').forEach(function (c) {
-    c.addEventListener('click', function () {
-      var on = c.getAttribute('aria-pressed') === 'true';
-      c.setAttribute('aria-pressed', on ? 'false' : 'true');
-    });
-  });
-})();
 
-  /* ---------- 自定义下拉（与「模型选择」一致） ---------- */
-  (function () {
-    function closeAll(except) {
-      document.querySelectorAll('.mf-select').forEach(function (sel) {
-        if (sel === except) return;
-        sel.querySelector('.select-menu').hidden = true;
-        sel.querySelector('.select-trigger').setAttribute('aria-expanded', 'false');
-      });
-    }
-    document.querySelectorAll('.mf-select').forEach(function (sel) {
-      var trigger = sel.querySelector('.select-trigger');
-      var text = sel.querySelector('.trigger-text');
-      var menu = sel.querySelector('.select-menu');
-      trigger.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var willOpen = menu.hidden;
-        closeAll(sel);
-        if (willOpen) {
-          /* 下方空间不足时向上展开 */
-          var r = trigger.getBoundingClientRect();
-          var below = window.innerHeight - r.bottom;
-          sel.classList.toggle('drop-up', below < 300);
-        }
-        menu.hidden = !willOpen;
-        trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-      });
-      menu.querySelectorAll('.select-option').forEach(function (opt) {
-        opt.addEventListener('click', function (e) {
-          e.stopPropagation();
-          text.textContent = opt.textContent;
-          menu.querySelectorAll('.select-option').forEach(function (o) { o.setAttribute('aria-selected', 'false'); });
-          opt.setAttribute('aria-selected', 'true');
-          menu.hidden = true;
-          trigger.setAttribute('aria-expanded', 'false');
-        });
-      });
-    });
-    document.addEventListener('click', function () { closeAll(null); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
-  })();
 
-</script>
+
+
+
+
+
+<script src="bf-bridge.js"></script>
+<script src="bf-ui-memory.js"></script>
+<script src="bf-runtime.js"></script>
 </body>
 </html>
