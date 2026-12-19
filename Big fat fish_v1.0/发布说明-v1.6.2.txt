@@ -1,0 +1,15 @@
+【CosyVoice2 本地部署完成】
+- 完整部署到 E:\Program\DSH\CosyVoice2TTS：
+  - CosyVoice 官方源码（含 Matcha-TTS）
+  - CosyVoice2-0.5B 模型权重（约 5.2 GB）
+  - Python 3.12 独立虚拟环境与 torch 2.3.1 + CUDA 12.1
+- 大肥鱼服务默认从该目录读取源码和模型，不再依赖 runtime/cosyvoice。
+- 启动语音服务.bat 自动使用该目录下的 .venv，并设置 HF_HOME / MPLCONFIGDIR。
+- CosyVoice2-0.5B 无内置 speaker，改用官方 zero_shot_prompt.wav 做零样本音色。
+- 修复 HyperPyYAML 加载训练模块时缺少 pyworld 导致服务无法启动的问题（推理不需要 pyworld）。
+- 已用真实 GPU 完成健康检查与语音合成：返回 259244 字节 WAV，约 5.4 秒，RTF≈0.79。
+- 主程序实际调用 CosyVoice2 合成并播放成功。
+
+【版本】
+- 版本更新为 v1.6.2。
+- 后续版本从 v1.6.3 继续递增。

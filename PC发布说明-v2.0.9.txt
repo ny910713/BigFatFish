@@ -1,0 +1,25 @@
+﻿【大肥鱼 PC v2.0.9 · 关联模式：PC本地服务共享与视觉能力修复】
+- PC 版本补丁顺延 v2.0.8 → v2.0.9；移动端配套 v2.0.6 → v2.0.7。主目录继续为源码、运行与发布的唯一位置。
+
+【关联模式：PC 本地服务能力匹配】
+- `/api/link/device/ping`、`/api/link/info` 与配对信息返回实时 capabilities（protocol 2）：FunASR 语音识别、CosyVoice2/MeloTTS 两个语音合成引擎、ComfyUI 生图、PC 当前视觉模型可用性/来源/模型名称。仅把真正运行且就绪的服务标为 available；手机 UI 按此显示，不会把未启动服务当成可用。
+- 移动端完成关联并开启「关联模式」后，语音引擎下拉菜单在本地 Piper/MeloTTS 之后动态增加「CosyVoice2 (PC端)」「MeloTTS (PC端)」，仅在对应 PC 服务可用时出现；手动选择后持久保存，试听/自动朗读/逐句朗读改经 PC 合成，不会偷偷回退手机内置引擎。移动端调用 `/api/link/tts`（Bearer 设备凭据）；PC 严格按所选服务合成，将 WAV 转为单声道 PCM16 与采样率返回，手机原生 AudioTrack 播放并保留停止/完成/失败回调与音量/语速/英文女声选择。
+- 新增移动端「语音输入」方式选择：自动选择（默认，优先已开启的 PC FunASR）/本机语音识别/FunASR (PC端)。关联开启且 PC FunASR 可用时，聊天麦克风只负责采集单句 PCM16，不再加载/调用手机本地识别模型；经 `/api/link/asr` 发到 PC，由 PC FunASR 的 paraformer-zh-streaming 识别并回填输入框。未关联、关联关闭或 FunASR 不可用时自动使用本机识别；手机界面未显示 FunASR 时不会选择 PC。
+- PC `tools/funasr_server.py` 新增本地 `/transcribe`：接收完整单句 PCM16，用独立 cache 分块送入已加载流式模型并做 final；与 PC 麦克风 `/listen` 共用串行锁，忙/模型未就绪/错误给出明确状态，不抢 PC 麦克风会话。`app/speech_input.py` 新增 `funasr_transcribe_pcm` 真服务客户端。注：已有部署目录 `FunASRsound/tools/funasr_server.py` 同步本版脚本后需重启 FunASR 服务生效。
+- ComfyUI：移动端在关联且 PC ComfyUI 真在线时，聊天附件区动态出现「ComfyUI (PC端)」按钮；输入框写提示后点击，经 `/api/link/image` 由 PC ComfyUI 生成，返回 PNG/JPEG 在手机聊天作为宠物图片消息显示。不可用时按钮不出现，PC 端也独立复核在线状态，不伪报成功。
+
+【关联完成浮窗自动关闭】
+- 移动端扫码/手动码进入配对结果后继续轮询；PC 弹窗最终点「允许关联」后，手机收到 approved、持久化设备凭据/开启关联/清空 pending，浮窗加关闭状态并在短暂成功提示后自动收起回到聊天页，无需再手动点「去聊天」。PC 侧最终确认仍由现有确认弹窗按钮驱动，拒绝/过期/窗口关闭保持原流程。
+
+【修复关联模式图片解析误报无视觉模型】
+- 根因：移动端图片分析只检查在线/手机本地视觉模型，没有关联模式分支；即使 PC 的文案 GGUF 与独立视觉 GGUF+mmproj（或主模型自带 mmproj）已加载，也会落到「我现在没有可用的视觉模型」。
+- PC capabilities 的 vision 现在同时识别 dedicated_vision_server（独立视觉服务）与 main_server_mmproj（主服务内置视觉）以及在线视觉，报告 ready/available/来源/模型名；`LLMService.vision_chat` 支持手机传来的图片列表并沿用同一已加载视觉服务。
+- 移动端图片分析沿用文本模式优先级（在线 > 关联 > 本地）：关联可用时读取已准备好的原图数据，经 `/api/link/vision` 发 PC，使用 PC 实际加载的视觉模型分析并作为宠物回复显示；失败时才进入其他已启用后备并显示真实原因。不再用手机是否安装视觉模型来判断 PC 关联能力。
+
+【兼容与安全】
+- 所有新接口都在原关联 HTTP 服务上，使用已配对设备的 deviceId/令牌（Bearer 或 JSON）鉴权；未授权401、关联被禁用403、请求体有上限。新增音频/图片仅在内存临时处理，视觉临时图回调后清理。旧PC/旧手机无 capabilities 时按不可用处理，原关联聊天/配对可用，不破坏旧版回退。
+- 文本聊天/本地模型/模型加载/设置/绿色版更新机制不变。Python端到端测试9组（能力发现、仅运行服务、TTS路由/不回退/PCM、ASR、双视觉模型与主服务视觉、错误细节、ComfyUI、HTTP鉴权）+ FunASR转写辅助测试通过；移动端新增浏览器集成14项通过，另做双方完整回归/构建/真机验证（结果见README与测试报告）。
+
+【产物】
+- Android：BigFatFish_Android_v2.0.7.apk（范围/大小/SHA-256在移动端README与发布说明）。
+- PC绿色版：`BigFatFish-2.0.9-Green.zip`，**419,314,534 字节**，SHA-256 `00d0f4b6bd6760d5014c6e7622b0285ac666affbd5a0ae0009d42c5f1a7e559f`；内含经官方流程构建的v2.0.9 `BigFatFish.exe`（8,009,717字节，SHA-256 `b51b8cca62d58cc864ac4b2a92de139999d17bb95261a0af3bec8c5129d2d20a`）、runtime/_internal/action/SysAtlas/webui/models与工具，含新增/transcribe的funasr_server.py；归档已通过ZIP CRC校验，不含data个人配置、日志或源码缓存。GitHub发布地址 https://github.com/ny910713/BigFatFish/releases/tag/v2.0.9 。

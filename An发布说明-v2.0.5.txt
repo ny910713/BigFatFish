@@ -1,0 +1,28 @@
+﻿【大肥鱼 Android v2.0.5 · 第32轮移动端体验优化】
+- 版本号按补丁位顺排：v2.0.4 → v2.0.5（versionCode 2000005）。仍仅 arm64-v8a；本轮用户确认动作范围为「节日、表演、吃喝」3类共66个范围动作 + 14个基础动作 = 80个动作（不含上一轮的「玩耍」28动作）；最终 APK **295,976,032字节（约282.3 MiB）**，SHA-256 `78523A81AB949AE50BDC0E1F98F1F02FBA8E0DBB926DDEE09C1552F1DE5AFBCC`；比上一轮338,764,920字节少42,788,888字节（-12.63%，主要因为本轮不含「玩耍」28个动作）。
+
+【1. 滚动/滑块/开关记忆二次优化】
+- 保留第31轮同一次运行内的TAB/下级页往返恢复：滚动位置继续记录 main.screen、#petScroll、window，滑块/开关继续记录在 localStorage「bf:ui_navigation_v1」，业务状态仍以 bf_state_v1 为唯一真值。
+- 滚动位置改为存 WebView sessionStorage「bf:ui_navigation_scroll_v1」，只属于当前应用会话；用户在最近任务里关掉/停止程序或进程被回收后重新打开，新的 WebView 会话滚动表为空，宠物/聊天/设置3个TAB都从顶部开始。旧版 localStorage 里的 scrolls 字段首次加载时自动移除，不恢复过期位置。
+- 滑块位置与开关状态跨重启保留：如120%宠物缩放、音量/语速、宠物自动动作、聊天模式/网络、免打扰/聊天表情包等仍由已保存业务状态驱动显示并在导航快照中记录。重开后在同一个新会话里再次切换TAB，仍会从当前新滚动位置开始记忆，不破坏上一轮功能。
+
+【2. 宠物区域高度按确认的设计稿240px】
+- 静态/无气泡时宠物舞台 min-height 与当前设计稿一致为240px（上一版300px）；宠物图像占比、缩放可见高度203px规则、PC动作/缩放逻辑不变。之前高倍率由宠物内容自然撑高仍保留。
+- 修正240px舞台下的气泡避让：气泡显示时若可见宠物头顶到舞台顶不足以容纳当前气泡（含多行/放大气泡），运行时仅临时把舞台向下让位到刚好容纳，气泡本体+尖角仍在可见宠物头顶上方且不越过舞台左右边界；隐藏气泡后立即移除临时高度恢复240px。覆盖390×844、360×740，宠物缩放50–150%、气泡文字100/150/200%及长文本换行。
+
+【3. 关于页文案按设计稿统一】
+- 移除构建脚本对 m-about.html 页尾简介的旧长句覆盖，直接采用设计稿新文案：「一只住在手机里的陪聊宠物。本地模型驱动，离线也能说话，数据留在本机。」。
+- 作者自述4段、标题「大肥鱼 · 蓝发鲸鱼娘」、14px/1.85正文、首行缩进2字符、标题下的简介14px/22.4px居中等设计样式保持不变；版本标签顺排为v2.0.5·移动端。
+
+【4. 置顶常驻显示，增强后台抗回收】
+- PetOverlayService继续作为specialUse前台服务并保留常驻通知（点击互动/长按拖动、收起动作），显式声明 android:stopWithTask="false"；任务从最近任务移除时服务不随Activity结束。
+- START_STICKY只在用户仍想置顶（overlay_wanted）且悬浮权限有效时返回；用户关闭置顶后重启/系统空Intent不再复活，返回START_NOT_STICKY并停止。前台startForeground仍先于意愿检查调用。
+- onTaskRemoved安排一次系统持有的非精确AlarmManager看门狗（约1.5秒）做恢复检查；即使进程随即被厂商回收，PendingIntent仍在系统侧。BootReceiver在开机（BOOT_COMPLETED）或看门狗触发时，仅当overlay_wanted=true、Settings.canDrawOverlays=true且PetOverlayService.isRunning()=false（确认是真正的新进程）才用startForegroundService恢复；如果同进程服务仍活着则跳过，避免重复启动/后台提升。时间/时区变化只做原来的提醒重排；应用更新广播只重排提醒，不在后台强制重启悬浮服务（Sony实测该广播下系统会拒绝startForeground）。
+- Android12+每次startForegroundService都必须对应一次startForeground；本轮真机抓到并修复了两个问题：①同进程看门狗重复startForegroundService而不再promote导致约5秒后ForegroundServiceDidNotStartInTimeException崩溃——最终onStartCommand每次先promote，再校验overlay_wanted/权限，且看门狗对仍存活服务直接跳过；②MY_PACKAGE_REPLACED下Sony拒绝后台startForeground，故不在此广播自动起服务，用户重新打开应用时由已授权的Activity正常恢复。关闭置顶后onStartCommand返回START_NOT_STICKY并停止，不再复活。
+- MainActivity正常finishing/任务移除时若仍想置顶且服务未运行会再次请求前台服务；用户点「收起」/关闭置顶仍先清overlay_wanted并走原退出动画。真机最终构建验证：Sony XQ-AT72上开启置顶→返回桌面宠物悬浮→在最近任务滑掉大肥鱼卡片后等待>11秒，主进程存活、PetOverlayService仍在、桌面上宠物照常显示；关闭置顶后退出动画结束服务移除、返回桌面不再有悬浮窗。说明：Android系统设置中「强行停止」或厂商极端省电策略/重启后的后台启动可能被系统拦截，这是系统限制，需要用户重新打开应用；本轮未实机重启验证开机自启，只做编译/静态检查。
+
+【5–6. 缩放与模式默认值】
+- 宠物显示大小最小档由30%恢复50%（滑块min50，网页状态snap/输入归一及原生悬浮宠物snapPercent全部同步），旧保存值<50%在网页和原生重载时都归一到50%；最大150%、5步进、100%默认及203px基准不变。
+- 关联模式新安装默认关闭：初始状态chat.modes.link=false，聊天页模板swLink不再checked，本地模式默认仍开。升级用户若旧版自动默认link:true但尚未配对，首次加载做一次关闭迁移；已经有效配对（baseUrl/deviceId/deviceToken齐全）的保留用户原选择；之后用户主动重新打开关联仍照常保存，不会被再次重置。
+
+【验证】最终哈希、APK大小、全量回归及Sony真机结果见 BigFatFish_Android_v2.0/README.md、TEST_REPORT.md、TEST_REPORT_DEVICE.md。

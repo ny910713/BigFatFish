@@ -1,0 +1,23 @@
+﻿【大肥鱼 PC v2.0.10 · 关联语音稳定重连、PC视觉去重与自然语言画图/表情包】
+- PC版本补丁顺排 v2.0.9 → v2.0.10；配套Android v2.0.8。主目录为唯一源码/运行/发布目录。
+
+【1. 关联PC FunASR/CosyVoice2切换后的语音状态】
+- 根因：手机端 RemoteVoiceCapture.run 在用户关闭/切换语音时以 CanceledException 提前return，跳过 native busy=false 清理；同时 stop 后须等旧AudioRecord线程退出才释放忙碌，立即切回PC FunASR就被判“语音输入正忙”。上一周期的迟到cleanup还可能清掉新周期busy。
+- 修复：取消不再跳过状态清理；stop 立即释放逻辑busy，新start使用新token/新AudioRecord；旧worker只能清理自己token的忙碌状态，不能影响新会话；不向用户投递取消中的旧结果。LocalVoiceInput采用同一token保护的忙碌清理，避免PC/手机识别来回切换的竞态。CosyVoice2等PC TTS播放链路不改，手机继续原生AudioTrack。JVM真实源码harness验证首次采集→取消→立即PC重连→本机再切PC→新会话正常出PCM、无旧回调/忙碌误报，8项通过。
+
+【2. 关联模式图片分析文案重复】
+- 根因：手机把整段宠物人设当作 system 发给PC视觉，PC又包进人设模板；量化视觉模型在长重复上下文下把整段分析输出两次，链路无去重。
+- 修复：手机只发简短明确的图片分析system，要求只输出一次最终结果；PC vision从设备通用用户指令补充禁止复述/重复，并新增 `_once_generated_text` 仅折叠整个回答完全重复或相邻完全相同段落，保留不同多段落；手机 `requestLinkVision`同样做防御性全文去重，PC旧新版本都稳定。纯分析/视觉内容不截断、不同段落不误删。
+
+【3. 关联聊天自然语言生成表情包/图片及手机显示】
+- PC `app/comfyui.py` 强化开头判定：支持“帮我画一张…”“帮我生成一张…”及礼貌/称呼前缀，带表情包/贴图等词走贴纸模式，普通图片词走插画；过去式“我昨天画了一张画…”不再误触发生图。
+- PC `/api/link/chat` 在调用文案LLM前识别最后一条手机用户指令；命中即实际调用 `generate_sticker`（角色表情贴纸提示词、按情绪存档）或 `generate_image`，返回 `generated:{kind,mime,data,name,emotion}` 和一句画好了回复；不走LLM、不会假装图片。ComfyUI离线明确503 service_unavailable。手机普通文字聊天仍原样。
+- `/api/link/image` 明确按钮也复用同一解析：输入“帮我生成一张…表情包”生成真贴纸而非泛化矩形插画；普通“画一只蓝鲸”仍普通图。
+- 手机可识别 `/api/link/chat` 的生成结果，作为 `kind:'generated-image'` 宠物消息展示真实PNG，显示一次回复文案且不再额外追加随机贴纸。新增专用全图气泡样式：168px宽、高度按图片原始比例自适应、object-fit:contain、无裁剪/无占位骨架；正方形表情包显示168×168而非旧168×84裁切。显式ComfyUI按钮也走该展示。
+- 手机固定高290px解析浮窗（附件面板）：ComfyUI可用时 `.attach-grid.has-pc-comfy` 明确两等分高度行；首行三按钮高度从135.625px降至62.8125px（约46.3%，扣除10px行间距后的等半分配），图标24px和文案仍垂直水平居中；“ComfyUI (PC端)”独居第二行、横跨整行且图标文案水平居中；关闭ComfyUI自动还原单行大按钮，290px面板高度不变。实测布局11项新回归覆盖。
+
+【兼容/验证/产物】
+- PC端 Python 11组全通过（原有服务发现/TTS/ASR/视觉/生图鉴权+新去重、自然语言贴纸/插画、普通聊天不误触）；手机源码JVM测试通过；Android旧关联回归14项+新11项已过，完整61+1回归/build/真机结果见Android README/TEST_REPORT_DEVICE。
+- 真机联合验收（Sony XQ-AT72, Android v2.0.8）：真实用户FunASR(50122)/CosyVoice2(50121)运行中，live capabilities正确报告asr/CosyVoice2.available=true、Melo/ComfyUI=false，视觉双模型true。手机实选“CosyVoice2 (PC端)”试听成功：logcat本应用AudioTrack started、BigFatFishTTS engine=pc_stream sampleRate=24000。显式FunASR (PC端)麦克风→关闭；选本机→再切回FunASR (PC端)→再次点击，蓝色监听+系统绿色麦克风正常出现、无“语音输入正忙”；另用真实源码JVM8项验证取消/重连并发。真实FunASR期间还识别到一句环境语音并产生一轮关联LLM回复（保留于真机聊天，报告中披露）。
+- Android：BigFatFish_Android_v2.0.8.apk；`BigFatFish_Android_v2.0.8.apk`，**338,777,208字节（约323.08 MiB）**，SHA-256 `56085C24E57B244B729E0619AB0F378067D8C0A56752E325CB6B1E99AC5B3508`，builtAt `2026-12-19T22:29:23.2074029+08:00`；动作范围仍为节日/表演/吃喝/玩耍94范围+14基础=108动作。大小与v2.0.7（338,777,208字节）相同（delta 0字节），为对齐后的包体积；内容/版本/hash已更新。
+- PC绿色版：BigFatFish-2.0.10-Green.zip；`BigFatFish-2.0.10-Green.zip`，**419,316,183字节**，SHA-256 `bfa024a307aa1e5f6d0170c04f1682dcd35c1becdaf6c3a26ee2d4be759bc1ec`；内含官方流程构建的v2.0.10 PC主程序（8,012,747字节，SHA-256 `346a8f1d343671b273548f371b9fc6f2fc04ac18bdf613a8c1972448c301e1e0`）、runtime/_internal/action/SysAtlas/webui/models/tools（含关联远程ASR /transcribe的新FunASR脚本）；归档3716项通过ZIP CRC核验，不含data配置/日志/源码缓存。GitHub发布地址 https://github.com/ny910713/BigFatFish/releases/tag/v2.0.10 。

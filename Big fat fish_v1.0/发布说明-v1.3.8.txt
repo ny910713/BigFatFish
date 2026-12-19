@@ -1,0 +1,8 @@
+﻿【Piper 中文语音修复】
+- 原 PiperPlus 运行时对官方中文音色的中文发音不正确，现改用官方 Piper C++ 运行时（piper.exe + espeak-ng-data）。
+- 中文音色 huayan-medium 现在按中文正常朗读。
+- xiao_ya-medium 是 pinyin 模型，当前 C++ 运行时暂不兼容，已从音色列表移除。
+- Piper 运行时目录改为 piper.exe 结构；语音引擎选择逻辑不变。
+
+【版本】
+- 版本更新为 v1.3.8。

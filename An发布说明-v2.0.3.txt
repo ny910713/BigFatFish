@@ -1,0 +1,15 @@
+﻿【大肥鱼 Android v2.0.3 · 第30轮容量瘦身、冗余清理与TAB开关显示修复】
+- 版本号按补丁位依次顺排：v2.0.2 → v2.0.3（versionCode 2000003）。
+
+【容量瘦身】
+- 英文 MeloTTS（EN_FEMALE）模型由官方 FP32 170,604,201 字节，量化为同结构动态 int8 53,545,524 字节，保持5个speaker/44100Hz/EN-US sid0；Python sherpa-onnx 1.12.26 实测可加载并生成两句非静音英文。打包时对该 model.onnx 做 level9 deflate，APK 内约33.8MB（原来约162.7MB）。
+- 按用户确认只保留 arm64-v8a 原生库：移出 armeabi-v7a（仅语音库）与 x86_64（语音+本地模型）源文件并停止打包，减少约15MB安装包并放弃32位/x86模拟器兼容；arm64本地模型/视觉/TTS全部保留。
+- 删除2个未引用旧游戏结果演示页（m-game-dice-result、m-game-rps-result2）及其构建清单/产物；构建资源24页→22页。删除未使用 JS 变量、未调用 syncOverlaySwitch 函数与 Java 未用字段；stop生成/移出重复 playstore-icon。APK不再包含相应资源。
+
+【TAB返回开关显示修复】
+- 开关恢复自修复改为始终读取 SharedPreferences 的最新持久化快照，而不是只信任页面内存旧 state：设置页3个开关、聊天4模式、宠物3开关、语音/记忆/主动搭话以及原先漏掉的动态提醒行、人设启用都会按存储值纠正旧DOM。
+- 页面恢复/可见时立即同步、再在0/120ms及500ms兜底；恢复首帧临时禁用开关轨道/滑块过渡，保证从持久化值直接落位，不出现旧值闪动或错轨迹。正常点击动画不变，修复仅写入DOM不覆盖存储。
+- 实测设备：Sony XQ-AT72已安装v2.0.1，在实机通过 adb 触摸验证设置页三开关切换并TAB往返，未复现持续错值；Sony状态已恢复原样。新修复以桌面Chromium真实触摸/存储篡改/动态行用例与构建校验验证，尚未安装到Sony或新手机。
+
+【说明】
+- 其余功能、数据、签包名不变；完整测试、APK大小/哈希与边界见 BigFatFish_Android_v2.0/README.md、TEST_REPORT.md、TEST_REPORT_DEVICE.md。

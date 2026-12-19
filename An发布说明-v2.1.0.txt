@@ -1,0 +1,21 @@
+﻿【大肥鱼 Android v2.1.0 · 报读无缝队列与关联PC连续语音流】
+- 按“查询”会话提出的报读方案实施，用户指定本次版本为 **v2.1.0**（versionCode 2010000，次版本升级，不是2.0.9）。配套PC v2.1.0连续PCM/流式TTS。
+
+【1. 一次回复＝一个会话级播放队列】
+- 旧：LLM流式文案每遇到一个标点就被切一句，JS等上一句完全播完才调用下一句；每次speakText先stop、取消任务并重建AudioTrack/重新发起合成。PC关联模式更严重：每句独立 `/api/link/tts`，PC整句合成完整base64返回、手机下载完才播，句间承担启动/下载/检测全延迟。
+- 新本地：新增原生会话队列（TtsManager.beginSpeechQueue/appendSpeechQueueText/finishSpeechQueue），一次回复的多个已分句文本全部append到同一会话；一个FIFO、一个播放线程、一个持续AudioTrack，句间不stop不重建。单合成线程把第N+1片合成进FIFO时，独立播放线程继续消费第N片，实现后台预取重叠。仅在回复真正播完释放一次；新回复/停止可立刻打断旧会话。
+- 首句短、后续并句：移动端移植PC StreamSpeechChunker同阈值算法（首句自然句界即出；无句界时首句≥16字遇逗号可切、上限28；后续默认攒≥24字并优先到句界，上限80；代码块不朗读）。短尾在回复结束时flush。第一片可边生成边开声，后续不再每逗号/句号重建请求。
+- 200ms首播储备（自适应）：原生队列先尝试预写至约200ms音频，缓冲已满也可开播，避免刚开声就因下一句合成尚未到达露底。真实Sony XQ-AT72实测在AudioTrack尚未play时write立即返回0：驱动拒绝预写，因此首次返回0时立即对同一轨play、随后继续写，不把0当致命错误，也不再重建轨；已play后的短暂返回0同样稍等重试，暂停期间不消耗播放时钟。AudioTrack缓冲仍约0.5秒，最多180秒语音/最多3600字会话上限。
+
+【2. 关联电脑模式改为真正的连续PCM流】
+- 当新版PC capabilities.services.tts.streaming.supported=true且对应引擎streaming=true时，手机 `POST /api/link/tts/stream` 一次请求读取整段应用/x-ndjson分块：start(streamId/sampleRate/format) → audio(seq递增、PCM16 base64) → done/chunks。手机严格校验streamId/序号/格式/采样率，每个audio事件即 `appendSpeechQueuePcm` 到同一个原生AudioTrack会话，回复期间不再逐句调用旧 `/api/link/tts`。
+- 流的PCM切片按字节base64原样解码为mono PCM16；同一播放会话不得中途重建轨道。网络流完成后仍等原生实际播放头到末尾才发done。
+- 取消：用户停止或开始新回复时，停止原生整会话、abort当前HTTP读取并POST `/api/link/tts/cancel`带streamId，避免PC后台继续合成；旧流迟到事件/序号不会影响新回复。仅取消信号/无错误提示。
+- 兼容：旧PC未上报streaming或引擎streaming=false时继续完整WAV `/api/link/tts` + 原生ttsPlayPcm。若能力声明过期而流接口404/405，亦安全回退旧整包协议。预览试听、手动点消息重读、主动搭话与短句仍走既有speakText/完整单次接口，并共享停止/暂停/恢复控制。
+
+【3. 行为与验证】
+- 新增移动端 `test-round36-tts-queue.mjs` 10项：首短句在LLM仍输出时入单会话、后续多句合并为第二片而非逐句、尾片flush一次、整会话只stop一次；关联PC NDJSON首片到达时流未结束且已经入同一原生PCM会话、一片一会话、只用stream不调旧tts、PCM字节/engine/voice/rate/鉴权一致；长流播放中切另一回复会abort+POST cancel+停原生，新回复仍完整结束。
+- 真实 `TtsManager.java` 以Android/sherpa最小桩在JVM执行14项全过：两段本地文本合成真实重叠于前段播放中、一个AudioTrack一次play/仅结束时stop一次、暂停于开播前不偷跑、恢复同一轨完成、播放中stop后立即新会话成功、PC PCM多片同轨无本地合成、非法PCM报错后worker可恢复。
+- 旧round27线上/本地流式测试更新为会话队列断言仍通过；round34/35关联服务与视觉生图回归、round18 TTS、round15交互均通过。最终移动端全量回归 **63个脚本/1573项检查/0失败**；真实TtsManager JVM14项、新增浏览器10项全过；真机最终记录见TEST_REPORT_DEVICE.md。
+- 真机实测：首候选暴露Sony AudioTrack未play时write返回0，被旧新循环判致命；最终修复为首次0立即同一轨play继续写/暂停也重试，修复后四范围硬件验证包9C737F41…安装23:23:39；随后用户本次重新选择节日/表演/玩耍，官方重建最终11572B87…/309,632,710字节。最终三范围包仅资源筛选不同，重建时Sony已不在ADB列表未再实装，硬件实测结论适用于相同TTS代码。最终日志queue begin piper→generate rate22050→piece generated40936 samples→playing queued piper22050，无播放错误/崩溃。多片重叠与PC流由JVM14项与协议10项验证；真实PC流引擎当时未在线。测试产生hello/hello again两条聊天保留并已在真机报告披露。
+- 产物：`BigFatFish_Android_v2.1.0.apk`；**309,632,710字节（约295.29 MiB）**，SHA-256 `11572B87115E5CEEF833C948CBE1F6657527D837E4C8C863933345E6BABF62FE`，versionName2.1.0/versionCode2010000，builtAt `2026-12-19T23:33:00.5638387+08:00`。**本次用户最终确认「节日22+表演23+玩耍28」3类=73范围+14基础=87动作**，不含吃喝/原地/余额/其他；较上版v2.0.8 338,777,208字节减少29,144,498字节（-8.60%），因本次未选吃喝等范围，同时含报读会话队列/流式桥接与自动同步第10张表情图。

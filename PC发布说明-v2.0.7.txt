@@ -1,0 +1,17 @@
+【大肥鱼 PC v2.0.7 · 源码与发布统一到 2.0 主目录】
+- PC 版本号按补丁位顺延：v2.0.6 → v2.0.7。
+
+【源码主目录迁移】
+- PC 2.0 的 GitHub 工作树、源码（app / design / tools / webui）与构建入口
+  全部并入当前主目录 E:\Program\PetProgram\BigFatFish_v2.0。
+- Git 分支仍为「大肥鱼2.0」。
+- 正式绿色版、源码、vendor 构建依赖与发布 ZIP 均从该主目录读取。
+
+【路径清理】
+- 转帧工具的目标动作目录改为 2.0 主目录的 action。
+- CosyVoice2 启动脚本移除旧 DSH\BigFatFish 回退路径，只查找 2.0 主目录。
+- app/paths.py 的默认 CosyVoice2 目录说明同步为 PetProgram。
+- 部署脚本更新 webui 时改为增量合并，不会删除源码目录中的 WebView2 页面模板。
+- 主目录新增 .webview2 忽略规则；原有 8 张表情图纳入仓库随版本同步。
+- 主目录内的 data、chat、logs、模型权重、可执行文件与运行库保持本地
+  用户/构建内容，不纳入 Git 源码提交。

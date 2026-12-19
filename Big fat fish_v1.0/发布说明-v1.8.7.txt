@@ -1,0 +1,21 @@
+【语音服务快速安装】
+- 新增 `install_cosyvoice2.bat`，用于安装 CosyVoice2 本地语音合成环境。
+- 新增 `install_funasr.bat`，用于安装 FunASR 本地流式语音识别环境。
+- 两个安装脚本默认安装到 `BigFatFish` 的上一级目录。
+- CosyVoice2 支持选择 CPU 或 NVIDIA CUDA 12.1 PyTorch。
+- FunASR 默认安装 CPU 运行环境和 paraformer-zh-streaming 模型。
+- 安装脚本不写入开机启动项，服务由用户手动启动。
+
+【文档】
+- 新增 `README-CosyVoice2.md`。
+- 新增 `README-FunASR.md`。
+- 主 `README.md` 增加语音服务快速安装入口。
+
+【兼容】
+- FunASR 停止路径改为 `BigFatFish` 上一级目录下的 `FunASRsound`，支持 GitHub 用户部署到任意目录。
+- 保留 `FUNASR_HOME` 环境变量覆盖能力。
+- 安装脚本要求 Python 3.10–3.12。
+
+【版本】
+- 版本更新为 v1.8.7。
+- 后续版本从 v1.8.8 开始递增。

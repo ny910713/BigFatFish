@@ -1,0 +1,22 @@
+【大肥鱼 PC v2.1.0 · 连续 PCM 播报与关联语音流式 TTS】
+- 按用户指定版本从 v2.0.10 升至 v2.1.0；主目录继续为唯一源码 / 正式绿色版 / 发布目录。
+
+【1. PC 本地连续播报（Piper / CosyVoice2 / MeloTTS）】
+- 根因：以前每段合成 WAV 都单独调用一次 winsound.PlaySound，播完一片才取下一片；设备每次启停/文件切换和最长 50ms 的轮询会叠加到句间，Piper 每段还带 0.18 秒 sentence_silence，句与句之间的空档明显且不规律。
+- 新增 Windows waveOut PCM16 连续输出队列：一次流式回复只打开一个设备句柄（CosyVoice2 / MeloTTS 的整段朗读也走此队列），后台合成线程照常预取下一段，主播放线程拿到一段就转换并排入同一 waveOut 队列，由驱动按顺序无缝续播；不再逐片启停 winsound。Piper / CosyVoice2 / MeloTTS 三个引擎的流式与分段路径（含 LLM 提前开读和最后收尾）都接入该队列。
+- Piper 的 --sentence_silence 从 0.18 秒降为 0.10 秒，统一保留约 100ms 的自然句间停顿；后续片段仍按首句短、后面并句的方式提前合成，避免为每个句号重新付固定合成开销。
+- 停止 / 开始新回复 / 切换语音时会清空已经排队但尚未播出的缓冲并 reset waveOut，约 50ms 级响应（实测停止总耗时约 0.08 秒），不会留下上一段的声音；等待后台片段的队列轮询改为 50ms，避免停止时卡在 120/180 秒的阻塞读取上。
+- 无可用 waveOut 设备、音频格式不支持或打开失败（尚未播入任何音频）时，自动回退到原有 winsound 逐片播放；SAPI / PowerShell 后备路径保持不变。真实 Piper 22050Hz 单声道 16bit WAV 已验证可由新 PCM 队列接收。
+
+【2. 关联模式：新增 HTTP chunked 流式语音端点（PC 端已就绪）】
+- POST /api/link/tts/stream：请求字段与旧 /api/link/tts 相同，鉴权相同；一次回复只发一次请求。成功返回 Transfer-Encoding: chunked、Content-Type: application/x-ndjson。
+- 事件流：start（streamId、engine、label、format、sampleRate、channels、seq=0）→ 多个 audio（seq、pcm 为一段 PCM16 单声道 base64、samples、durationMs）→ done（chunks、cancelled）；中途失败发 error。seq 递增，手机可据此顺序写入同一个 AudioTrack，无需按句重新请求。
+- CosyVoice2 (PC端) 直接读取本机 /tts_stream 的逐块 WAV，边收到边转 PCM 推送；MeloTTS (PC端) 使用与 PC 相同的 StreamSpeechChunker 先短首句、后续并句，再逐段合成推送。服务未就绪仍在开流前返回明确的 503，不伪报成功。
+- POST /api/link/tts/cancel（deviceId、token、streamId，仅该配对设备可取消自己的流）会设置取消信号并停止后续合成；手机断开流式 HTTP 连接也会触发取消 / 清理。旧 /api/link/tts 整句接口完全保留，旧版手机仍可使用。capabilities.services.tts.streaming（supported/path/cancelPath/transport/events/audio）与各引擎 streaming:true 已加入 /api/link/info、/api/link/device/ping 的返回。
+- 说明：本版完成 PC 端播放与端点；手机端需更新为消费该流式接口后才能获得关联电脑语音的句间连续效果（旧手机使用旧接口不受影响）。
+
+【3. 验证与产物】
+- 真实 Windows waveOut 设备：4×0.25 秒 PCM16 连续排队、总时长与结束等待正确；取消在约 0.08 秒停止；Piper 真实合成格式兼容。
+- 新增本地音频会话测试 4 项全通过（唯一句柄跨片、停止快速生效、无设备 winsound 回退、零音量不阻塞）；关联服务新增 5 项全通过（capabilities 与旧接口兼容、CosyVoice chunked 增量到达、MeloTTS 分段、取消、错误校验），原 2026-12-19 Round34 的 11 项关联回归全通过，合计 16 项。
+- PC 绿色版：`BigFatFish-2.1.0-Green.zip`，**419,401,422 字节（约 400.0 MiB）**，SHA-256 `316c8cf30df4431186a7d681e666900956e32266a74758eada39be74d98fa4ce`；内含官方流程构建的 v2.1.0 PC 主程序 `BigFatFish.exe`（8,026,232 字节，SHA-256 `7380b58897ef06e25605d31144f1b6cb71215728cd385367726264d579400de7`，文件/产品版本 2.1.0.0）。归档 4076 项（3716 文件 + 360 目录）已全量通过 ZIP CRC 校验；包内 README 保留用户手改的猜拳「2 倍」说明，并含 v2.1.0 新文档；不含 data / logs / .git / .cache / .webview2 / __pycache__，且未包含运行时生成的未跟踪表情图。
+- 已通过 `tools/update_pc.ps1` 就地部署到 `E:\Program\PetProgram\BigFatFish_v2.0` 并启动正式版验证：`BigFatFish.exe` FileVersion 2.1.0.0 运行中；`http://127.0.0.1:51500/api/link/health` 正常，`/api/link/info` 返回 version 2.1.0 且 `services.tts.streaming.supported=true`。GitHub 发布地址 https://github.com/ny910713/BigFatFish/releases/tag/v2.1.0 。

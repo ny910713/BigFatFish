@@ -1,0 +1,8 @@
+﻿【新 UI 独立打包】
+- BigFatFish[NewUI] 作为独立程序完成打包，版本 v1.3.5。
+- 新 UI：浅色设置页、聊天窗口、右键菜单、小游戏与学习遮罩。
+- 启动器指向本目录 dist\Big fat fish；旧 UI 保留在 BigFatFish[OldUI]。
+- 本目录不复制 models，模型仍使用 BigFatFish[OldUI]\models。
+
+【版本】
+- 版本更新为 v1.3.5。
