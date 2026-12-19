@@ -5,8 +5,6 @@ cd /d "%COSY_HOME%"
 set "SERVER="
 for %%P in (
     "%COSY_HOME%\..\BigFatFish_v2.0\tools\cosyvoice_server.py"
-    "%COSY_HOME%\..\BigFatFish\tools\cosyvoice_server.py"
-    "%COSY_HOME%\..\..\DSH\BigFatFish\tools\cosyvoice_server.py"
     "%COSY_HOME%\tools\cosyvoice_server.py"
 ) do if not defined SERVER if exist "%%~fP" set "SERVER=%%~fP"
 if not defined SERVER (

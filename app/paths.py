@@ -9,7 +9,7 @@ from pathlib import Path
 APP_NAME = "大肥鱼"
 APP_TITLE = "大肥鱼 · 蓝发鱼娘"
 APP_ID = "BlueFishPet"
-APP_VERSION = "2.0.6"
+APP_VERSION = "2.0.7"
 DEVELOPER = "炒麵南瓜粥"
 
 FROZEN = bool(getattr(sys, "frozen", False))
@@ -152,7 +152,7 @@ def piper_voice_path(voice_id: str) -> Path:
 def cosyvoice_home() -> Path:
     r"""CosyVoice2 的独立运行目录（源码、权重、venv）。
 
-    默认落点是 DSH\CosyVoice2TTS（与本程序并列），不随主程序打包：
+    默认落点是 PetProgram\CosyVoice2TTS（与本程序并列），不随主程序打包：
     模型和 torch 动辄数 GB，真正的服务由 tools/cosyvoice_server.py 拉起。
     """
     override = os.environ.get("BLUEFISH_COSYVOICE_HOME") or os.environ.get("BLUEFISH_COSYVOICE_DIR")

@@ -23,6 +23,7 @@ __pycache__/
 data/
 chat/
 logs/
+/.webview2/
 models/*.gguf
 *.gguf
 

@@ -67,7 +67,7 @@ if errorlevel 1 (
     powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
     exit /b
 )
-set "ACTION_DIR=%~dp0..\..\DSH\BigFatFish\action"
+set "ACTION_DIR=%~dp0..\..\PetProgram\BigFatFish_v2.0\action"
 cd /d "%~dp0"
 if not exist "WebMToPNG.exe" (
     echo WebMToPNG.exe not found.

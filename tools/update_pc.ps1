@@ -4,6 +4,8 @@
 # exit, then copies only program files.  User data, models, logs, chat history,
 # action/SysAtlas content, model weights and the deployment README are never
 # touched.  Only the three small model-catalogue metadata files are synced.
+# The 2.0 main directory is also the Git source root, so webui is merged with
+# /E (not mirrored): its extra tracked source templates must stay in place.
 #
 # Example:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\update_pc.ps1 `
@@ -113,7 +115,7 @@ function Invoke-Robocopy {
     }
 }
 
-$programFolders = @("_internal", "runtime\python311", "webui")
+$programFolders = @("_internal", "runtime\python311")
 foreach ($folder in $programFolders) {
     $src = Join-Path $sourceFull $folder
     $dst = Join-Path $targetFull $folder
@@ -121,6 +123,13 @@ foreach ($folder in $programFolders) {
         Write-Host "Updating $folder ..."
         Invoke-Robocopy @($src, $dst, "/MIR", "/R:1", "/W:0", "/NFL", "/NDL", "/NJH", "/NJS", "/NP")
     }
+}
+
+$sourceWebui = Join-Path $sourceFull "webui"
+$targetWebui = Join-Path $targetFull "webui"
+if (Test-Path -LiteralPath $sourceWebui) {
+    Write-Host "Updating webui ..."
+    Invoke-Robocopy @($sourceWebui, $targetWebui, "/E", "/R:1", "/W:0", "/NFL", "/NDL", "/NJH", "/NJS", "/NP")
 }
 
 $sourceTools = Join-Path $sourceFull "tools"
