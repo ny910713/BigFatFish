@@ -7,9 +7,11 @@ chat window.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import threading
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -39,6 +41,44 @@ def funasr_service_available(timeout: float = 0.25) -> bool:
     if not data:
         return False
     return bool(data.get("ok")) and bool(data.get("ready", True))
+
+
+def funasr_transcribe_pcm(pcm_bytes: bytes, sample_rate: int = 16000,
+                          timeout: float = 100.0) -> str:
+    """Transcribe a phone utterance with the running PC FunASR service.
+
+    The service's /listen endpoint owns the PC microphone, which is of course
+    not the phone's microphone.  /transcribe accepts one already-captured
+    mono PCM16 utterance instead and runs the same loaded streaming model.
+    """
+    body = json.dumps({
+        "audio": base64.b64encode(bytes(pcm_bytes)).decode("ascii"),
+        "sampleRate": int(sample_rate),
+        "format": "pcm_s16le",
+    }, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(
+        FUNASR_URL + "/transcribe", data=body,
+        headers={"Content-Type": "application/json; charset=utf-8",
+                 "Accept": "application/json"},
+        method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            parsed = json.loads(exc.read().decode("utf-8", "replace"))
+            detail = str(parsed.get("detail") or parsed.get("error") or "")
+        except Exception:
+            pass
+        raise RuntimeError("FunASR 识别失败：" + (detail or ("HTTP %s" % exc.code)))
+    except Exception as exc:
+        raise RuntimeError("无法连接 FunASR 服务：" + str(exc))
+    if not isinstance(data, dict) or not data.get("ok"):
+        detail = str((data or {}).get("detail") or (data or {}).get("error")
+                     or "FunASR 没有返回可用文字") if isinstance(data, dict) else "FunASR 没有返回可用文字"
+        raise RuntimeError(detail)
+    return str(data.get("text") or "").strip()
 
 
 def find_funasr_home() -> Path | None:

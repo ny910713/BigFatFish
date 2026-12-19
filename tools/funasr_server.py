@@ -9,6 +9,7 @@ funasr, modelscope or torch.
 from __future__ import annotations
 
 import argparse
+import base64
 import ctypes
 import json
 import os
@@ -129,6 +130,48 @@ def _result_text(result) -> str:
     return ""
 
 
+def transcribe_pcm(pcm_bytes: bytes, sample_rate: int = 16000) -> str:
+    """Transcribe one captured phone utterance using the loaded streaming model.
+
+    AutoModel.generate keeps decoder state in a per-utterance ``cache``.  The
+    live PC microphone loop and this request path therefore share SESSION_LOCK
+    and never interleave one cache/chunk stream with another.
+    """
+    if not READY.is_set() or MODEL is None:
+        raise RuntimeError("FunASR 模型尚未就绪")
+    if int(sample_rate) != SAMPLE_RATE:
+        raise ValueError("unsupported_sample_rate")
+    if not pcm_bytes or len(pcm_bytes) < 2 or len(pcm_bytes) % 2:
+        raise ValueError("invalid_audio")
+    if len(pcm_bytes) > SAMPLE_RATE * 2 * 35:
+        raise ValueError("audio_too_large")
+    if not SESSION_LOCK.acquire(blocking=False):
+        raise BlockingIOError("FunASR 正在处理另一路语音，请稍后再试")
+    try:
+        samples = np.frombuffer(pcm_bytes, dtype="<i2").astype(np.float32) / 32768.0
+        cache: dict = {}
+        text = ""
+        position = 0
+        while len(samples) - position >= CHUNK_SAMPLES:
+            chunk = samples[position:position + CHUNK_SAMPLES]
+            position += CHUNK_SAMPLES
+            text += _result_text(MODEL.generate(
+                input=chunk, cache=cache, is_final=False,
+                chunk_size=CHUNK_SIZE,
+                encoder_chunk_look_back=4, decoder_chunk_look_back=1))
+        tail = samples[position:]
+        if len(tail) < CHUNK_SAMPLES:
+            tail = np.concatenate([tail, np.zeros(CHUNK_SAMPLES - len(tail),
+                                                  dtype=np.float32)])
+        text += _result_text(MODEL.generate(
+            input=tail, cache=cache, is_final=True,
+            chunk_size=CHUNK_SIZE,
+            encoder_chunk_look_back=4, decoder_chunk_look_back=1))
+        return text.strip()
+    finally:
+        SESSION_LOCK.release()
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -164,6 +207,46 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True})
             return
         self._send_json(404, {"ok": False, "error": "not found"})
+
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        if parsed.path != "/transcribe":
+            self._send_json(404, {"ok": False, "error": "not found"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            length = 0
+        if length <= 0 or length > 4 * 1024 * 1024:
+            self._send_json(400, {"ok": False, "error": "invalid_body",
+                                  "detail": "音频请求过大或为空"})
+            return
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(payload, dict):
+                raise ValueError("json_object_required")
+            if str(payload.get("format") or "pcm_s16le").lower() != "pcm_s16le":
+                raise ValueError("unsupported_audio_format")
+            raw = base64.b64decode(str(payload.get("audio") or "").encode("ascii"),
+                                   validate=True)
+            sample_rate = int(payload.get("sampleRate") or SAMPLE_RATE)
+            text = transcribe_pcm(raw, sample_rate)
+            self._send_json(200, {"ok": True, "text": text,
+                                  "engine": "funasr", "sampleRate": sample_rate})
+        except BlockingIOError as exc:
+            self._send_json(409, {"ok": False, "error": "busy",
+                                  "detail": str(exc) or "FunASR 正忙"})
+        except RuntimeError as exc:
+            if not READY.is_set():
+                self._send_json(503, {"ok": False, "error": "model_loading",
+                                      "detail": str(exc)})
+            else:
+                self._send_json(500, {"ok": False, "error": "asr_failed",
+                                      "detail": str(exc)})
+        except Exception as exc:
+            log(f"transcribe failed: {type(exc).__name__}: {exc}")
+            self._send_json(400, {"ok": False, "error": "invalid_audio",
+                                  "detail": str(exc) or "音频格式不正确"})
 
     def _listen(self, query: dict) -> None:
         if not READY.is_set():

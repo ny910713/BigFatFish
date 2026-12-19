@@ -248,6 +248,9 @@ def main() -> int:
     tools_dst.mkdir(parents=True, exist_ok=True)
     for source in (ROOT / "tools" / "cosyvoice_server.py",
                    ROOT / "tools" / "melotts_server.py",
+                   # v2.0.9: /transcribe supports phone microphones over link
+                   # mode; ship it so fresh deployments have that endpoint.
+                   ROOT / "tools" / "funasr_server.py",
                    ROOT / "tools" / "update_pc.ps1"):
         if source.exists():
             shutil.copy2(source, tools_dst / source.name)

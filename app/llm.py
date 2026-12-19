@@ -1222,9 +1222,14 @@ class LLMService:
         encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
         return f"data:{mime};base64,{encoded}"
 
-    def vision_chat(self, image_path: str, instruction: str, context: dict,
+    def vision_chat(self, image_path, instruction: str, context: dict,
                     on_delta: Delta, on_done: Done, on_error: Error) -> None:
-        """Analyze a screenshot with the current vision-capable engine."""
+        """Analyze one image or a phone's image list with the current engine.
+
+        PC screenshots pass one path.  Link-mode requests may pass several
+        phone images; both layouts share the same vision readiness and the
+        same loaded server (main server mmproj or dedicated vision server).
+        """
         with self._lock:
             if self._busy:
                 on_error("大肥鱼还在回复上一条消息，等我一下～")
@@ -1259,12 +1264,18 @@ class LLMService:
                     model = (self.cfg.get("chat.online.model", "") or "").strip()
                     if not base_url or not model:
                         raise RuntimeError("在线 API 地址或模型名没有填写完整。")
-                data_url = self._image_data_url(image_path)
+                paths = list(image_path) if isinstance(image_path, (list, tuple)) else [image_path]
+                image_parts = [
+                    {"type": "image_url", "image_url": {"url": self._image_data_url(path)}}
+                    for path in paths if path
+                ]
+                if not image_parts:
+                    raise RuntimeError("没有可分析的图片。")
                 messages = [
                     {"role": "system", "content": build_system_prompt(context)},
                     {"role": "user", "content": [
                         {"type": "text", "text": instruction},
-                        {"type": "image_url", "image_url": {"url": data_url}},
+                        *image_parts,
                     ]},
                 ]
                 self._stream_completion(base_url, key, model, messages,

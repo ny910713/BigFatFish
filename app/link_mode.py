@@ -31,14 +31,19 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import base64
+import binascii
+import io
 import json
 import os
 import re
 import secrets
 import socket
+import tempfile
 import threading
 import time
 import uuid
+import wave
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable
@@ -51,7 +56,14 @@ PAIR_SESSION_TTL = 180.0
 PAIR_REQUEST_TTL = 180.0
 DEVICE_ACTIVE_SECONDS = 90.0
 MAX_BODY_BYTES = 64 * 1024
+MAX_LINK_AUDIO_BYTES = 2 * 1024 * 1024
+MAX_LINK_VISION_BYTES = 10 * 1024 * 1024
+MAX_LINK_TEXT_CHARS = 1800
 _DEFAULT_PORT = 51500
+PC_TTS_LABELS = {
+    "pc_cosyvoice": "CosyVoice2 (PC端)",
+    "pc_melotts": "MeloTTS (PC端)",
+}
 
 
 @dataclass
@@ -121,14 +133,14 @@ class _LinkHTTPHandler(BaseHTTPRequestHandler):
             payload["detail"] = detail
         self._json(status, payload)
 
-    def _read_json(self) -> dict:
+    def _read_json(self, max_bytes: int = MAX_BODY_BYTES) -> dict:
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except (TypeError, ValueError):
             raise ValueError("invalid_content_length")
         if length <= 0:
             return {}
-        if length > MAX_BODY_BYTES:
+        if length > max_bytes:
             raise ValueError("body_too_large")
         raw = self.rfile.read(length)
         try:
@@ -199,25 +211,39 @@ class _LinkHTTPHandler(BaseHTTPRequestHandler):
                     status, payload = self.service.cancel_request(request_id)
                     self._json(status, payload)
                     return
+            if path == "/api/link/asr":
+                body = self._read_json(MAX_LINK_AUDIO_BYTES)
+                device_id, token = self._device_credentials(body)
+                status, payload = self.service.asr_from_device(body, device_id, token)
+                self._json(status, payload)
+                return
+            if path == "/api/link/tts":
+                body = self._read_json(MAX_BODY_BYTES)
+                device_id, token = self._device_credentials(body)
+                status, payload = self.service.tts_from_device(body, device_id, token)
+                self._json(status, payload)
+                return
+            if path == "/api/link/vision":
+                body = self._read_json(MAX_LINK_VISION_BYTES)
+                device_id, token = self._device_credentials(body)
+                status, payload = self.service.vision_from_device(body, device_id, token)
+                self._json(status, payload)
+                return
+            if path == "/api/link/image":
+                body = self._read_json(MAX_BODY_BYTES)
+                device_id, token = self._device_credentials(body)
+                status, payload = self.service.image_from_device(body, device_id, token)
+                self._json(status, payload)
+                return
             if path == "/api/link/device/ping":
                 body = self._read_json()
-                device_id = str(body.get("deviceId") or body.get("id")
-                                or self.headers.get("X-Device-Id") or "")
-                token = str(body.get("token") or "")
-                auth = str(self.headers.get("Authorization") or "")
-                if not token and auth.lower().startswith("bearer "):
-                    token = auth[7:].strip()
+                device_id, token = self._device_credentials(body)
                 status, payload = self.service.ping_device(device_id, token)
                 self._json(status, payload)
                 return
             if path == "/api/link/chat":
                 body = self._read_json()
-                device_id = str(body.get("deviceId") or body.get("id")
-                                or self.headers.get("X-Device-Id") or "")
-                token = str(body.get("token") or "")
-                auth = str(self.headers.get("Authorization") or "")
-                if not token and auth.lower().startswith("bearer "):
-                    token = auth[7:].strip()
+                device_id, token = self._device_credentials(body)
                 status, payload = self.service.chat_from_device(
                     body.get("messages"), device_id, token)
                 self._json(status, payload)
@@ -228,6 +254,17 @@ class _LinkHTTPHandler(BaseHTTPRequestHandler):
         except Exception as exc:
             self.service.log_exception("link POST", exc)
             self._error(500, "internal_error")
+
+    def _device_credentials(self, body: dict) -> tuple[str, str]:
+        """Read the paired-device credentials from JSON fields/headers."""
+        device_id = str(
+            body.get("deviceId") or body.get("id")
+            or self.headers.get("X-Device-Id") or "")
+        token = str(body.get("token") or "")
+        auth = str(self.headers.get("Authorization") or "")
+        if not token and auth.lower().startswith("bearer "):
+            token = auth[7:].strip()
+        return device_id, token
 
 
 class LinkService:
@@ -389,6 +426,141 @@ class LinkService:
         with self._lock:
             self._pc_cache = dict(info)
         return info
+
+    # ------------------------------------------------------------ capabilities
+    def capabilities_payload(self) -> dict:
+        """Return the live subset of PC services a paired phone may use.
+
+        This is intentionally built from the running managers rather than a
+        cached version string.  In particular a local LLM may have a text
+        server on one port and a dedicated vision server (vision GGUF +
+        mmproj) on another; ``vision_ready`` covers both layouts.
+        """
+        services = getattr(self.app, "local_services", None)
+        voice = getattr(self.app, "voice", None)
+
+        def running(key: str) -> bool:
+            try:
+                return bool(services is not None and services.running(key))
+            except Exception:
+                return False
+
+        asr_available = running("asr")
+        cosy_available = running("tts")
+        melo_available = running("melo")
+        image_available = running("image")
+        # The manager health cache can be behind a just-started service.
+        # Direct probes are short and keep the phone menu truthful.
+        try:
+            if not asr_available:
+                from . import speech_input
+                asr_available = bool(speech_input.funasr_service_available(timeout=0.2))
+        except Exception:
+            pass
+        try:
+            if not cosy_available and voice is not None:
+                cosy_available = bool(voice.cosyvoice_info)
+        except Exception:
+            pass
+        try:
+            if not melo_available and voice is not None:
+                info = voice.melotts_info
+                melo_available = bool(info and info.get("ready") and not info.get("error"))
+        except Exception:
+            pass
+        try:
+            if not image_available:
+                from . import comfyui
+                image_available = bool(comfyui.online(timeout=0.4))
+        except Exception:
+            pass
+
+        tts_engines = [
+            {
+                "id": "pc_cosyvoice",
+                "engine": "cosyvoice",
+                "label": PC_TTS_LABELS["pc_cosyvoice"],
+                "available": cosy_available,
+            },
+            {
+                "id": "pc_melotts",
+                "engine": "melotts",
+                "label": PC_TTS_LABELS["pc_melotts"],
+                "available": melo_available,
+            },
+        ]
+        vision = {"available": False, "ready": False, "engine": "offline",
+                  "source": "unavailable", "models": []}
+        llm = getattr(self.app, "llm", None)
+        if llm is not None:
+            try:
+                ready = bool(getattr(llm, "vision_ready", False))
+                available = bool(llm.vision_available())
+                engine = str(llm.engine_choice() or "offline")
+                dedicated = bool(getattr(llm, "vision_server_ready", False))
+                main_mmproj = bool(getattr(llm, "_vision_ready", False)
+                                   and getattr(llm, "local_ready", False))
+                if dedicated:
+                    source = "dedicated_vision_server"
+                elif main_mmproj:
+                    source = "main_server_mmproj"
+                elif engine == "online" and available:
+                    source = "online"
+                else:
+                    source = "unavailable"
+                models = []
+                for label, value in (
+                    ("vision", getattr(llm, "vision_model_path", None)
+                     if dedicated else (getattr(llm, "model_path", None) if main_mmproj else None)),
+                ):
+                    if value:
+                        models.append({"role": label, "name": os.path.splitext(
+                            os.path.basename(str(value)))[0]})
+                try:
+                    projector = str(self._cfg().get("chat.local.mmproj_path", "") or "").strip()
+                except Exception:
+                    projector = ""
+                if projector and ready and source != "online":
+                    models.append({"role": "mmproj", "name": os.path.splitext(
+                        os.path.basename(projector))[0]})
+                vision = {
+                    "available": bool(available or ready) and engine != "offline",
+                    "ready": bool(ready or dedicated or main_mmproj),
+                    "engine": engine,
+                    "source": source,
+                    "models": models,
+                }
+            except Exception as exc:
+                self.log_exception("capabilities vision", exc)
+        return {
+            "protocol": 2,
+            "version": APP_VERSION,
+            "generatedAt": int(time.time() * 1000),
+            "services": {
+                "asr": {
+                    "available": asr_available,
+                    "engine": "funasr",
+                    "label": "FunASR (PC端)",
+                    "model": "paraformer-zh-streaming",
+                },
+                "tts": {
+                    "available": bool(cosy_available or melo_available),
+                    "engines": tts_engines,
+                },
+                "image": {
+                    "available": image_available,
+                    "engine": "comfyui",
+                    "label": "ComfyUI (PC端)",
+                },
+            },
+            "vision": vision,
+        }
+
+    @staticmethod
+    def _link_service_error(status: int, payload: dict) -> tuple[int, dict]:
+        """Keep the stable auth error shape returned by ping_device."""
+        code = str((payload or {}).get("error") or "unauthorized")
+        return status, {"ok": False, "error": code}
 
     # -------------------------------------------------------------- lifecycle
     def start(self) -> bool:
@@ -820,9 +992,11 @@ class LinkService:
             payload_device = self._device_public_locked(device, now)
         return 200, {
             "ok": True,
+            "protocol": 2,
             "device": payload_device,
             "pc": self.pc_info(),
             "pairingEnabled": bool(self._cfg().get("link.enabled", False)),
+            "capabilities": self.capabilities_payload(),
         }
 
     def chat_from_device(self, messages, device_id: str, token: str) -> tuple[int, dict]:
@@ -849,6 +1023,291 @@ class LinkService:
             "reply": str(reply),
             "deviceId": str(device_id),
         }
+
+    # ---------------------------------------------------- paired PC services
+    def _authenticated_remote(self, device_id: str, token: str):
+        status, payload = self.ping_device(device_id, token)
+        if status != 200:
+            return self._link_service_error(status, payload)
+        if not bool(self._cfg().get("link.enabled", False)):
+            return 403, {"ok": False, "error": "link_disabled"}
+        return None
+
+    @staticmethod
+    def _wav_to_pcm16(wav_bytes: bytes) -> tuple[str, int]:
+        """Decode the mono/stereo PCM16 WAV returned by local TTS services."""
+        try:
+            with wave.open(io.BytesIO(wav_bytes), "rb") as stream:
+                channels = int(stream.getnchannels())
+                width = int(stream.getsampwidth())
+                rate = int(stream.getframerate())
+                frames = stream.readframes(stream.getnframes())
+        except Exception as exc:
+            raise RuntimeError("电脑端语音服务返回的不是有效的 WAV 音频") from exc
+        if channels not in (1, 2) or width != 2 or not (8000 <= rate <= 96000):
+            raise RuntimeError("电脑端语音服务返回了不支持的音频格式")
+        if channels == 2:
+            count = len(frames) // 4
+            mono = bytearray(count * 2)
+            for index in range(count):
+                left = int.from_bytes(frames[index * 4:index * 4 + 2], "little", signed=True)
+                right = int.from_bytes(frames[index * 4 + 2:index * 4 + 4], "little", signed=True)
+                value = max(-32768, min(32767, int((left + right) / 2)))
+                mono[index * 2:index * 2 + 2] = value.to_bytes(2, "little", signed=True)
+            frames = bytes(mono)
+        if not frames:
+            raise RuntimeError("电脑端语音服务没有返回音频")
+        return base64.b64encode(frames).decode("ascii"), rate
+
+    def tts_from_device(self, body: dict, device_id: str, token: str) -> tuple[int, dict]:
+        """Synthesize on the explicitly selected PC service and return PCM16.
+
+        The request never falls back to another engine: a PC choice is only
+        successful when that named service is running and produced audio.
+        The Android AudioTrack can then play the same PCM format it uses for
+        built-in Piper/MeloTTS without shipping a second audio stack.
+        """
+        denied = self._authenticated_remote(device_id, token)
+        if denied is not None:
+            return denied
+        engine = str(body.get("engine") or "").strip().lower()
+        if engine not in PC_TTS_LABELS:
+            return 400, {"ok": False, "error": "unsupported_tts_engine"}
+        text = str(body.get("text") or "").strip()
+        if not text:
+            return 400, {"ok": False, "error": "empty_text"}
+        text = text[:MAX_LINK_TEXT_CHARS]
+        try:
+            rate_offset = max(-10, min(10, int(body.get("rate") or 0)))
+        except (TypeError, ValueError):
+            rate_offset = 0
+        speed = max(0.6, min(1.6, 1.0 + rate_offset * 0.05))
+        voice = getattr(self.app, "voice", None)
+        if voice is None:
+            return 503, {"ok": False, "error": "service_unavailable",
+                         "detail": "电脑端语音服务尚未初始化"}
+        try:
+            if engine == "pc_cosyvoice":
+                info = voice.cosyvoice_info
+                if not info:
+                    return 503, {"ok": False, "error": "service_unavailable",
+                                 "service": "cosyvoice",
+                                 "detail": "CosyVoice2 (PC端) 未开启或未就绪"}
+                speaker = str(self._cfg().get("voice.cosyvoice_speaker", "") or "")
+                wav = voice.cosyvoice_client().synthesize(
+                    text, speed=speed, speaker=speaker)
+            else:
+                info = voice.melotts_info
+                if not info or info.get("error") or not info.get("ready"):
+                    return 503, {"ok": False, "error": "service_unavailable",
+                                 "service": "melotts",
+                                 "detail": "MeloTTS (PC端) 未开启或未就绪"}
+                from .melotts import normalize_voice
+                requested = str(body.get("voice") or "").strip()
+                voice_name = normalize_voice(requested) if requested else voice.melotts_voice()
+                wav = voice.melotts_client().synthesize(
+                    text, speed=speed, voice=voice_name)
+            pcm, sample_rate = self._wav_to_pcm16(wav)
+        except Exception as exc:
+            self.log_exception("tts", exc)
+            detail = str(exc or "语音合成失败").strip()[:400]
+            return 502, {"ok": False, "error": "tts_failed", "detail": detail}
+        return 200, {
+            "ok": True,
+            "engine": engine,
+            "label": PC_TTS_LABELS[engine],
+            "format": "pcm_s16le",
+            "sampleRate": sample_rate,
+            "channels": 1,
+            "pcm": pcm,
+        }
+
+    def asr_from_device(self, body: dict, device_id: str, token: str) -> tuple[int, dict]:
+        """Recognize phone microphone PCM16 through the PC FunASR service."""
+        denied = self._authenticated_remote(device_id, token)
+        if denied is not None:
+            return denied
+        try:
+            sample_rate = int(body.get("sampleRate") or 16000)
+        except (TypeError, ValueError):
+            sample_rate = 0
+        if sample_rate != 16000:
+            return 400, {"ok": False, "error": "unsupported_sample_rate"}
+        if str(body.get("format") or "pcm_s16le").lower() != "pcm_s16le":
+            return 400, {"ok": False, "error": "unsupported_audio_format"}
+        try:
+            pcm = base64.b64decode(str(body.get("audio") or "").encode("ascii"),
+                                   validate=True)
+        except (ValueError, binascii.Error, UnicodeEncodeError):
+            return 400, {"ok": False, "error": "invalid_audio"}
+        if not pcm or len(pcm) < 2 or len(pcm) % 2:
+            return 400, {"ok": False, "error": "invalid_audio"}
+        if len(pcm) > 16000 * 2 * 35:
+            return 413, {"ok": False, "error": "audio_too_large"}
+        from . import speech_input
+        try:
+            if not speech_input.funasr_service_available(timeout=0.4):
+                return 503, {"ok": False, "error": "service_unavailable",
+                             "service": "asr",
+                             "detail": "FunASR (PC端) 未开启或未就绪"}
+            text = speech_input.funasr_transcribe_pcm(pcm, sample_rate=sample_rate)
+        except Exception as exc:
+            self.log_exception("asr", exc)
+            detail = str(exc or "FunASR 识别失败").strip()[:400]
+            return 502, {"ok": False, "error": "asr_failed", "detail": detail}
+        return 200, {"ok": True, "engine": "funasr", "label": "FunASR (PC端)",
+                     "text": str(text or "").strip(), "sampleRate": sample_rate}
+
+    @staticmethod
+    def _decode_image_data_url(value) -> tuple[bytes, str]:
+        text = str(value or "").strip()
+        match = re.match(r"^data:(image/(?:jpeg|jpg|png|webp));base64,(.+)$",
+                         text, flags=re.I | re.S)
+        if not match:
+            raise ValueError("invalid_image")
+        mime = match.group(1).lower().replace("image/jpg", "image/jpeg")
+        try:
+            raw = base64.b64decode(match.group(2).encode("ascii"), validate=True)
+        except (ValueError, binascii.Error, UnicodeEncodeError) as exc:
+            raise ValueError("invalid_image") from exc
+        if not raw or len(raw) > 8 * 1024 * 1024:
+            raise ValueError("invalid_image")
+        return raw, mime
+
+    def vision_from_device(self, body: dict, device_id: str, token: str) -> tuple[int, dict]:
+        """Analyze a phone image with the PC's actual loaded vision service."""
+        denied = self._authenticated_remote(device_id, token)
+        if denied is not None:
+            return denied
+        llm = getattr(self.app, "llm", None)
+        if llm is None:
+            return 503, {"ok": False, "error": "service_unavailable",
+                         "detail": "电脑端视觉服务尚未初始化"}
+        images = body.get("images")
+        if not isinstance(images, list) or not images or len(images) > 2:
+            return 400, {"ok": False, "error": "invalid_images"}
+        decoded: list[tuple[bytes, str]] = []
+        try:
+            for item in images:
+                decoded.append(self._decode_image_data_url(
+                    item.get("data") if isinstance(item, dict) else item))
+        except ValueError:
+            return 400, {"ok": False, "error": "invalid_image"}
+        instruction = str(body.get("instruction") or "").strip()[:6000] or (
+            "请详细查看这张图片，提取其中的文字、图标、图表和关键数据，并用中文解释。")
+        files_note = []
+        used = 0
+        raw_files = body.get("files")
+        if isinstance(raw_files, list):
+            for item in raw_files:
+                if not isinstance(item, dict):
+                    continue
+                text = str(item.get("text") or "").strip()
+                if not text or used >= 10000:
+                    continue
+                piece = text[:max(0, 10000 - used)]
+                used += len(piece)
+                files_note.append("【附件：" + str(item.get("name") or "附件") +
+                                  "】\n" + piece)
+        prompt = instruction
+        if files_note:
+            prompt += "\n\n同时参考以下附件文字：\n" + "\n\n".join(files_note)
+        system_prompt = str(body.get("system") or "").strip()[:8000]
+        result = {"reply": "", "error": ""}
+        done = threading.Event()
+        temp = tempfile.TemporaryDirectory(prefix="bf-link-vision-")
+        paths: list[str] = []
+        try:
+            for index, (raw, mime) in enumerate(decoded):
+                suffix = ".png" if mime == "image/png" else (
+                    ".webp" if mime == "image/webp" else ".jpg")
+                path = os.path.join(temp.name, "phone-%d%s" % (index + 1, suffix))
+                with open(path, "wb") as handle:
+                    handle.write(raw)
+                paths.append(path)
+
+            def start() -> None:
+                try:
+                    context = self.app.brain.context()
+                    if system_prompt:
+                        context["persona_name"] = "手机端图片分析"
+                        context["persona_detail"] = system_prompt
+                    else:
+                        persona = self.app.cfg.active_persona_data()
+                        if persona:
+                            context["persona_name"] = str(persona.get("name", ""))
+                            context["persona_detail"] = str(persona.get("detail", ""))
+
+                    def on_delta(_chunk: str) -> None:
+                        return
+
+                    def on_done(reply: str) -> None:
+                        result["reply"] = str(reply or "")
+                        done.set()
+
+                    def on_error(error: str) -> None:
+                        result["error"] = str(error or "图片分析失败")
+                        done.set()
+
+                    llm.vision_chat(paths, prompt, context, on_delta, on_done, on_error)
+                except Exception as exc:
+                    result["error"] = str(exc)
+                    done.set()
+
+            try:
+                self.app.post(start)
+            except Exception:
+                start()
+            if not done.wait(170.0):
+                return 504, {"ok": False, "error": "vision_timeout",
+                             "detail": "电脑端图片分析超时"}
+            if result["error"]:
+                return 502, {"ok": False, "error": "vision_failed",
+                             "detail": result["error"][:400]}
+            reply = result["reply"].strip()
+            if not reply:
+                return 502, {"ok": False, "error": "empty_reply",
+                             "detail": "电脑端视觉模型没有返回分析内容"}
+            return 200, {
+                "ok": True,
+                "reply": reply,
+                "engine": "pc_vision",
+                "source": self.capabilities_payload().get("vision", {}).get("source", ""),
+            }
+        finally:
+            try:
+                temp.cleanup()
+            except Exception:
+                pass
+
+    def image_from_device(self, body: dict, device_id: str, token: str) -> tuple[int, dict]:
+        """Generate one image with ComfyUI running on the paired PC."""
+        denied = self._authenticated_remote(device_id, token)
+        if denied is not None:
+            return denied
+        prompt = str(body.get("prompt") or "").strip()[:800]
+        if not prompt:
+            return 400, {"ok": False, "error": "empty_prompt"}
+        try:
+            from . import comfyui
+            if not comfyui.online(timeout=0.8):
+                return 503, {"ok": False, "error": "service_unavailable",
+                             "service": "comfyui",
+                             "detail": "ComfyUI (PC端) 未开启或未就绪"}
+            path = comfyui.generate_image(prompt)
+            raw = path.read_bytes()
+            if len(raw) > 8 * 1024 * 1024:
+                return 502, {"ok": False, "error": "image_too_large",
+                             "detail": "生成的图片过大，无法传回手机"}
+            mime = "image/png" if path.suffix.lower() == ".png" else "image/jpeg"
+            return 200, {"ok": True, "engine": "comfyui",
+                         "label": "ComfyUI (PC端)", "prompt": prompt,
+                         "mime": mime,
+                         "data": base64.b64encode(raw).decode("ascii")}
+        except Exception as exc:
+            self.log_exception("image", exc)
+            return 502, {"ok": False, "error": "image_failed",
+                         "detail": str(exc or "ComfyUI 生成失败")[:400]}
 
     # ------------------------------------------------------------- public data
     def public_state(self) -> dict:
@@ -891,9 +1350,10 @@ class LinkService:
     def info_payload(self) -> dict:
         return {
             "ok": True,
-            "protocol": 1,
+            "protocol": 2,
             "pc": self.pc_info(),
             "host": self._advertise_host(),
             "port": self.port,
             "enabled": bool(self._cfg().get("link.enabled", False)),
+            "capabilities": self.capabilities_payload(),
         }
