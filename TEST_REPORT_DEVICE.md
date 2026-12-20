@@ -1,4 +1,13 @@
-# BigFatFish Android v2.1.0 真机测试报告
+# BigFatFish Android v2.1.1 真机测试报告
+
+## 2026-12-20 第37轮：Sony XQ-AT72 真机 v2.1.1 模型加载稳定性与文案复测
+
+- **被测最终包**：Android v2.1.1（versionCode 2010001），APK **338,859,224字节**，SHA-256 `11832974DC1C466C3904AE2609E24CA55CCB1B94CFB5770D1ACE71E0D38DF765`，builtAt `2026-12-20T12:11:57.2962873+08:00`。本轮用户从完整7类重新多选「吃喝21/节日22/表演23/玩耍28」=94范围+14基础=108动作，不含原地/余额/其他；最终产物不同于上版2.1.0三范围87动作，旧包已归档至Cache而非在root混放。
+- **安装与数据保留**：2026-12-20 12:12:52 `adb -s QV710J6E5F install -r`覆盖成功，保留既有数据与已下载模型（Qwen2.5-1.5B-Instruct Q4_K_M 1.12GB，3072上下文；界面初始为已选择未加载、本地模式开）。force-stop后 `am start -W` **COLD TotalTime366ms**，pid19847；`dumpsys package com.bigfatfish.mobile`确认versionName2.1.1/versionCode2010001/minSdk29/targetSdk34/lastUpdateTime2026-12-20 12:12:52。`round37-sony-package.txt`保存包信息；`round37-sony-permission.txt`仍`SYSTEM_ALERT_WINDOW: default`未改。升级截图`round37-sony-start.png`保留用户原模型与设置。
+- **模型加载后闪退复测（真实最终包）**：清logcat，在确认界面显示“已选择模型，点「加载模型」开始”的状态点击加载按钮。随后每2秒采样共8次，**pid始终19847，无重启、无新崩溃、无native tombstone**；系统日志在`12-20 12:13:09.934 D/BigFatFishLocal(19847): model loaded text-02 version=0.1.7 (llama.cpp) context=3072`确认原生模型真正加载成功。实拍`round37-sony-after-load.png`显示绿色“已加载 · 文案 Qwen2.5-1.5B-Instruct Q4_K_M”，`round37-sony-local-load-logcat.txt`为清后完整日志。此前一次加载/卸载操作仅用于确认菜单选择与正常恢复，不产生聊天消息；自动化快速点“加载模型→卸载模型”未在加载窗口内命中卸载入口，不作为延迟卸载路径真机证据，该竞态由源码审计、编译与静态回归覆盖。设备日志旧历史仅见v2.0.5通知超时异常与正常用户/adb退出，未能取得曾发生一次闪退的原堆栈，本报告不编造原因或实际触发内存不足分支；已修复的内存准入、延迟释放、同步标记恢复与正常加载真实成功分别列证。
+- **重复说明实拍**：v2.1.1升级后滚动到本地模型卡片，真实Sony截图`round37-sony-model-guidance.png`显示按钮上方仅一段说明：“下拉只列已下载的模型：文案模型只列文案类，视觉主模型和 mmproj 只列视觉类并成对选择。安卓端本地聊天使用文案模型；拍照、图片和图文分析使用视觉主模型与 mmproj。”，加粗“已下载”、三个模型下拉、加载/卸载/下载按钮和8px间距均正常，不再出现旧截图的2–4遍重复。浏览器对照截图`round37-model-guidance-390.png`与真实设备一致（夹具里的模型名/大小不同，以设备实拍为准）。
+- **关于页更新**：最终APK内嵌m-about来自12-20最新设计，旧包多出的第四段过时“移动开发/简化版/后续考虑关联”已移除，三段作者故事、收束语、版本v2.1.1/开发者保留；实际浏览器390×844、360×740与APK解包验证见TEST_REPORT第37轮，浏览器对同一最终资产的真实渲染截图`round37-about-refreshed-390.png`；并在最终Sony v2.1.1真机通过应用支持的open_page意图实际打开关于页拍摄`round37-sony-about.png`（12:19，同一pid19847）：三段故事完整同屏，旧第四段不再出现，14px灰蓝正文/首行缩进/居中收束语与版本v2.1.1/开发者署名清晰；随后恢复m-chat页、Home熄屏。本轮未改PC，未发送新测试聊天消息，未删除用户数据。
+- **验收后恢复**：通过界面正常卸载模型并重新选择原Qwen模型而不加载，最终`round37-sony-restored-ui.png`显示“已选择模型，点「加载模型」开始”，回到测试前已选未载状态；Home并熄屏，保留app进程以维持原piper预热，清理设备/sdcard临时截图，保存最终package/权限证据；测试用静态服、Chrome/adb在收尾时停止。
 
 ## 2026-12-19 第36轮：Sony XQ-AT72 真机验证 v2.1.0 会话级报读队列（并修复真实AudioTrack差异）
 

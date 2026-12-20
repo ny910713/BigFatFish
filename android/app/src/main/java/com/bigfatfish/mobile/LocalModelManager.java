@@ -1,6 +1,7 @@
 package com.bigfatfish.mobile;
 
 import android.app.DownloadManager;
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.database.Cursor;
@@ -48,6 +49,11 @@ public final class LocalModelManager {
     private static final String TAG = "BigFatFishLocal";
     private static final String PREFS = "bf_local_models";
     private static final String CATALOG_ASSET = "local_models.json";
+    // Written synchronously immediately before entering nativeLoadModel and
+    // removed after it returns.  If the renderer/native library ever takes
+    // the process down during a load, the next launch can recover and tell
+    // the user the truth instead of looking like a random silent flash-exit.
+    private static final String LOAD_MARKER = "native_text_load_inflight_v1";
     private static final long HEADROOM_BYTES = 64L * 1024L * 1024L;
     private static final int MAX_TOKENS = 512;
     private static final int CHAT_TIMEOUT_SECONDS = 300;
@@ -165,6 +171,7 @@ public final class LocalModelManager {
     private volatile String libraryError = "";
     private volatile boolean libraryReady = false;
     private volatile boolean chatBusy = false;
+    private boolean unloadRequestedWhileLoading = false;
     private volatile int loadedContextSize = 2048;
 
     private final Object visionLock = new Object();
@@ -182,6 +189,15 @@ public final class LocalModelManager {
     private LocalModelManager(Context context) {
         this.context = context;
         this.prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        try {
+            String interrupted = prefs.getString(LOAD_MARKER, "");
+            if (interrupted != null && !interrupted.isEmpty()) {
+                engineError = "上次加载本地模型时应用意外中断，残留加载状态已清理；请确认可用内存后重试";
+                prefs.edit().remove(LOAD_MARKER).apply();
+                Log.w(TAG, "recovered interrupted native model load marker=" + interrupted);
+            }
+        } catch (Throwable ignored) {
+        }
         this.downloadManager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
         File base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
         this.externalDirOk = base != null;
@@ -702,6 +718,7 @@ public final class LocalModelManager {
             if (!loadingId.isEmpty()) return;
             if (modelId.equals(loadedId)) return;
             loadingId = modelId;
+            unloadRequestedWhileLoading = false;
             engineError = "";
             chatError = "";
         }
@@ -714,19 +731,29 @@ public final class LocalModelManager {
                 if (!modelFile.isFile() || modelFile.length() != model.files.get(0).bytes) {
                     throw new IllegalStateException("模型文件不完整");
                 }
+                String lowMemory = nativeMemoryPreflight(model);
+                if (!lowMemory.isEmpty()) {
+                    throw new IllegalStateException(lowMemory);
+                }
                 contextHandle = LlamaNative.nativeCreateContext();
                 if (contextHandle == 0L) {
                     throw new IllegalStateException("无法创建本地模型上下文");
                 }
                 boolean loaded;
                 try {
+                    // commit() (not apply()) so the unfinished marker survives
+                    // even if the native loader terminates the process.
+                    prefs.edit().putString(LOAD_MARKER,
+                            model.id + "@" + System.currentTimeMillis()).commit();
                     loaded = LlamaNative.nativeLoadModel(
                             contextHandle, modelFile.getAbsolutePath(), buildConfig(model));
                 } catch (Throwable failure) {
+                    clearNativeLoadMarker();
                     String detail = failure.getMessage();
                     if (detail == null || detail.isEmpty()) detail = describe(failure);
                     throw new IllegalStateException("模型加载失败：" + detail);
                 }
+                clearNativeLoadMarker();
                 if (!loaded) {
                     String detail = "";
                     try {
@@ -736,16 +763,43 @@ public final class LocalModelManager {
                     if (detail == null || detail.isEmpty()) detail = "模型加载失败";
                     throw new IllegalStateException(detail);
                 }
+                boolean discardLoaded;
                 synchronized (lock) {
-                    nativeHandle = contextHandle;
-                    loadedModel = model;
-                    loadedId = model.id;
-                    loadingId = "";
-                    loadedContextSize = model.contextSize;
+                    discardLoaded = unloadRequestedWhileLoading;
+                    unloadRequestedWhileLoading = false;
+                    if (!discardLoaded) {
+                        nativeHandle = contextHandle;
+                        loadedModel = model;
+                        loadedId = model.id;
+                        loadingId = "";
+                        loadedContextSize = model.contextSize;
+                    }
+                }
+                if (discardLoaded) {
+                    // The Activity/page asked to unload while the native call
+                    // was still running.  It could not safely cancel a load in
+                    // flight, so dispose the just-finished context on this
+                    // same engine thread and never publish a dangling handle.
+                    try {
+                        LlamaNative.nativeUnloadModel(contextHandle);
+                    } catch (Throwable ignored) {
+                    }
+                    try {
+                        LlamaNative.nativeDestroyContext(contextHandle);
+                    } catch (Throwable ignored) {
+                    }
+                    synchronized (lock) {
+                        loadingId = "";
+                        engineError = "";
+                        chatError = "";
+                    }
+                    Log.d(TAG, "model load completed after unload request; disposed " + model.id);
+                    return;
                 }
                 Log.d(TAG, "model loaded " + model.id + " version=" + engineVersion
                         + " context=" + model.contextSize);
             } catch (Throwable failure) {
+                clearNativeLoadMarker();
                 if (contextHandle != 0L) {
                     try {
                         LlamaNative.nativeDestroyContext(contextHandle);
@@ -754,6 +808,7 @@ public final class LocalModelManager {
                 }
                 synchronized (lock) {
                     loadingId = "";
+                    unloadRequestedWhileLoading = false;
                     engineError = describeLoadFailure(failure);
                 }
                 Log.e(TAG, "model load failed " + model.id, failure);
@@ -767,9 +822,57 @@ public final class LocalModelManager {
         return describe(failure);
     }
 
+    private void clearNativeLoadMarker() {
+        try {
+            if (prefs.contains(LOAD_MARKER)) prefs.edit().remove(LOAD_MARKER).commit();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Loading an unsupported/oversized GGUF can make the bundled llama.cpp
+     * abort the whole process, which Java cannot catch.  Check reclaimable
+     * RAM before entering native code rather than letting Android kill the
+     * app a moment after the "loading finished" state.  The estimate covers
+     * model pages, KV/compute workspace and a safety reserve.  If the system
+     * does not expose memory figures, keep the original behaviour.
+     */
+    private String nativeMemoryPreflight(ModelDef model) {
+        try {
+            ActivityManager activityManager = (ActivityManager)
+                    context.getSystemService(Context.ACTIVITY_SERVICE);
+            if (activityManager == null) return "";
+            ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+            activityManager.getMemoryInfo(memory);
+            long modelBytes = model.sizeBytes > 0L ? model.sizeBytes : 0L;
+            if (modelBytes <= 0L) {
+                for (FileDef file : model.files) modelBytes += Math.max(0L, file.bytes);
+            }
+            long workspace = Math.max(192L * 1024L * 1024L,
+                    (long) Math.max(1024, model.contextSize) * 96L * 1024L);
+            long required = modelBytes + workspace + HEADROOM_BYTES;
+            long minimum = Math.max(required, memory.threshold + 128L * 1024L * 1024L);
+            if (memory.availMem > 0L && memory.availMem < minimum) {
+                return "可用内存不足（当前约" + formatGb(memory.availMem)
+                        + "，加载并运行约需" + formatGb(minimum)
+                        + "）。为避免加载模型时闪退，本次未加载；请关闭其他应用或模型后重试";
+            }
+        } catch (Throwable ignored) {
+            // MemoryInfo is only a preventive gate; never block loading just
+            // because an OEM lacks the query.
+        }
+        return "";
+    }
+
     public void unloadModel() {
-        if (!loadingId.isEmpty()) return;
         synchronized (lock) {
+            if (!loadingId.isEmpty()) {
+                // Defer until nativeLoadModel returns; disposing concurrently
+                // would race the loader. The worker checks this flag before
+                // publishing the handle and disposes it on the engine thread.
+                unloadRequestedWhileLoading = true;
+                return;
+            }
             long handle = nativeHandle;
             if (handle != 0L) {
                 try {

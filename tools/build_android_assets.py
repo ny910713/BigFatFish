@@ -140,12 +140,29 @@ def transform_page(html: str, version: str, page: str) -> str:
             '<span>同时开启时按「在线 &gt; 关联 &gt; 本地」的顺序处理；在线和关联不可用时回落到本地或离线陪伴。</span>',
             page,
         )
-        html = replace_checked(
-            html,
-            '下拉只列<b>已下载</b>的模型：文案模型只列文案类，视觉主模型和 mmproj 只列视觉类并成对选择。',
-            '下拉只列<b>已下载</b>的模型：文案模型只列文案类，视觉主模型和 mmproj 只列视觉类并成对选择。安卓端本地聊天使用文案模型；拍照、图片和图文分析使用视觉主模型与 mmproj。',
-            page,
+        model_note = (
+            '下拉只列<b>已下载</b>的模型：文案模型只列文案类，视觉主模型和 mmproj '
+            '只列视觉类并成对选择。安卓端本地聊天使用文案模型；拍照、图片和图文分析'
+            '使用视觉主模型与 mmproj。'
         )
+        # Replace the whole guidance paragraph, never just its prefix.  The
+        # old substring-based patch also matched the prefix already present in
+        # the completed copy and appended another sentence on each build
+        # (the 2–4 repeated lines seen above the Load Model button).  An
+        # anchored element replacement is idempotent for old/new design
+        # exports alike and leaves exactly one completed paragraph.
+        note_style = '<p class="note" style="margin:12px 0 0">'
+        if html.count(note_style) != 1:
+            raise SystemExit(f"model guidance paragraph missing/ambiguous in {page}: {html.count(note_style)}")
+        html, replaced = re.subn(
+            r'<p class="note" style="margin:12px 0 0">.*?</p>',
+            lambda _match: note_style + model_note + '</p>',
+            html,
+            count=1,
+            flags=re.S,
+        )
+        if replaced != 1 or html.count(model_note) != 1:
+            raise SystemExit(f"model guidance must occur exactly once in {page}: {html.count(model_note)}")
 
     elif page == "m-voice.html":
         html = re.sub(
