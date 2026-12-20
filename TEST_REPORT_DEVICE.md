@@ -1,4 +1,11 @@
-# BigFatFish Android v2.1.1 真机测试报告
+# BigFatFish Android v2.1.2 真机测试报告
+
+## 2026-12-20 第38轮：Sony XQ-AT72 真机 v2.1.2 “哈欠连天”默认动作实拍
+
+- **最终被测包**：Android v2.1.2 / versionCode2010002，APK **339,686,616字节**，SHA-256 `F3D4550F95F14835DF58644C51149A4D5542113334F61B166A6A7C91DF470EBF`，builtAt `2026-12-20T13:03:47.0014492+08:00`。用户从完整7类选择吃喝/节日/表演/玩耍94范围+14默认=108动作；旧v2.1.1归档Cache不在root混放。
+- **安装**：2026-12-20 13:06:21在Sony XQ-AT72上`adb install -r`覆盖成功，`dumpsys package com.bigfatfish.mobile`确认versionName2.1.2/versionCode2010002/minSdk29/targetSdk34/lastUpdateTime2026-12-20 13:06:21；保留既有数据/设置/已下载模型，未清应用数据。强制停止旧版后以`am start -W ... --es open_page m-pet.html`冷启动 **COLD451ms**，新pid23649。`round38-sony-package.txt`、`round38-sony-permission.txt`、`round38-sony-logcat.txt`保存证据；全程无FATAL EXCEPTION/AndroidRuntime崩溃/SIGSEGV/native模型错误。
+- **真机视觉证据**：安装后进入宠物页，`round38-sony-initial.png`显示真实宠物舞台和原有饥饿94/心情99、本地陪伴、原有皮肤；等待自动动作进入空档时实拍 `round38-sony-yawn.png` 为闭眼、张嘴/垂手的大哈欠姿态，约0.9秒后`round38-sony-yawn-later.png`为困倦半睁眼的连续帧；人物整体高度/底座与普通动作一致、没有被拉伸成640原始宽度或小图样；随后正常回Home并熄屏。该最终包运行期间未发测试聊天消息、未改人设记忆或模型下载；包内manifest与DEX由最终APK解包核实blink=哈欠连天、动画227×272/120帧、hold218×267，无需用UI自动化注入假状态。
+- **硬件/节奏说明**：真机直接实拍的是WebView宠物页的视觉哈欠及恢复正常待命；原生浮窗/PC状态机共享同一规范manifest/缩放公式，长动画冷却逻辑由源码静态回归/官方编译（原生）与真实PC ActionFrames时钟序列验证（`round38-pc-cadence-check.txt`），不把浏览器或PC时钟结果写成在真机浮窗单独实测。验收后设备已Home熄屏、ADB停止，静态服/Chrome清理后无测试监听。
 
 ## 2026-12-20 第37轮：Sony XQ-AT72 真机 v2.1.1 模型加载稳定性与文案复测
 

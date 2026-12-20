@@ -1,14 +1,14 @@
 ﻿product: BigFatFish Android
-versionName: 2.1.1
-versionCode: 2010001
-apk: E:\Program\PetProgram\BigFatFish_Android_v2.0\BigFatFish_Android_v2.1.1.apk
-sha256: 11832974DC1C466C3904AE2609E24CA55CCB1B94CFB5770D1ACE71E0D38DF765
-builtAt: 2026-12-20T12:11:57.2962873+08:00
+versionName: 2.1.2
+versionCode: 2010002
+apk: E:\Program\PetProgram\BigFatFish_Android_v2.0\BigFatFish_Android_v2.1.2.apk
+sha256: F3D4550F95F14835DF58644C51149A4D5542113334F61B166A6A7C91DF470EBF
+builtAt: 2026-12-20T13:03:47.0014492+08:00
 package: com.bigfatfish.mobile
 minSdk: 29
 targetSdk: 34
 note: patch version is not auto-incremented; run tools/android_version.py bump-patch --confirm only after user confirmation
 
-package: name='com.bigfatfish.mobile' versionCode='2010001' versionName='2.1.1' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+package: name='com.bigfatfish.mobile' versionCode='2010002' versionName='2.1.2' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
 sdkVersion:'29'
 targetSdkVersion:'34'

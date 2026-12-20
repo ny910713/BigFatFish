@@ -2867,7 +2867,7 @@
     });
   }
   function updateVersions() {
-    var version = APP.version || '2.1.1';
+    var version = APP.version || '2.1.2';
     qsa('.ver').forEach(function (el) {
       el.textContent = el.textContent.indexOf('移动端') !== -1
         ? 'v' + version + ' · 移动端' : 'v' + version;
@@ -3256,14 +3256,19 @@
       if (idlePhase === 'gap') {
         // 让设置改动立即作用于当前空档（PC 在进入空档时读取该值）。
         gapEndsAt = playEndsAt + gapMs();
-        if (blinkPending || (nextBlinkAt && now >= nextBlinkAt)) {
-          blinkPending = false;
-          nextBlinkAt = now + blinkIntervalMs;
-          blinkUntil = has(blinkId) ? now + duration(blinkId) : 0;
-        }
+        // 哈欠连天的完整动画有10秒，比7秒触发间隔还长。必须先让当前
+        // 动画播完，再经过至少一个间隔/同样长的休息时间才安排下一次；
+        // 否则会在旧动画尚未结束时反复续期，永远到不了空档首帧或下个动作。
         if (has(blinkId) && now < blinkUntil) return blinkId;
         // 与 PC 一致：眨眼优先于下一动作，正在播放的眨眼必须播放完。
         if (now >= gapEndsAt) return chooseIdle(now);
+        if (blinkPending || (nextBlinkAt && now >= nextBlinkAt)) {
+          blinkPending = false;
+          var blinkDurationMs = has(blinkId) ? duration(blinkId) : 0;
+          blinkUntil = blinkDurationMs > 0 ? now + blinkDurationMs : 0;
+          nextBlinkAt = now + blinkDurationMs + Math.max(blinkIntervalMs, blinkDurationMs);
+          if (blinkDurationMs > 0) return blinkId;
+        }
         return holdFile ? '#hold' : '';
       }
       return idleCurrent;
@@ -6893,7 +6898,7 @@
       name: APP.deviceName || 'Android 手机',
       platform: 'Android',
       platformVersion: APP.platformVersion || '',
-      appVersion: APP.version || '2.1.1'
+      appVersion: APP.version || '2.1.2'
     };
   }
   async function getPairInfo(baseUrl, code, token) {

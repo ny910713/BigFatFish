@@ -54,7 +54,7 @@ DEFAULT_STATE_ACTIONS = {
     "game_lose": "玩游戏气急败坏",
 }
 IDLE_ACTIONS = ["原地漂浮踏步", "原地小憩沉眠"]
-BLINK_ACTION = "原地眨眼"
+BLINK_ACTION = "哈欠连天"
 RANGE_CATEGORY_ORDER = ["吃喝", "节日", "表演", "玩耍", "原地", "余额", "其他"]
 
 
@@ -224,24 +224,20 @@ def _extract_hold(action: dict, out_path: Path) -> bool:
     sheet = Image.open(action["sheet"]).convert("RGBA")
     fw, fh, cols, count = (action["frameWidth"], action["frameHeight"],
                            action["columns"], action["count"])
-    left = top = 10**9
-    right = bottom = 0
-    first = None
-    for index in range(count):
-        col, row = index % cols, index // cols
-        cell = sheet.crop((col * fw, row * fh, (col + 1) * fw, (row + 1) * fh))
-        if index == 0:
-            first = cell
-        alpha = cell.getchannel("A").point(lambda value: 255 if value > 8 else 0)
-        bbox = alpha.getbbox()
-        if bbox:
-            left = min(left, bbox[0])
-            top = min(top, bbox[1])
-            right = max(right, bbox[2])
-            bottom = max(bottom, bbox[3])
-    if first is None or left >= right or top >= bottom:
+    if count <= 0 or cols <= 0 or fw <= 0 or fh <= 0:
         return False
-    hold = first.crop((left, top, right, bottom))
+    # The hold pose is the first frame on its own.  Cropping it to the union
+    # bounds of the whole clip leaves transparent margins when the animated
+    # expression stretches wider/taller than frame 0.  The WebView and native
+    # overlay normalize a drawable by its intrinsic height to the same 203px
+    # visible height, so those margins would make the idle pause visibly
+    # smaller (and shift its top) compared with the animation/PC hold.
+    first = sheet.crop((0, 0, fw, fh))
+    alpha = first.getchannel("A").point(lambda value: 255 if value > 8 else 0)
+    bbox = alpha.getbbox()
+    if not bbox or bbox[0] >= bbox[2] or bbox[1] >= bbox[3]:
+        return False
+    hold = first.crop(bbox)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     hold.save(out_path, "WEBP", quality=90, method=4)
     return True

@@ -444,14 +444,20 @@ final class PetActionEngine {
         if (idlePhase == IDLE_GAP) {
             // 与页面实现一致：修改间隔/自动动作开关会作用于当前空档。
             gapEndsAt = playEndsAt + gapMs();
-            if (blinkPending || (nextBlinkAt != 0L && now >= nextBlinkAt)) {
-                blinkPending = false;
-                nextBlinkAt = now + BLINK_INTERVAL_MS;
-                blinkUntil = has(blinkId) ? now + durationOf(blinkId) : 0L;
-            }
+            // The migrated 哈欠连天 clip is 10s long, longer than the 7s
+            // trigger interval. Let the running animation finish, then rest
+            // for at least max(interval,duration) before scheduling another.
+            // Retriggering during playback used to extend blinkUntil forever.
             if (has(blinkId) && now < blinkUntil) return blinkId;
             // 眨眼优先于下一动作；眨眼播放中即使空档到期也先等它播完。
             if (now >= gapEndsAt) return chooseIdle(now);
+            if (blinkPending || (nextBlinkAt != 0L && now >= nextBlinkAt)) {
+                blinkPending = false;
+                long blinkDurationMs = has(blinkId) ? durationOf(blinkId) : 0L;
+                blinkUntil = blinkDurationMs > 0L ? now + blinkDurationMs : 0L;
+                nextBlinkAt = now + blinkDurationMs + Math.max(BLINK_INTERVAL_MS, blinkDurationMs);
+                if (blinkDurationMs > 0L) return blinkId;
+            }
             return holdFile.isEmpty() ? null : HOLD_ID;
         }
         return idleCurrent;

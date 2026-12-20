@@ -7,7 +7,7 @@
   "原地漂浮踏步",
   "原地小憩沉眠"
  ],
- "blink": "原地眨眼",
+ "blink": "哈欠连天",
  "hold": "hold.webp",
  "states": {
   "start": "启动-蓝鲸现世",
@@ -149,7 +149,6 @@
    "单脚闭眼平衡",
    "原地划桨",
    "吸尘器吸地",
-   "哈欠连天",
    "尴尬抠手指",
    "平板支撑",
    "惊讶下巴掉",
@@ -5465,40 +5464,8 @@
     4
    ]
   },
-  "原地眨眼": {
-   "file": "a033.webp",
-   "durationMs": 1667,
-   "fps": 12,
-   "frames": 20,
-   "category": "原地",
-   "role": "idle",
-   "loop": true,
-   "width": 214,
-   "height": 268,
-   "topInsets": [
-    2,
-    1,
-    1,
-    1,
-    1,
-    0,
-    0,
-    1,
-    1,
-    1,
-    1,
-    1,
-    0,
-    0,
-    1,
-    1,
-    1,
-    1,
-    2
-   ]
-  },
   "原地跳跃抓碎头顶物品": {
-   "file": "a034.webp",
+   "file": "a033.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -5631,7 +5598,7 @@
    ]
   },
   "原地蹲下玩玩具汽车": {
-   "file": "a035.webp",
+   "file": "a034.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -5764,7 +5731,7 @@
    ]
   },
   "原地重力下蹲压缩": {
-   "file": "a036.webp",
+   "file": "a035.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -5897,7 +5864,7 @@
    ]
   },
   "变戏法撒纸钱": {
-   "file": "a037.webp",
+   "file": "a036.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -6090,7 +6057,7 @@
    ]
   },
   "变鸽子": {
-   "file": "a038.webp",
+   "file": "a037.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -6223,7 +6190,7 @@
    ]
   },
   "可爱宅舞": {
-   "file": "a039.webp",
+   "file": "a038.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -6356,7 +6323,7 @@
    ]
   },
   "吃-白饭": {
-   "file": "a040.webp",
+   "file": "a039.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -6489,7 +6456,7 @@
    ]
   },
   "吃Token": {
-   "file": "a041.webp",
+   "file": "a040.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -6622,7 +6589,7 @@
    ]
   },
   "吃冰淇淋融化": {
-   "file": "a042.webp",
+   "file": "a041.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -6755,7 +6722,7 @@
    ]
   },
   "吃午餐": {
-   "file": "a043.webp",
+   "file": "a042.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -6888,7 +6855,7 @@
    ]
   },
   "吃大闸蟹": {
-   "file": "a044.webp",
+   "file": "a043.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -7021,7 +6988,7 @@
    ]
   },
   "吃年糕": {
-   "file": "a045.webp",
+   "file": "a044.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -7154,7 +7121,7 @@
    ]
   },
   "吃早餐": {
-   "file": "a046.webp",
+   "file": "a045.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -7287,7 +7254,7 @@
    ]
   },
   "吃晚餐": {
-   "file": "a047.webp",
+   "file": "a046.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -7420,7 +7387,7 @@
    ]
   },
   "吃月饼": {
-   "file": "a048.webp",
+   "file": "a047.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -7553,7 +7520,7 @@
    ]
   },
   "吃汤圆": {
-   "file": "a049.webp",
+   "file": "a048.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -7686,7 +7653,7 @@
    ]
   },
   "吃粽子": {
-   "file": "a050.webp",
+   "file": "a049.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -7819,7 +7786,7 @@
    ]
   },
   "吃糖葫芦": {
-   "file": "a051.webp",
+   "file": "a050.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -7952,7 +7919,7 @@
    ]
   },
   "吃腊八粥": {
-   "file": "a052.webp",
+   "file": "a051.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -8085,7 +8052,7 @@
    ]
   },
   "吃西瓜": {
-   "file": "a053.webp",
+   "file": "a052.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -8218,7 +8185,7 @@
    ]
   },
   "吃重阳糕": {
-   "file": "a054.webp",
+   "file": "a053.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -8351,7 +8318,7 @@
    ]
   },
   "吃长寿面": {
-   "file": "a055.webp",
+   "file": "a054.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -8484,7 +8451,7 @@
    ]
   },
   "吃青团": {
-   "file": "a056.webp",
+   "file": "a055.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -8617,7 +8584,7 @@
    ]
   },
   "吃饺子": {
-   "file": "a057.webp",
+   "file": "a056.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -8750,7 +8717,7 @@
    ]
   },
   "启动-蓝鲸现世": {
-   "file": "a058.webp",
+   "file": "a057.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -8883,7 +8850,7 @@
    ]
   },
   "吸尘器吸地": {
-   "file": "a059.webp",
+   "file": "a058.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -9076,7 +9043,7 @@
    ]
   },
   "吹气球": {
-   "file": "a060.webp",
+   "file": "a059.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -9209,7 +9176,7 @@
    ]
   },
   "吹泡泡": {
-   "file": "a061.webp",
+   "file": "a060.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -9402,7 +9369,7 @@
    ]
   },
   "吹泡泡糖": {
-   "file": "a062.webp",
+   "file": "a061.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -9595,11 +9562,11 @@
    ]
   },
   "哈欠连天": {
-   "file": "a063.webp",
+   "file": "a062.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
-   "category": "其他",
+   "category": "原地",
    "role": "idle",
    "loop": true,
    "width": 227,
@@ -9728,7 +9695,7 @@
    ]
   },
   "喝水": {
-   "file": "a064.webp",
+   "file": "a063.webp",
    "durationMs": 9500,
    "fps": 12,
    "frames": 114,
@@ -9855,7 +9822,7 @@
    ]
   },
   "大口吃零食": {
-   "file": "a065.webp",
+   "file": "a064.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -9988,7 +9955,7 @@
    ]
   },
   "定时提醒-轻快记录": {
-   "file": "a066.webp",
+   "file": "a065.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -10121,7 +10088,7 @@
    ]
   },
   "小提琴演奏": {
-   "file": "a067.webp",
+   "file": "a066.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -10254,7 +10221,7 @@
    ]
   },
   "尴尬抠手指": {
-   "file": "a068.webp",
+   "file": "a067.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -10447,7 +10414,7 @@
    ]
   },
   "平板支撑": {
-   "file": "a069.webp",
+   "file": "a068.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -10640,7 +10607,7 @@
    ]
   },
   "开合跳": {
-   "file": "a070.webp",
+   "file": "a069.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -10833,7 +10800,7 @@
    ]
   },
   "开心跃动": {
-   "file": "a071.webp",
+   "file": "a070.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -10966,7 +10933,7 @@
    ]
   },
   "弹尤克里里": {
-   "file": "a072.webp",
+   "file": "a071.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -11159,7 +11126,7 @@
    ]
   },
   "弹钢琴": {
-   "file": "a073.webp",
+   "file": "a072.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -11352,7 +11319,7 @@
    ]
   },
   "惊讶下巴掉": {
-   "file": "a074.webp",
+   "file": "a073.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -11545,7 +11512,7 @@
    ]
   },
   "手冲咖啡": {
-   "file": "a075.webp",
+   "file": "a074.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -11738,7 +11705,7 @@
    ]
   },
   "手摇磨咖啡": {
-   "file": "a076.webp",
+   "file": "a075.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -11931,7 +11898,7 @@
    ]
   },
   "扎马尾": {
-   "file": "a077.webp",
+   "file": "a076.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -12124,7 +12091,7 @@
    ]
   },
   "扑克魔术": {
-   "file": "a078.webp",
+   "file": "a077.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -12257,7 +12224,7 @@
    ]
   },
   "打太极拳": {
-   "file": "a079.webp",
+   "file": "a078.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -12450,7 +12417,7 @@
    ]
   },
   "打快板": {
-   "file": "a080.webp",
+   "file": "a079.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -12643,7 +12610,7 @@
    ]
   },
   "打电话汇报": {
-   "file": "a081.webp",
+   "file": "a080.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -12836,7 +12803,7 @@
    ]
   },
   "打瞌睡被惊醒": {
-   "file": "a082.webp",
+   "file": "a081.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -12969,7 +12936,7 @@
    ]
   },
   "折纸鹤": {
-   "file": "a083.webp",
+   "file": "a082.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -13162,7 +13129,7 @@
    ]
   },
   "拆礼物": {
-   "file": "a084.webp",
+   "file": "a083.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -13355,7 +13322,7 @@
    ]
   },
   "拖拽悬空反馈": {
-   "file": "a085.webp",
+   "file": "a084.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -13488,7 +13455,7 @@
    ]
   },
   "拜年": {
-   "file": "a086.webp",
+   "file": "a085.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -13681,7 +13648,7 @@
    ]
   },
   "挂灯笼": {
-   "file": "a087.webp",
+   "file": "a086.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -13874,7 +13841,7 @@
    ]
   },
   "捏面人": {
-   "file": "a088.webp",
+   "file": "a087.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -14067,7 +14034,7 @@
    ]
   },
   "换装侦探服思考": {
-   "file": "a089.webp",
+   "file": "a088.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -14260,7 +14227,7 @@
    ]
   },
   "换装浴袍": {
-   "file": "a090.webp",
+   "file": "a089.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -14453,7 +14420,7 @@
    ]
   },
   "掏耳朵": {
-   "file": "a091.webp",
+   "file": "a090.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -14646,7 +14613,7 @@
    ]
   },
   "掰巧克力": {
-   "file": "a092.webp",
+   "file": "a091.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -14839,7 +14806,7 @@
    ]
   },
   "插茱萸赏菊": {
-   "file": "a093.webp",
+   "file": "a092.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -14972,7 +14939,7 @@
    ]
   },
   "搭积木": {
-   "file": "a094.webp",
+   "file": "a093.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -15165,7 +15132,7 @@
    ]
   },
   "摇沙锤": {
-   "file": "a095.webp",
+   "file": "a094.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -15358,7 +15325,7 @@
    ]
   },
   "摘花送镜头": {
-   "file": "a096.webp",
+   "file": "a095.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -15551,7 +15518,7 @@
    ]
   },
   "撸猫": {
-   "file": "a097.webp",
+   "file": "a096.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -15684,7 +15651,7 @@
    ]
   },
   "擀饺子皮": {
-   "file": "a098.webp",
+   "file": "a097.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -15877,7 +15844,7 @@
    ]
   },
   "收红包": {
-   "file": "a099.webp",
+   "file": "a098.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -16010,7 +15977,7 @@
    ]
   },
   "放孔明灯": {
-   "file": "a100.webp",
+   "file": "a099.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -16143,7 +16110,7 @@
    ]
   },
   "放河灯": {
-   "file": "a101.webp",
+   "file": "a100.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -16276,7 +16243,7 @@
    ]
   },
   "整体换装试色": {
-   "file": "a102.webp",
+   "file": "a101.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -16409,7 +16376,7 @@
    ]
   },
   "梳理鲸鱼尾巴": {
-   "file": "a103.webp",
+   "file": "a102.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -16602,7 +16569,7 @@
    ]
   },
   "水彩作画": {
-   "file": "a104.webp",
+   "file": "a103.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -16795,7 +16762,7 @@
    ]
   },
   "沙发打瞌睡": {
-   "file": "a105.webp",
+   "file": "a104.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -16988,7 +16955,7 @@
    ]
   },
   "涮火锅": {
-   "file": "a106.webp",
+   "file": "a105.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -17121,7 +17088,7 @@
    ]
   },
   "深蹲举杠铃": {
-   "file": "a107.webp",
+   "file": "a106.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -17314,7 +17281,7 @@
    ]
   },
   "点击回应-傲娇生气": {
-   "file": "a108.webp",
+   "file": "a107.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -17447,7 +17414,7 @@
    ]
   },
   "点击回应-元气挥手": {
-   "file": "a109.webp",
+   "file": "a108.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -17580,7 +17547,7 @@
    ]
   },
   "点击回应-害羞惊讶": {
-   "file": "a110.webp",
+   "file": "a109.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -17713,7 +17680,7 @@
    ]
   },
   "点许愿灯": {
-   "file": "a111.webp",
+   "file": "a110.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -17906,7 +17873,7 @@
    ]
   },
   "烤饼干": {
-   "file": "a112.webp",
+   "file": "a111.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -18099,7 +18066,7 @@
    ]
   },
   "煮泡面": {
-   "file": "a113.webp",
+   "file": "a112.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -18292,7 +18259,7 @@
    ]
   },
   "熨衣服": {
-   "file": "a114.webp",
+   "file": "a113.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -18485,7 +18452,7 @@
    ]
   },
   "熬夜刷手机": {
-   "file": "a115.webp",
+   "file": "a114.webp",
    "durationMs": 30000,
    "fps": 12,
    "frames": 360,
@@ -18858,7 +18825,7 @@
    ]
   },
   "玩水枪": {
-   "file": "a116.webp",
+   "file": "a115.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -18991,7 +18958,7 @@
    ]
   },
   "玩游戏气急败坏": {
-   "file": "a117.webp",
+   "file": "a116.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -19124,7 +19091,7 @@
    ]
   },
   "理发师剪发": {
-   "file": "a118.webp",
+   "file": "a117.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -19317,7 +19284,7 @@
    ]
   },
   "瑜伽树式": {
-   "file": "a119.webp",
+   "file": "a118.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -19510,7 +19477,7 @@
    ]
   },
   "生气鼓腮跺脚": {
-   "file": "a120.webp",
+   "file": "a119.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -19703,7 +19670,7 @@
    ]
   },
   "用鲸鱼尾巴拍打地面": {
-   "file": "a121.webp",
+   "file": "a120.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -19836,7 +19803,7 @@
    ]
   },
   "甩拉面": {
-   "file": "a122.webp",
+   "file": "a121.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -20029,7 +19996,7 @@
    ]
   },
   "画家调色": {
-   "file": "a123.webp",
+   "file": "a122.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -20222,7 +20189,7 @@
    ]
   },
   "站着晃神打瞌睡": {
-   "file": "a124.webp",
+   "file": "a123.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -20415,7 +20382,7 @@
    ]
   },
   "紧张搓手抖": {
-   "file": "a125.webp",
+   "file": "a124.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -20608,7 +20575,7 @@
    ]
   },
   "舔冰淇淋球": {
-   "file": "a126.webp",
+   "file": "a125.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -20801,7 +20768,7 @@
    ]
   },
   "舞狮头": {
-   "file": "a127.webp",
+   "file": "a126.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -20934,7 +20901,7 @@
    ]
   },
   "花艺师包花": {
-   "file": "a128.webp",
+   "file": "a127.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -21127,7 +21094,7 @@
    ]
   },
   "荡秋千": {
-   "file": "a129.webp",
+   "file": "a128.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -21260,7 +21227,7 @@
    ]
   },
   "萌化小幽灵": {
-   "file": "a130.webp",
+   "file": "a129.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -21393,7 +21360,7 @@
    ]
   },
   "袖口太长": {
-   "file": "a131.webp",
+   "file": "a130.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -21586,7 +21553,7 @@
    ]
   },
   "被吓一跳": {
-   "file": "a132.webp",
+   "file": "a131.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -21719,7 +21686,7 @@
    ]
   },
   "被落叶淹没": {
-   "file": "a133.webp",
+   "file": "a132.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -21852,7 +21819,7 @@
    ]
   },
   "贴春联": {
-   "file": "a134.webp",
+   "file": "a133.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -22045,7 +22012,7 @@
    ]
   },
   "走路": {
-   "file": "a135.webp",
+   "file": "a134.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -22178,7 +22145,7 @@
    ]
   },
   "超大伸懒腰": {
-   "file": "a136.webp",
+   "file": "a135.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -22311,7 +22278,7 @@
    ]
   },
   "跳芭蕾": {
-   "file": "a137.webp",
+   "file": "a136.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -22504,7 +22471,7 @@
    ]
   },
   "跳街舞": {
-   "file": "a138.webp",
+   "file": "a137.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -22697,7 +22664,7 @@
    ]
   },
   "踢毽子": {
-   "file": "a139.webp",
+   "file": "a138.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -22890,7 +22857,7 @@
    ]
   },
   "蹦迪-戴墨镜": {
-   "file": "a140.webp",
+   "file": "a139.webp",
    "durationMs": 30000,
    "fps": 12,
    "frames": 360,
@@ -23263,7 +23230,7 @@
    ]
   },
   "转呼啦圈": {
-   "file": "a141.webp",
+   "file": "a140.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -23456,7 +23423,7 @@
    ]
   },
   "转魔方": {
-   "file": "a142.webp",
+   "file": "a141.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -23649,7 +23616,7 @@
    ]
   },
   "退出-女仆屈膝礼仪": {
-   "file": "a143.webp",
+   "file": "a142.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -23782,7 +23749,7 @@
    ]
   },
   "递包裹": {
-   "file": "a144.webp",
+   "file": "a143.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -23975,7 +23942,7 @@
    ]
   },
   "量体温": {
-   "file": "a145.webp",
+   "file": "a144.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -24168,7 +24135,7 @@
    ]
   },
   "钉钉子挂画": {
-   "file": "a146.webp",
+   "file": "a145.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -24361,7 +24328,7 @@
    ]
   },
   "钓鱼": {
-   "file": "a147.webp",
+   "file": "a146.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -24554,7 +24521,7 @@
    ]
   },
   "风扇前啊啊叫": {
-   "file": "a148.webp",
+   "file": "a147.webp",
    "durationMs": 15000,
    "fps": 12,
    "frames": 180,
@@ -24747,7 +24714,7 @@
    ]
   },
   "鲸鱼吐泡泡特效": {
-   "file": "a149.webp",
+   "file": "a148.webp",
    "durationMs": 10000,
    "fps": 12,
    "frames": 120,
@@ -24880,9 +24847,9 @@
    ]
   }
  },
- "holdTop": 2,
- "holdHeight": 268,
- "holdWidth": 214,
+ "holdTop": 0,
+ "holdHeight": 267,
+ "holdWidth": 218,
  "display": {
   "sliderPercent": 100,
   "baseScale": 0.7,
