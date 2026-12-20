@@ -19,5 +19,10 @@
   "Encoder": "cwebp -m 4 -mt",
   "EncodedBytes": 990694,
   "MaxImageBytes": 1000000,
-  "License": "Non-commercial; attribution required. See NOTICE.txt and SOURCE-upstream.txt."
+  "License": "Non-commercial; attribution required. See NOTICE.txt and SOURCE-upstream.txt.",
+  "id": "哈欠连天",
+  "role": "idle",
+  "loop": true,
+  "category": "原地",
+  "source": "哈欠连天.json"
 }

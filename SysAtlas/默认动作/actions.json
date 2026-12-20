@@ -25,18 +25,18 @@
     "Columns": 8,
     "Rows": 15
   },
-  "原地眨眼": {
-    "id": "原地眨眼",
-    "sheet": "原地眨眼.webp",
+  "哈欠连天": {
+    "id": "哈欠连天",
+    "sheet": "哈欠连天.webp",
     "category": "原地",
     "role": "idle",
     "loop": true,
     "fps": 12,
-    "count": 20,
-    "FrameWidth": 227,
-    "FrameHeight": 303,
+    "count": 120,
+    "FrameWidth": 640,
+    "FrameHeight": 360,
     "Columns": 8,
-    "Rows": 3
+    "Rows": 15
   },
   "吃-白饭": {
     "id": "吃-白饭",

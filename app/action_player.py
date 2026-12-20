@@ -36,10 +36,10 @@ class ActionFrames:
         "原地漂浮踏步",
         "原地小憩沉眠",
     )
-    IDLE_BLINK_ACTION = "原地眨眼"
+    IDLE_BLINK_ACTION = "哈欠连天"
     # No separate hold clip: the first frame of the blink sheet is the
     # neutral gap pose. This keeps one source asset for both functions.
-    IDLE_HOLD_ACTION = "原地眨眼#hold"
+    IDLE_HOLD_ACTION = "哈欠连天#hold"
     BLINK_INTERVAL_SECONDS = 7.0
     STATE_ACTIONS = {
         "eat": "吃-白饭",
@@ -383,23 +383,27 @@ class ActionFrames:
             # Action has finished; wait IDLE_SECONDS before the next action.
             self._idle_phase = "gap"
             self._idle_gap_end = self._idle_phase_until + max(1.0, float(self.IDLE_SECONDS))
-            if self._idle_blink_pending or t >= self._idle_next_blink:
-                self._idle_blink_pending = False
-                self._idle_blink_until = t + self._action_duration(self.IDLE_BLINK_ACTION)
-                self._idle_next_blink = t + self.BLINK_INTERVAL_SECONDS
-                return self.IDLE_BLINK_ACTION
             self._idle_blink_until = 0.0
         if self._idle_phase == "gap":
             # Blink has priority when it and the next idle action become due
             # together; an active blink always completes first.
-            if self._idle_blink_pending or t >= self._idle_next_blink:
-                self._idle_blink_pending = False
-                self._idle_blink_until = t + self._action_duration(self.IDLE_BLINK_ACTION)
-                self._idle_next_blink = t + self.BLINK_INTERVAL_SECONDS
+            # The built-in yawn lasts 10s, longer than the old 7s trigger
+            # interval. Let it finish, then rest at least one interval/pose
+            # duration; never retrigger and extend the same yawn forever.
             if t < self._idle_blink_until:
                 return self.IDLE_BLINK_ACTION
             if t >= self._idle_gap_end:
                 return self._choose_idle(t)
+            if self._idle_blink_pending or t >= self._idle_next_blink:
+                self._idle_blink_pending = False
+                blink_duration = self._action_duration(self.IDLE_BLINK_ACTION) or 0.0
+                self._idle_blink_until = t + blink_duration if blink_duration > 0.0 else 0.0
+                self._idle_next_blink = (
+                    t + blink_duration
+                    + max(self.BLINK_INTERVAL_SECONDS, blink_duration)
+                )
+                if blink_duration > 0.0:
+                    return self.IDLE_BLINK_ACTION
             return self.IDLE_HOLD_ACTION
         return self._idle_current
 

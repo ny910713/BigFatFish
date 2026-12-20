@@ -299,6 +299,24 @@ class WebSettingsWindow:
             if host is not None:
                 host.window(WINDOW_ID, "dragLock", value=locked)
                 self._drag_locked = locked
+                if not locked:
+                    # A dialog is always topmost while open; when the last one
+                    # closes, hand focus back to the settings window instead
+                    # of leaving it behind the desktop pet or another app.
+                    self.app.root.after(0, self._restore_settings_focus)
+        except Exception:
+            pass
+
+    def _restore_settings_focus(self) -> None:
+        if not self._opened:
+            return
+        if any(self._dialog_is_open(dialog_id) for dialog_id in (
+                GPU_DIALOG_ID, CONTROL_DIALOG_ID, PERSONA_DIALOG_ID,
+                PERSONA_PREVIEW_ID, REMINDER_DIALOG_ID, PAIR_QR_ID,
+                PAIR_CONFIRM_ID)):
+            return
+        try:
+            self.app.webui.focus(WINDOW_ID)
         except Exception:
             pass
 
@@ -436,6 +454,11 @@ class WebSettingsWindow:
         try:
             host = self.app.webui.host
             if host is not None:
+                # Re-assert the topmost band on reveal.  Child pages are
+                # created offscreen for the live-background effect, so being
+                # topmost only after they are moved onto Settings guarantees
+                # they are visible above the settings window and desktop pet.
+                host.window(dialog_id, "topmost", value=True)
                 host.window(dialog_id, "move", x=self._x, y=self._y)
                 self.app.webui.focus(dialog_id)
         except Exception:
@@ -1551,7 +1574,7 @@ class WebSettingsWindow:
             x=self._x - DIALOG_OFFSCREEN, y=self._y - DIALOG_OFFSCREEN,
             width=self._w, height=self._h, min_width=640, min_height=480, title="设置",
             frameless=True, show_in_taskbar=False, transparent=False,
-            no_activate=True,
+            no_activate=True, topmost=True,
             on_event=self._on_gpu_dialog_event))
         self._sync_drag_lock()
 
@@ -1789,7 +1812,7 @@ class WebSettingsWindow:
             x=self._x - DIALOG_OFFSCREEN, y=self._y - DIALOG_OFFSCREEN,
             width=self._w, height=self._h, min_width=640, min_height=480, title="设置",
             frameless=True, show_in_taskbar=False, transparent=False,
-            no_activate=True,
+            no_activate=True, topmost=True,
             on_event=self._on_control_dialog_event))
         self._sync_drag_lock()
 
@@ -1933,7 +1956,7 @@ class WebSettingsWindow:
             x=self._x - DIALOG_OFFSCREEN, y=self._y - DIALOG_OFFSCREEN,
             width=self._w, height=self._h, min_width=640, min_height=480, title="设置",
             frameless=True, show_in_taskbar=False, transparent=False,
-            no_activate=True,
+            no_activate=True, topmost=True,
             on_event=self._on_persona_dialog_event))
         self._sync_drag_lock()
 
@@ -1947,7 +1970,7 @@ class WebSettingsWindow:
             x=self._x - DIALOG_OFFSCREEN, y=self._y - DIALOG_OFFSCREEN,
             width=self._w, height=self._h, min_width=640, min_height=480, title="设置",
             frameless=True, show_in_taskbar=False, transparent=False,
-            no_activate=True,
+            no_activate=True, topmost=True,
             on_event=self._on_persona_preview_event))
         self._sync_drag_lock()
 
@@ -2242,7 +2265,7 @@ class WebSettingsWindow:
             x=self._x - DIALOG_OFFSCREEN, y=self._y - DIALOG_OFFSCREEN,
             width=self._w, height=self._h, min_width=640, min_height=480,
             title="关联手机", frameless=True, show_in_taskbar=False,
-            transparent=False, no_activate=True,
+            transparent=False, no_activate=True, topmost=True,
             on_event=self._on_pair_qr_event))
         if not self._pair_qr_open:
             service.invalidate_pairing_session()
@@ -2351,7 +2374,7 @@ class WebSettingsWindow:
             x=self._x - DIALOG_OFFSCREEN, y=self._y - DIALOG_OFFSCREEN,
             width=self._w, height=self._h, min_width=640, min_height=480,
             title="关联手机", frameless=True, show_in_taskbar=False,
-            transparent=False, no_activate=True,
+            transparent=False, no_activate=True, topmost=True,
             on_event=self._on_pair_confirm_event))
         if not self._pair_confirm_open:
             self._pair_confirm_request_id = ""
@@ -2831,7 +2854,7 @@ class WebSettingsWindow:
             x=self._x - DIALOG_OFFSCREEN, y=self._y - DIALOG_OFFSCREEN,
             width=self._w, height=self._h, min_width=640, min_height=480, title="设置",
             frameless=True, show_in_taskbar=False, transparent=False,
-            no_activate=True,
+            no_activate=True, topmost=True,
             on_event=self._on_reminder_dialog_event))
         self._sync_drag_lock()
 

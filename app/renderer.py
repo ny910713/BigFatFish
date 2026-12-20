@@ -392,7 +392,7 @@ class Renderer:
                                      if self._auto_action_enabled else 1e9)
 
     def set_auto_action(self, enabled: bool) -> None:
-        """设计稿「自动动作」：关闭后只保留原地眨眼，不再自动播放额外动作。"""
+        """设计稿「自动动作」：关闭后只保留默认原地哈欠，不再自动播放额外动作。"""
         self._auto_action_enabled = bool(enabled)
         self.actions.IDLE_SECONDS = (self._action_interval
                                      if self._auto_action_enabled else 1e9)

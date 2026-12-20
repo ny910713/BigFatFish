@@ -1344,10 +1344,10 @@ class PetApp:
         if token != self._preview_token:
             return
         try:
-            seconds = self.renderer.actions.duration("原地眨眼") or 1.8
+            seconds = self.renderer.actions.duration("哈欠连天") or 1.8
         except Exception:
             seconds = 1.8
-        self.brain.set_state("preview::原地眨眼", seconds + 0.35)
+        self.brain.set_state("preview::哈欠连天", seconds + 0.35)
         try:
             self.renderer.restart_action()
         except Exception:
@@ -2857,13 +2857,29 @@ class PetApp:
             self.settings.set_compute_values(int(cpu), int(memory_mb), int(gpu_mb))
 
     def set_local_compute(self, cpu: int, memory_mb: int, gpu_mb: int, reload: bool = True) -> None:
-        limits = self.llm.hardware_limits()
-        cpu = hardware.clamp_step(int(cpu), 1, limits["cpu_max"], 1)
-        memory_mb = hardware.clamp_step(int(memory_mb), 1024, limits["ram_max"], 512)
-        if int(gpu_mb) <= 0 or limits["gpu_max"] < 1024:
-            gpu_mb = 0
+        # This runs on Tk's UI thread.  Never call llm.hardware_limits() here:
+        # when its cache is cold it may launch `llama-server --list-devices`
+        # and WMI for several seconds, which made "应用资源" look frozen.
+        # The sliders were already bounded from the background-warmed cache;
+        # use that cache, and only refresh it asynchronously when unavailable.
+        limits = self.cached_hardware_limits()
+        if limits and limits.get("cpu_max") and limits.get("ram_max"):
+            cpu = hardware.clamp_step(int(cpu), 1, int(limits["cpu_max"]), 1)
+            memory_mb = hardware.clamp_step(
+                int(memory_mb), 1024, int(limits["ram_max"]), 512)
+            gpu_max = int(limits.get("gpu_max") or 0)
+            if int(gpu_mb) <= 0 or gpu_max < 1024:
+                gpu_mb = 0
+            else:
+                gpu_mb = hardware.clamp_step(int(gpu_mb), 1024, gpu_max, 512)
         else:
-            gpu_mb = hardware.clamp_step(int(gpu_mb), 1024, limits["gpu_max"], 512)
+            cpu = max(1, int(cpu))
+            memory_mb = max(1024, int(memory_mb))
+            gpu_mb = max(0, int(gpu_mb))
+            try:
+                self._warm_hardware_cache()
+            except Exception:
+                pass
         self.cfg.set("chat.local.threads", cpu)
         self.cfg.set("chat.local.memory_mb", memory_mb)
         self.cfg.set("chat.local.gpu_mb", gpu_mb)
