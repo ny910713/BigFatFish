@@ -12,7 +12,9 @@ Android 构建脚本也已经搬入本目录。以后在本目录执行构建脚
 - 包名：`com.bigfatfish.mobile`
 - 最低 Android：10（API 29）；targetSdk 34
 - 签名：本地发布密钥 `android/keystore/bigfatfish-release.p12`，v3 APK 签名
-- 本轮验证边界（2026-12-20 第38轮，v2.1.2）：①共享动作源迁移：`action/其他/哈欠连天.webp/json`移入`SysAtlas/默认动作/原地/`，旧`原地眨眼.webp/json`删除；WebP逐字节不变，JSON补充id=哈欠连天/role=idle/loop=true/category=原地，默认actions.json目录与PC ActionFrames/自动动作预览、Android构建器BLINK标识同步到新名；Other范围29→28、完整源动作150→149，最终包仍为默认14+用户所选94=108动作。②缩放：640×360原始格按透明并集紧裁成227×272动画、120帧10秒；WebView/原生统一按203px可见高度与底部锚点缩放，100%自然宽169.415px<223.72上限，50/80/150%分别101.5/162.4/304.5px高且等比；hold改取首帧自身边界218×267（非整段并集留透明边），100%为203×165.745px，与PC hold实测一致。③节奏：10秒哈欠长于7秒间隔，真实验证发现旧状态机会在播放中重复触发、无限续期；WebView/原生/PC三处统一为播完当前动画后至少休息max(间隔,时长)=10秒，最短20秒空档=10秒原地动作→10秒完整哈欠→10秒首帧hold→下一动作。④验证：新增round38迁移/缩放/节奏测试**20项全过**，更新后的动作测试**31项全过**、宠物大小测试**26项全过**；最终移动端全量回归 **65个脚本、1607项检查、0失败**（较上轮新增round38的20项；动作测试最终32项、大小26项、关于19项均通过）。首轮round33再次因版本化夹具快照`round33-newui-game-source-snapshot/bf-bridge.js`仍为2.1.1而报1项“byte-identical”失败；仅刷新该缓存快照到当前生产2.1.2并重跑 round33 **163项全过**，原失败日志保存为`round38-initial-round33-stale-version-fixture.log`，未放宽产品断言。最终逐脚本明细见`Cache/bf-tests/round38-final-regression-summary.txt`及`round38-final-regression-logs/`。。最终APK解包、签名/对齐/ZIP/版本/嵌入默认动作/运行时字段核验通过，真机Sony已覆盖安装并实际看到闭眼→困倦睁眼的完整哈欠表现，无崩溃。⑤动作由用户本轮重新多选4类；用户已在优化完成后明确选择将Android v2.1.2同步至GitHub `大肥鱼2.0-安卓` 分支及独立Android Release `android-v2.1.2`；本会话不上传PC。PC v2.1.2由并行PC会话独立处理。后续若移动端优化同时有PC协同优化才提示PC同步；仅移动端调整不显示PC同步。
+
+移动端功能介绍：https://www.bilibili.com/video/BV1jjUjzjET4/?spm_id_from=333.788.videopod.episodes&vd_source=9af4cb40b63681c7d67275d45c28eee5&p=2
+
 - 原生库：
   - sherpa-onnx / TTS / 本地语音识别：仅 arm64-v8a（第30轮起，按用户确认）
   - 本地 GGUF 大模型运行库（llama.cpp JNI）：仅 arm64-v8a
