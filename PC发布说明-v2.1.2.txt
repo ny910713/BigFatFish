@@ -1,0 +1,22 @@
+【大肥鱼 PC v2.1.2 · 设置弹窗置顶、应用资源不卡顿、默认空档替换为哈欠连天】
+- 版本从 v2.1.1 默认顺延补丁版到 v2.1.2（Windows 文件/产品版本 2.1.2.0）；PC 端独立构建与发布，与移动端各自维护版本。
+
+【1. 下一级弹窗统一置顶与焦点恢复】
+- 现象：设置窗口里点击“预览”后没看到弹窗，随后修改计算资源并点“应用资源”时像卡住；所有打开的下一级弹窗应显示在最前方。
+- 根因：设置窗口下的 GPU 切换、程序控制添加/编辑、人设添加/编辑、人设预览、提醒、关联二维码、关联确认等弹窗先用 no_activate + 非 topmost 的方式离屏创建，之后只移动到设置窗位置并尝试聚焦。它们没有最高层保证，可能被设置主窗、始终置顶的桌面宠物或其它置顶窗口盖住；视觉像“没有弹窗”。被遮住的模态窗口还会让用户无从关闭，继续点设置主窗就像卡死。
+- 修复：七类下一级弹窗（gpu-dialog、control-dialog、persona-dialog、persona-preview、reminder-dialog、pair-qr、pair-confirm）的 webui.open 全部显式 topmost=True；页面布局完成并准备显示时再对该窗口 host.window("topmost", True) 并移动到设置窗同一位置、聚焦。关闭最后一个下一级弹窗后，把设置主窗重新恢复到前台；拖拽锁也只在弹窗打开期间生效。
+- 真实 WebView2 隔离数据验证：在模型服务页实际点击可见的“预览”按钮（消息 payload page=model、label=预览、rid=__default__），弹窗状态依次为 dialog_ready / bg_ready / revealed，新窗口位于设置窗同一矩形(960×740)，扩展样式含 WS_EX_TOPMOST，WindowFromPoint 与前台窗口均确认它位于最上层；关闭后 dialog_open=false、drag_locked=false，恢复设置窗焦点。预览页内容抓取正常（默认人设预览）。
+- “应用资源”卡顿：set_local_compute 以前在 Tk 界面线程调用 llm.hardware_limits()；GPU 缓存冷时它会调用 hardware.gpu_devices()，通过 llama-server --list-devices + WMI 探测（本机实测冷探测约 2.5 秒，超时更久），期间界面无法响应。现在只读取后台预热/缓存的硬件上限并夹紧滑块值；缓存缺失时立即只做下限校正并把刷新交给 _warm_hardware_cache 后台线程。模型重载仍由既有后台 ensure_local 执行，不在界面线程做硬件探测或停服等待。4 项单元测试验证缓存钳制、冷缓存返回<0.4s、慢探测不被 UI 线程调用、重载立即进入后台。
+
+【2. 默认空档动作：原地眨眼 → 哈欠连天】
+- 将原 action/其他/哈欠连天.webp、哈欠连天.json 迁移到 SysAtlas/默认动作/原地/；原 默认动作/原地/原地眨眼.webp、.json 从当前版本移除，其他分类不再提供哈欠连天。迁移的 WebP 字节不变（SHA-256 0f1c257cf157c3daf44a7490187a26f971861f83aa37a6dcaa2297e294bd7c9f，990,694 字节），没有重新编码损失。
+- 哈欠连天元数据改为内置默认动作契约：id=哈欠连天、category=原地、role=idle、loop=true；120 帧、640×360、8列×15行、12fps、约10秒（保留原编码来源/许可等 provenance 字段）；SysAtlas/默认动作/actions.json 中原“原地眨眼”槽位由哈欠连天替换，旧名称不再发现。actions 资源仍保留“原地漂浮踏步/原地小憩沉眠”等其余原动作。
+- PC 动作播放器 ActionFrames.IDLE_BLINK_ACTION / IDLE_HOLD_ACTION 改为 哈欠连天 / 哈欠连天#hold，app.py 预览眨眼尾段也改用新名称；设计源16个与运行时生成webui18个共34个设置页的“自动动作”说明同步改为“关闭后只保留原地哈欠，不再播放额外动作”，README 当前/目录说明与各级动作 README 同步更新。
+- 缩放规则：继续走 PC 原有 ActionFrames 的统一裁剪/等比缩放/底部锚定，不直接按原始640×360画布显示。默认100%下实测：哈欠动画多帧可见范围约163×199、160×202、165×195，保持帧166×203，底部间距均为8px；保持帧取第一帧不透明确切边界（不用整段透明并集，避免看起来偏小），随缩放滑杆等比例缩放。Android 对应资源生成也使用同一 tight-hold 规则（manifest 归一化显示帧227×272、保持幅面218×267、100%可见高203px），本轮 PC 发布只交付桌面端资源与逻辑。
+- 调度修正：旧眨眼约1.8秒 / 7秒间隔可直接重触发；新哈欠10秒比7秒间隔长，若不修正会刚完成就被判定到期、无限循环。PC 调度改为：活动哈欠完整播完→空档只显示保持帧→到下一次间隔后才触发下一个动作；下次眨眼从本次时长+max(7秒,本次时长) 后重新计时。PC ActionFrames 真实状态机回归通过：20秒空档下一次完整10秒哈欠→约9.99秒保持帧→到配置间隔才进下一动作，不重复触发；移动端与PC的20项哈欠/缩放/调度回归全部通过。
+
+【3. 验证与产物】
+- 本机编译/测试：全部 app 模块 py_compile 通过；真实 waveOut 与关联语音路由等 v2.1.0 回归未受本次修改影响（未改 tts.py/link_mode.py）。新增应用资源非阻塞测试4/4、弹窗 topmost 静态覆盖7/7、真实隔离 WebView2 预览弹窗实测通过；并行动作迁移的 round38 20/20 通过（含 PC ActionFrames 缩放/节奏断言）。官方 build_release.ps1 -Version 2.1.2 成功：PyInstaller、WebView2宿主、全新路径便携冒烟 PASS。
+- PC 绿色版：BigFatFish-2.1.2-Green.zip，418,439,591 字节（约399.1 MiB），SHA-256 0e9ce1e075eff540d0352bf3153c15c48810f0329737ac7cf6b49fbb578154de；内含 v2.1.2 BigFatFish.exe 8,026,915 字节，SHA-256 0749e4396edc8afe7dc5a6cdf1c73bc22f88bae2b18a13afa246f628d85b795f，文件/产品版本2.1.2.0。归档4074项（3714文件+360目录）全量 ZIP CRC 通过；旧眨眼两份与action/其他中的哈欠两份不在包内，新默认哈欠两份与更新后的安装/index/UI文档在包内。README保留用户手改的猜拳“2倍”说明；不含data/logs/.git/.cache/.webview2/__pycache__，未包含运行时生成的未跟踪表情图。
+- 本地提交 92c74a9，标签 v2.1.2。已通过 update_pc.ps1 就地部署到 E:\Program\PetProgram\BigFatFish_v2.0，正式 BigFatFish.exe 2.1.2.0 已启动；/api/link/info version=2.1.2、streaming=true。
+- 同步状态：本地构建验证完成后已按约定询问，用户选择“同步到 GitHub/Release”。提交92c74a9与v2.1.2标签已推送；GitHub Release id 489729296 已发布并设为最新，资产 BigFatFish-2.1.2-Green.zip（资产id 909165028）state=uploaded，GitHub计算digest sha256:0e9ce1e075eff540d0352bf3153c15c48810f0329737ac7cf6b49fbb578154de 与本地一致。发布地址 https://github.com/ny910713/BigFatFish/releases/tag/v2.1.2 。
