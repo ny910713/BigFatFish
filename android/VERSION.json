@@ -1,10 +1,10 @@
 {
   "product": "大肥鱼 Android",
-  "versionName": "2.1.2",
+  "versionName": "2.1.3",
   "major": 2,
   "minor": 1,
-  "patch": 2,
-  "versionCode": 2010002,
+  "patch": 3,
+  "versionCode": 2010003,
   "versionCodeRule": "major * 1000000 + minor * 10000 + patch",
   "patchBumpRequiresConfirmation": true,
   "recordedMinors": [
@@ -79,6 +79,11 @@
       "versionName": "2.1.2",
       "at": "2026-12-20",
       "note": "第38轮默认动作优化：将其他动作哈欠连天webp/json迁入默认动作替换原地眨眼，适配idle角色与203px可见高度/首帧保留缩放；修复10秒哈欠长于7秒间隔的重触发，空档播放完整哈欠后首帧停留；按用户所选四范围构建v2.1.2。"
+    },
+    {
+      "versionName": "2.1.3",
+      "at": "2026-12-26",
+      "note": "第39轮移动端优化：模型下载完成通知改为静默DownloadManager传输+自有可关闭通知并清理旧持久记录，修复重启重复；关联生成表情包长按保存相册、已授权直存/未授权请求后继续及提示；图片解析输出周期重复归一化。"
     }
   ]
 }

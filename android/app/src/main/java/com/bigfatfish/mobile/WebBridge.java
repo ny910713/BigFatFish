@@ -522,6 +522,9 @@ public final class WebBridge {
 
     @JavascriptInterface
     public void localDownload(final String modelId) {
+        // The completion notice is now app-owned (and safely dismissible), so
+        // make sure Android 13+ has the normal notification permission flow.
+        mainHandler.post(activity::requestNotificationPermission);
         io.execute(() -> {
             try {
                 LocalModelManager.get(activity).startDownload(String.valueOf(modelId));
@@ -644,6 +647,11 @@ public final class WebBridge {
             } catch (Throwable ignored) {
             }
         });
+    }
+
+    @JavascriptInterface
+    public void saveImageToGallery(final String dataUrl) {
+        activity.runOnUiThread(() -> activity.saveGeneratedImageToGallery(dataUrl));
     }
 
 }

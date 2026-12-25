@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
     private static final int REQUEST_ANALYSIS_FILES = 7005;
     private static final int REQUEST_RECORD_AUDIO = 7006;
     private static final int REQUEST_CONTENT_PERMISSION = 7007;
+    private static final int REQUEST_GALLERY_SAVE = 7008;
     private static final int REQUEST_QR_PREVIEW = 7009;
     // PC 2.0 document rules: one attachment per message, documents 100 MB,
     // image picker entries 300 MB, 16,000 extracted chars in total.
@@ -130,6 +131,9 @@ public class MainActivity extends Activity {
     private ExecutorService qrExecutor;
     private String pendingContentCallback;
     private String pendingContentKind;
+    private final ExecutorService galleryExecutor = Executors.newSingleThreadExecutor();
+    private String pendingGallerySaveData;
+    private boolean gallerySaveBusy;
     private Uri analysisImageUri;
     private String pendingVoiceCallback;
     private LocalVoiceInput localVoiceInput;
@@ -270,6 +274,7 @@ public class MainActivity extends Activity {
             remoteVoiceInput = null;
         }
         analysisExecutor.shutdownNow();
+        galleryExecutor.shutdownNow();
         stopQrPreviewInternal(false);
         if (qrExecutor != null) qrExecutor.shutdownNow();
         removePendingAnalysisImage();
@@ -948,6 +953,58 @@ public class MainActivity extends Activity {
         return "需要权限才能继续";
     }
 
+    /**
+     * Long-press → 保存相册 for a PC-generated sticker/illustration.  Existing
+     * gallery authorization saves immediately; otherwise the normal system
+     * permission prompt is shown and a grant continues the same save.
+     */
+    public void saveGeneratedImageToGallery(final String dataUrl) {
+        runOnUiThread(() -> {
+            if (gallerySaveBusy || pendingGallerySaveData != null) {
+                postToast("正在保存图片，请稍候");
+                return;
+            }
+            if (dataUrl == null || !dataUrl.trim().startsWith("data:image/")) {
+                postToast("图片数据不可用，无法保存到相册");
+                return;
+            }
+            if (!hasContentPermission("images")) {
+                pendingGallerySaveData = dataUrl;
+                gallerySaveBusy = true;
+                try {
+                    requestPermissions(contentPermissionsFor("images"), REQUEST_GALLERY_SAVE);
+                } catch (Throwable error) {
+                    pendingGallerySaveData = null;
+                    gallerySaveBusy = false;
+                    postToast("无法打开相册授权");
+                }
+                return;
+            }
+            startGallerySave(dataUrl);
+        });
+    }
+
+    private void startGallerySave(final String dataUrl) {
+        gallerySaveBusy = true;
+        try {
+            galleryExecutor.execute(() -> {
+                try {
+                    GallerySaver.SavedImage image = GallerySaver.decodeDataUrl(dataUrl);
+                    String name = GallerySaver.save(getApplicationContext(), image);
+                    Log.d("BigFatFishGallery", "saved " + name + " bytes=" + image.bytes.length);
+                    postToast("已保存到相册");
+                } catch (Throwable error) {
+                    postToast("保存到相册失败：" + shortMessage(error));
+                } finally {
+                    uiHandler.post(() -> { gallerySaveBusy = false; });
+                }
+            });
+        } catch (Throwable error) {
+            gallerySaveBusy = false;
+            postToast("保存到相册失败：" + shortMessage(error));
+        }
+    }
+
     private void clearPendingContent() {
         pendingContentCallback = null;
         pendingContentKind = null;
@@ -1395,6 +1452,17 @@ public class MainActivity extends Activity {
                 clearPendingContent();
                 removePendingAnalysisImage();
                 deliverContentResult(callback, "", contentPermissionMessage(kind));
+            }
+            return;
+        }
+        if (requestCode == REQUEST_GALLERY_SAVE) {
+            String data = pendingGallerySaveData;
+            pendingGallerySaveData = null;
+            if (data != null && hasContentPermission("images")) {
+                startGallerySave(data);
+            } else {
+                gallerySaveBusy = false;
+                postToast("未授予相册权限，无法保存到相册");
             }
             return;
         }

@@ -34,8 +34,8 @@
 
   function mockInfo() {
     return {
-    version: '2.1.2',
-    versionCode: 2010002,
+    version: '2.1.3',
+    versionCode: 2010003,
       appName: '大肥鱼',
       deviceName: '浏览器预览',
       platform: 'Web',
@@ -836,6 +836,42 @@
     }
   }
 
+  function saveImageToGallery(dataUrl) {
+    var value = String(dataUrl || '');
+    if (!/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(value)) {
+      toast('图片数据不可用，无法保存到相册');
+      return false;
+    }
+    if (hasNative('saveImageToGallery')) {
+      try {
+        native.saveImageToGallery(value);
+        return true;
+      } catch (err) {
+        toast('保存到相册失败，请重试');
+        return false;
+      }
+    }
+    // Desktop preview only: hand the image to the browser's normal download.
+    // The installed Android app always uses the native MediaStore path above.
+    try {
+      var mime = value.slice(5, value.indexOf(';')).toLowerCase();
+      var ext = mime === 'image/png' ? 'png' : (mime === 'image/webp' ? 'webp' :
+        (mime === 'image/gif' ? 'gif' : 'jpg'));
+      var link = document.createElement('a');
+      link.href = value;
+      link.download = '大肥鱼表情.' + ext;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(function () { link.remove(); }, 0);
+      toast('预览环境已下载图片；Android端将保存到相册');
+      return true;
+    } catch (err) {
+      toast('当前环境无法保存到相册');
+      return false;
+    }
+  }
+
   // ------------------------------------------------------------ local GGUF
   // Desktop preview only: a tiny in-memory simulation of the Android
   // LocalModelManager so that local-mode pages can be laid out and clicked.
@@ -1149,6 +1185,7 @@
     requestExactAlarmPermission: requestExactAlarmPermission,
     shareText: shareText,
     copyText: copyText,
+    saveImageToGallery: saveImageToGallery,
     saveText: saveText,
     localState: localState,
     localDownload: localDownload,

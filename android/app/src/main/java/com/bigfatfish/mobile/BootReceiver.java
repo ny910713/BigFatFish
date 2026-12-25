@@ -45,6 +45,9 @@ public class BootReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (intent == null) return;
         Notifications.ensureChannels(context);
+        // Retire any old DownloadManager-persisted completion rows at boot as
+        // well as app start, without touching the model files themselves.
+        LocalModelManager.cleanupLegacyDownloadNotifications(context);
         ReminderScheduler.rescheduleStored(context);
         String action = intent.getAction();
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)

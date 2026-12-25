@@ -212,6 +212,7 @@ public final class LocalModelManager {
                 Runtime.getRuntime().availableProcessors() - 2));
         this.abiSupported = detectSupportedAbi();
         this.visionSupported = detectVisionSupport();
+        cleanupLegacyDownloadNotifications(context);
         loadCatalog();
     }
 
@@ -516,6 +517,84 @@ public final class LocalModelManager {
         }
     }
 
+    /**
+     * Old releases asked DownloadManager itself to show a persistent completed
+     * notification.  Some Android providers replay those rows after reboot,
+     * so dismissed notices came back (and could multiply).  New downloads are
+     * silent in DownloadManager and post our own one-shot, dismissible notice.
+     * Here we retire only already-finished rows created by this app.  A model
+     * may have DownloadManager ownership semantics on remove(), so the file is
+     * briefly renamed out of the row's destination and restored immediately;
+     * a crash is repaired by recovering the same backup suffix next startup.
+     */
+    public static void cleanupLegacyDownloadNotifications(Context context) {
+        if (context == null) return;
+        final String suffix = ".bf-dmclean";
+        try {
+            DownloadManager manager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
+            File base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (manager == null || base == null) return;
+            File dir = new File(base, "models").getCanonicalFile();
+            recoverLegacyDownloadBackups(dir, suffix);
+            int removed = 0;
+            try (Cursor cursor = manager.query(new DownloadManager.Query())) {
+                if (cursor == null) return;
+                int idCol = cursor.getColumnIndex(DownloadManager.COLUMN_ID);
+                int statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                int titleCol = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE);
+                int uriCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
+                if (idCol < 0 || statusCol < 0 || titleCol < 0) return;
+                while (cursor.moveToNext()) {
+                    long id = cursor.getLong(idCol);
+                    if (id <= 0L || cursor.getInt(statusCol) != DownloadManager.STATUS_SUCCESSFUL) continue;
+                    String title = cursor.getString(titleCol);
+                    if (title == null || !title.trim().startsWith("大肥鱼 · ")) continue;
+                    String uri = uriCol >= 0 ? cursor.getString(uriCol) : "";
+                    File original = null;
+                    try {
+                        if (uri != null && !uri.isEmpty()) original = new File(Uri.parse(uri).getPath());
+                    } catch (Throwable ignored) {
+                    }
+                    if (original == null || !original.isFile() || original.getParentFile() == null
+                            || !original.getParentFile().getCanonicalFile().equals(dir)) {
+                        // No app model file belongs to this finished row: removing
+                        // its stale record cannot touch the downloaded weights.
+                        manager.remove(id);
+                        removed++;
+                        continue;
+                    }
+                    File backup = new File(original.getParentFile(), "." + original.getName() + suffix);
+                    if (backup.exists()) recoverLegacyDownloadBackups(dir, suffix);
+                    if (!original.renameTo(backup)) continue;
+                    try {
+                        manager.remove(id);
+                        removed++;
+                    } finally {
+                        if (backup.exists()) backup.renameTo(original);
+                    }
+                }
+            }
+            if (removed > 0) Log.d(TAG, "retired legacy completed download notices=" + removed);
+        } catch (Throwable error) {
+            Log.w(TAG, "legacy completed download cleanup failed", error);
+        }
+    }
+
+    private static void recoverLegacyDownloadBackups(File dir, String suffix) {
+        try {
+            File[] files = dir.listFiles();
+            if (files == null) return;
+            for (File file : files) {
+                String name = file.getName();
+                if (!name.startsWith(".") || !name.endsWith(suffix)) continue;
+                String originalName = name.substring(1, name.length() - suffix.length());
+                File original = new File(dir, originalName);
+                if (!original.exists()) file.renameTo(original);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private DownloadInfo queryDownload(long id) {
         if (downloadManager == null) return null;
         try (Cursor cursor = downloadManager.query(
@@ -604,8 +683,11 @@ public final class LocalModelManager {
                     request.addRequestHeader("User-Agent", "BigFatFishAndroid/2.0");
                     request.setAllowedOverMetered(true);
                     request.setAllowedOverRoaming(false);
-                    request.setNotificationVisibility(
-                            DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    // DownloadManager's own completed rows can be re-notified
+                    // by the provider after reboot even after dismissal.
+                    // Keep the transfer silent and post one app-owned notice
+                    // from DownloadCompleteReceiver instead.
+                    request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN);
                     request.setDestinationInExternalFilesDir(
                             context, Environment.DIRECTORY_DOWNLOADS, "models/" + file.name);
                     long queued = downloadManager.enqueue(request);

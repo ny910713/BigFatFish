@@ -1628,36 +1628,94 @@
     if (!text) throw new Error('没有识别到语音，请再说一次');
     return { text: text, label: String((data && data.label) || PC_ASR_LABEL), engine: 'funasr' };
   }
-  function normalizeLinkedVisionText(value) {
-    var text = String(value || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
-    var parts = text.split(/\n\s*\n/).map(function (part) { return part.trim(); })
-      .filter(Boolean);
-    var compact = function (s) { return s.replace(/\s+/g, ''); };
-    var unique = [];
-    parts.forEach(function (part) {
-      if (unique.length && compact(unique[unique.length - 1]) === compact(part)) return;
-      unique.push(part);
-    });
-    text = unique.join('\n\n').trim();
-    var tight = compact(text);
-    if (tight.length >= 12 && tight.length % 2 === 0) {
-      var half = tight.length / 2;
-      if (tight.slice(0, half) === tight.slice(half)) {
-        // Whole reply emitted twice, possibly with different line breaks at
-        // the midpoint. Keep exactly the first complete copy.
-        var seen = 0;
-        for (var i = 0; i < text.length; i++) {
-          if (!/\s/.test(text.charAt(i))) seen += 1;
-          if (seen >= half) {
-            var first = text.slice(0, i + 1).trim();
-            if (compact(first).length === half) return first;
-            break;
-          }
+  function visionCompact(value) {
+    return String(value == null ? '' : value).replace(/\s+/g, '');
+  }
+  // Quantized vision models can fall into a loop even when told not to repeat:
+  // A,B,C,D,A,B,C,D... (or the entire answer twice). Remove only exact cycles,
+  // starting with the longest natural unit (lines, then sentences) and finally
+  // an entire whitespace-insensitive repeated block. A cycle must contain at
+  // least 12 non-space characters, so ordinary short exclamations are intact.
+  function collapseRepeatedVisionUnits(units) {
+    var out = [];
+    var i = 0;
+    while (i < units.length) {
+      var found = false;
+      var remain = units.length - i;
+      var maxPeriod = Math.min(24, Math.floor(remain / 2));
+      for (var period = 1; period <= maxPeriod; period += 1) {
+        if (visionCompact(units[i]) !== visionCompact(units[i + period])) continue;
+        var cycleText = '';
+        for (var c = 0; c < period; c += 1) cycleText += visionCompact(units[i + c]);
+        if (cycleText.length < 12) continue;
+        var run = period + 1;
+        while (i + run < units.length
+          && visionCompact(units[i + run]) === visionCompact(units[i + (run % period)])) {
+          run += 1;
+        }
+        if (run >= period * 2) {
+          for (var keep = 0; keep < period; keep += 1) out.push(units[i + keep]);
+          // Drop complete repeated cycles and a possible truncated extra copy.
+          i += run;
+          found = true;
+          break;
         }
       }
+      if (!found) {
+        out.push(units[i]);
+        i += 1;
+      }
     }
-    return text;
+    return out;
   }
+  function visionCompactPrefix(text, wanted) {
+    var seen = 0;
+    for (var i = 0; i < text.length; i += 1) {
+      if (!/\s/.test(text.charAt(i))) seen += 1;
+      if (seen >= wanted) return text.slice(0, i + 1).trim();
+    }
+    return text.trim();
+  }
+  function normalizeVisionReplyText(value) {
+    var text = String(value || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+    if (!text) return '';
+    var lines = text.split(/\n+/).map(function (part) { return part.trim(); })
+      .filter(Boolean);
+    var adjacent = [];
+    lines.forEach(function (line) {
+      if (adjacent.length && visionCompact(adjacent[adjacent.length - 1]) === visionCompact(line)) return;
+      adjacent.push(line);
+    });
+    lines = collapseRepeatedVisionUnits(adjacent);
+    text = lines.join('\n').trim();
+    var sentenceParts = text.match(/[^。！？!?…]+[。！？!?…]+[”’」』）)]*|[^。！？!?…]+$/g) || [];
+    var sentences = sentenceParts.filter(function (part) { return !!visionCompact(part); });
+    if (sentences.length > 1) {
+      var uniqueSentences = collapseRepeatedVisionUnits(sentences);
+      if (uniqueSentences.length < sentences.length) text = uniqueSentences.join('').trim();
+    }
+    var tight = visionCompact(text);
+    if (tight.length >= 24) {
+      var fundamental = 0;
+      for (var p = 1; p <= tight.length / 2; p += 1) {
+        if (tight.length % p !== 0) continue;
+        if (tight.slice(p) === tight.slice(0, tight.length - p)) {
+          fundamental = p;
+          break;
+        }
+      }
+      if (fundamental >= 12 && fundamental < tight.length) {
+        text = visionCompactPrefix(text, fundamental);
+      }
+    }
+    return text.trim();
+  }
+  // Kept as the old private name for existing linked-vision call sites/tests.
+  function normalizeLinkedVisionText(value) {
+    return normalizeVisionReplyText(value);
+  }
+  // Deterministic regression seam used by round39 tests.
+  window.__bfNormalizeVisionReplyText = normalizeVisionReplyText;
   async function requestLinkVision(kind, instruction, files, images, context) {
     var link = state.chat.link;
     var imageData = [];
@@ -2447,7 +2505,7 @@
             timeoutMs: 180000
           };
           var reply = await N.visionAnalysis(payload);
-          reply = String(reply || '').trim();
+          reply = normalizeVisionReplyText(reply);
           if (!reply) throw new Error('在线模型没有返回可用内容');
           return { text: reply, mode: 'online', images: thumbs };
         } catch (err) {
@@ -2489,8 +2547,7 @@
             timeoutMs: 900000
           };
           var localReply = await N.visionAnalysis(localPayload);
-          localReply = String(localReply || '')
-            .replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+          localReply = normalizeVisionReplyText(localReply);
           if (!localReply) throw new Error('本地视觉模型没有返回可用内容');
           return {
             text: localReply,
@@ -2867,7 +2924,7 @@
     });
   }
   function updateVersions() {
-    var version = APP.version || '2.1.2';
+    var version = APP.version || '2.1.3';
     qsa('.ver').forEach(function (el) {
       el.textContent = el.textContent.indexOf('移动端') !== -1
         ? 'v' + version + ' · 移动端' : 'v' + version;
@@ -4926,6 +4983,26 @@
       } catch (err) { /* fall through to the toast */ }
       say('已复制到剪贴板', 1800);
     }
+    function saveGeneratedImageToAlbum(message) {
+      var images = message && Array.isArray(message.images) ? message.images : [];
+      var dataUrl = String(images[0] || '');
+      if (!/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(dataUrl)) {
+        say('图片数据不可用，无法保存到相册', 2200);
+        return;
+      }
+      if (!N || typeof N.saveImageToGallery !== 'function') {
+        say('当前版本不支持保存到相册', 2200);
+        return;
+      }
+      // Native checks gallery authorization. It saves immediately when
+      // already granted, otherwise asks and continues after confirmation;
+      // both outcomes show the save toast from the Android side.
+      try {
+        N.saveImageToGallery(dataUrl);
+      } catch (err) {
+        say('保存到相册失败，请重试', 2200);
+      }
+    }
     function openMessageContext(ev, row) {
       hideMessageContext();
       if (!row) return;
@@ -4959,6 +5036,9 @@
         addItem('复读这条回复', function () {
           startMessageSpeech(message, { manual: true });
         });
+      }
+      if (message.kind === 'generated-image' && Array.isArray(message.images) && message.images.length) {
+        addItem('保存相册', function () { saveGeneratedImageToAlbum(message); });
       }
       addItem('删除这条消息', function () { deleteChatMessage(mid); }, true);
       if (!menu.children.length) return;
@@ -6898,7 +6978,7 @@
       name: APP.deviceName || 'Android 手机',
       platform: 'Android',
       platformVersion: APP.platformVersion || '',
-      appVersion: APP.version || '2.1.2'
+      appVersion: APP.version || '2.1.3'
     };
   }
   async function getPairInfo(baseUrl, code, token) {

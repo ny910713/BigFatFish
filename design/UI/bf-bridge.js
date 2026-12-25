@@ -34,8 +34,8 @@
 
   function mockInfo() {
     return {
-    version: '2.1.2',
-    versionCode: 2010002,
+    version: '2.1.3',
+    versionCode: 2010003,
       appName: '大肥鱼',
       deviceName: '浏览器预览',
       platform: 'Web',

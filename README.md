@@ -1,19 +1,19 @@
-# 大肥鱼 Android v2.1.2
+# 大肥鱼 Android v2.1.3
 
 `BigFatFish_Android_v2.0/` 是安卓端的自包含程序目录：Android 源码、构建工具、移动端
 设计源文件、图标、APK、许可与说明都在这里。之前放在大肥鱼主仓库里的 `android/` 工程和
 Android 构建脚本也已经搬入本目录。以后在本目录执行构建脚本，成功生成的 APK 会自动放到
 本目录根下（与当前这份 APK 同一个位置）。
 
-- APK：`BigFatFish_Android_v2.1.2.apk`
-- SHA-256：`F3D4550F95F14835DF58644C51149A4D5542113334F61B166A6A7C91DF470EBF`
-- 大小：**339,686,616 字节**（约323.95 MiB；**按用户本轮重新选择的「吃喝、节日、表演、玩耍」4类=21+22+23+28=94范围动作+14基础动作，共108个动作**，不含原地/余额/其他范围；哈欠连天为默认动作，不计入可选范围。较上版v2.1.1同四范围338,859,224字节增加827,392字节/+0.244%，来自默认哈欠动画/hold替换和长动画调度修复；仍仅arm64-v8a、英文MeloTTS int8）
-- 版本：v2.1.2（versionCode 2010002；2026-12-20 第38轮默认动作迁移补丁，保留v2.1.0、v2.1.1历史）
+- APK：`BigFatFish_Android_v2.1.3.apk`
+- SHA-256：`B19BDE18AE73561C8BEE9ACB9764CA87415E5B923CFCE4E94057B9786DBA10DD`
+- 大小：**310,464,198 字节**（约296.08 MiB；**按用户本轮重新选择的「节日、表演、玩耍」3类=22+23+28=73范围动作+14默认动作，共87个动作**，不含吃喝/原地/余额/其他；较上版v2.1.2四范围108动作339,686,616字节减少29,222,418字节/-8.60%，因本轮未选吃喝21动作；功能增加完成通知管理、相册保存与解析文案归一化。仍仅arm64-v8a、英文MeloTTS int8）
+- 版本：v2.1.3（versionCode 2010003；2026-12-26 第39轮下载通知、生成表情包保存相册、图片解析文案去复读补丁，保留2.1.0–2.1.2历史）
 - 包名：`com.bigfatfish.mobile`
 - 最低 Android：10（API 29）；targetSdk 34
 - 签名：本地发布密钥 `android/keystore/bigfatfish-release.p12`，v3 APK 签名
-
-移动端功能介绍：https://www.bilibili.com/video/BV1jjUjzjET4/?spm_id_from=333.788.videopod.episodes&vd_source=9af4cb40b63681c7d67275d45c28eee5&p=2
+- 本轮验证边界（2026-12-26 第39轮，v2.1.3）：①模型下载不再用DownloadManager持久完成通知：传输VISIBILITY_HIDDEN，仅DOWNLOAD_COMPLETE成功且本应用标题前缀由DownloadCompleteReceiver发自有普通可关闭通知（渠道bf_model_downloads，DEFAULT、同模型固定ID、autoCancel/onlyAlertOnce、不常驻、无开机重发）；启动/BootReceiver清理旧已完成持久行，对模型文件短暂改名保护→remove旧记录→恢复，不删权重。最终APK编译/DEX/manifest核验；未在真机重下大模型重启实测，不虚称。②关联PC生成图片（表情包）长按菜单新增保存相册，位于红色删除前，删除/复制/复读及行为不变；JS桥→WebBridge→MainActivity检查相册权限，已授权直接保存，未授权系统请求并在允许后继续同一任务，拒绝/失败有提示；GallerySaver写MediaStore Pictures/BigFatFish PNG/JPEG/WebP/GIF带IS_PENDING、无需WRITE权限。Sony v2.1.3真机实测：原已授权时点击直接Toast已保存到相册且MediaStore新增739160字节PNG；撤销READ_EXTERNAL_STORAGE后重新点击真实弹出系统相册权限窗，点允许后原任务完成并新增第二条同字节记录，随后权限恢复granted。测试共保存两张表情副本到用户相册，未删除。③图片解析重复是视觉模型重复生成、客户端并非重复渲染；normalizeVisionReplyText统一用于在线/关联PC/本地视觉，先清think，再按换行句段/标点句子收起A,B,C,D循环与截断半周期，最后处理无标点整段重复；周期有效文本≥12字，自然短感叹和普通说明不变。实际运行时8种样例（含截图同型4句循环5遍）全过；④验证：新增round39专项28项全过、生产GallerySaver data URL解码JVM10项全过；最终移动端全量回归 **66个脚本、1635项检查、0失败**（新增round39 28项含版本/说明；其余存量全部通过）。首轮test-features的proactive试运行命中用例因运行时刻01:25落在产品正常安静时段01:00–08:00而被跳过；仅将该命中用例的测试上下文Date固定到本地中午，在完成其余产品验证后单独重跑test-features **50项全过**并替换最终日志，原始失败日志保存为`round39-initial-time-dependent-features.log`。不修改产品安静时段/不降低断言。逐脚本见`Cache/bf-tests/round39-final-regression-summary.txt`与`round39-final-regression-logs/`。。最终APK解包签名/对齐/版本2010003/87动作/manifest receiver/DEX新桥与归一化确认。⑤动作由用户本轮重新选择3类；用户在优化完成后已明确选择将最终v2.1.3同步到GitHub `大肥鱼2.0-安卓` 分支及独立Android Release `android-v2.1.3`，上传范围仅移动端；本轮不涉及PC同步。
+- 移动端功能介绍：https://www.bilibili.com/video/BV1jjUjzjET4/?spm_id_from=333.788.videopod.episodes&vd_source=9af4cb40b63681c7d67275d45c28eee5&p=2
 
 - 原生库：
   - sherpa-onnx / TTS / 本地语音识别：仅 arm64-v8a（第30轮起，按用户确认）

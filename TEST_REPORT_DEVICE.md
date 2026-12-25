@@ -1,4 +1,12 @@
-# BigFatFish Android v2.1.2 真机测试报告
+# BigFatFish Android v2.1.3 真机测试报告
+
+## 2026-12-26 第39轮：Sony XQ-AT72 真机 v2.1.3 保存相册双路径实测
+
+- **最终被测包**：Android v2.1.3 / versionCode2010003，APK **310,464,198字节**，SHA-256 `B19BDE18AE73561C8BEE9ACB9764CA87415E5B923CFCE4E94057B9786DBA10DD`，builtAt `2026-12-26T01:22:14.1004943+08:00`；用户选节日22/表演23/玩耍28=73范围+14默认=87动作，root仅最终包。2026-12-26 01:22:56 `adb install -r`覆盖安装v2.1.2成功，versionName2.1.3/versionCode2010003/minSdk29/targetSdk34；冷启COLD421ms/pid11392，保留用户聊天、设置、模型。`round39-sony-start.png`宠物页正常，继续保留默认哈欠动作；启动/关键操作log无FATAL EXCEPTION/AndroidRuntime崩溃。
+- **授权已开启直接保存**：打开真实m-chat-room，用户之前PC生成的表情739,160字节PNG仍在；真实adb触摸长按850ms，`round39-sony-generated-menu.png`显示「复制文字、复读这条回复、保存相册、删除这条消息（红色）」。点保存相册无需弹窗，`round39-sony-saved-toast.png`实拍「已保存到相册」；`round39-sony-gallery-logcat.txt`：`BigFatFishGallery(11392): saved 大肥鱼表情_20261226_012328_701.png bytes=739160`。MediaStore实际记录 `_display_name=…701.png, relative_path=Pictures/BigFatFish/, mime_type=image/png, _size=739160`，与原PC PNG大小一致，消息未删除。
+- **未授权→系统授权→自动续存**：临时`pm revoke … READ_EXTERNAL_STORAGE`后原进程按Android机制退出，唤醒冷启新pid11878，权限granted=false；重开真实聊天长按同一消息，点保存相册，`round39-sony-gallery-permission-prompt.png`实拍Sony系统权限窗，文案“允许当前应用访问您设备上的照片、媒体内容和文件吗？大肥鱼需要使用存储设备权限，您是否同意？”按钮允许/拒绝；`round39-sony-permission-ui.xml`保存bounds。实际点「允许」后不重按保存，`round39-sony-gallery-permission-logcat.txt`记录新进程保存`大肥鱼表情_20261226_012515_621.png bytes=739160`；MediaStore新增第二条同路径同大小PNG，`dumpsys package`确认READ_EXTERNAL_STORAGE重新 granted=true。说明权限确认自动继续原保存任务有效。未另点拒绝；源码拒绝提示/失败清理由静态与JVM校验。
+- **通知修复验证边界**：最终APK已含DownloadCompleteReceiver/新渠道/无持久系统完成行/旧行安全清理，编译与解包核验通过；真机没有制造大模型重复下载/重启，不能把静态结果写成真机通知复现已实测。本轮真机主要完成相册功能的直接授权和弹窗确认两条路径。
+- **数据/环境披露**：测试向系统相册Pictures/BigFatFish新增两张真实生成表情副本（739,160字节×2，时间戳012328_701、012515_621），未删除；未发送新的聊天消息，未清空数据，未移除旧聊天或表情。测试结束保持最终v2.1.3安装、相册权限恢复granted并回Home熄屏、清理设备/sdcard临时截图、停止ADB与测试浏览器/静态服。图片解析复读清理是运行时代码/样例验证，不以修改用户真实历史消息来演示。
 
 ## 2026-12-20 第38轮：Sony XQ-AT72 真机 v2.1.2 “哈欠连天”默认动作实拍
 
