@@ -1,0 +1,22 @@
+【大肥鱼 PC v2.1.3 · 聊天弹窗扫描/图片版 PDF 解析修复】
+- 版本从 v2.1.2 默认顺延补丁版 v2.1.3（Windows 文件/产品版本 2.1.3.0）；PC 端独立构建发布。
+
+【问题与根因】
+- 聊天弹窗的“文档解析 / 图片解析（PDF）”对带文字层的 PDF 一直正常（最近打开的一份52页文字版PDF实测提取1650字成功）。失败的是无文字层的扫描/图片版 PDF：2026-12-26 00:37 日志两次 record `document study failed: ValueError: 没有提取到可读文字，可能是扫描件、加密文件或空文档`，来自 study.extract_document_for_summary 的 pypdf.extract_text() 返回空串；旧实现直接把它判为“不可读”，没有使用聊天窗口已有的视觉模型能力，因此用户看到解析失败。
+- 实际复现样例为一份15页漫画PDF（15.8MB），每页一张整页 JPEG（约1054×1600），pypdf 对每页提取0个文字字符，但页面图像完整。这类“扫描/图片版”PDF正是需要视觉模型的场景，不应按损坏/空文档处理。
+
+【修复内容】
+- app/study.py：新增 NoReadableTextError（继承 ValueError，明确区分“文件已打开但没有文字层”与坏文件/加密错误）；extract_document_for_summary 无文字时抛此具体异常。新增 extract_pdf_page_images：对无文字 PDF 按页序取每页最大嵌入图（避免误选logo/蒙版），转RGB、透明底铺浅色、最长边等比压到1200px、JPEG质量92，最多前 MAX_PDF_VISION_PAGES=8页，存到学习缓存的 study/pdf_pages/pages_*/page-01.jpg...；找不到页面图时给出更具体错误。新增 release_pdf_page_images 只允许清理该缓存下的临时页图目录；StudyMode 启动时清理上次遗留的 pages_* 临时目录。
+- app/app.py：_attach_document_path 捕获 PDF 的 NoReadableTextError 后调用页图回退，成功则 `chat.document_pages_attached(path, pages, "PDF 文档 · 扫描图片", token)`；日志区分 `document PDF visual pages ok` 与真正失败，并在失败时保存完整错误。request_document_summary 对 `text为空且带页图` 走新增 `_request_pdf_vision_summary`：复用当前引擎的 vision 模型（本地主模型mmproj/独立视觉模型/在线视觉模型同一能力判断），系统上下文沿用当前人设，用专门的中文扫描PDF提示词要求逐页阅读、提取/总结/剧情与人物，禁止编造；流式输出与历史记录沿用原文档总结/图片分析路径。无法使用视觉模型时返回可执行提示（加载主模型+mmproj或在线视觉模型、也可截图后用图片解析），模型错误原样反馈，不伪造成功；摘要成功/失败后都清理临时页图并恢复聊天状态。
+- app/webview_chat.py：文档附件支持 images 页图数组及 document_pages_attached；附件载荷新增 pages/visual 供UI/诊断；移除附件、换成其它文档/截图、陈旧 token 或已被替换的文档回调均释放页图，防止临时文件泄漏或旧结果覆盖新附件。文字PDF、Word/Excel/PPT、图片解析和截图解析原路径不变。
+- README解析菜单说明更新：扫描/图片版PDF前8页自动走当前视觉模型；页图仅暂存本机学习缓存并在解析结束/移除/换文件时清理；本地视觉模型在本机处理，在线视觉模型会收到所选页面图。保留用户手工添加的B站功能介绍链接和既有README内容，不恢复用户删去的旧版本摘要块。
+
+【验证】
+- 新增 round40 测试6/6通过：①52页文字版道德经PDF仍走原文本提取，成功1650字；②真实问题漫画PDF文字提取0字并抛NoReadableTextError，extract_pdf_page_images得8张JPEG（790×1200级，约0.78s）；③真实附件回退流水线：document状态 ready=true/error=''/text=''/images=8/kind扫描图片、载荷pages=8/visual=true；传instruction后调用视觉模型一次并得到摘要、历史写入、临时目录删除；④视觉模型不可用时给出可执行错误并清理；⑤视觉调用报错时不伪造摘要、返回真实错误并清理；⑥陈旧token结果不覆盖新附件且释放其页图。
+- 真实视觉模型：本机加载 Qwen3-VL-4B-Instruct-Q5_K_M + mmproj 专用服务，8张页图一次请求 HTTP200，prompt 7813 tokens、completion 256 tokens、18.9s（finish=stop），返回与漫画内容相关的中文总结/主要人物；再经实际 LLMService + 新 `_request_pdf_vision_summary` 端到端调用返回非空中文摘要（较短的缓存命中测试2.4s），错误为空、8页临时目录已删除。这验证了真实图像输入/多图上下文可行，而非只做mock。
+- 官方 build_release.ps1 -Version 2.1.3 成功（PyInstaller、WebView2宿主、全新路径便携冒烟PASS）；app全部py_compile通过；deploy通过；正式 BigFatFish.exe 2.1.3.0 已启动，运行正常。
+
+【产物与同步状态】
+- PC 绿色版：BigFatFish-2.1.3-Green.zip，418,443,462 字节（约399.1 MiB），SHA-256 eb2189080b7c679076565d58252b6ceae763628e3774b49daea9d5d67de514a4；内含 v2.1.3 BigFatFish.exe 8,033,192 字节，SHA-256 9057492b700ae6b9653fe384e995ad35b535367d7e5985a40d9e9cc76cae119e，文件/产品版本2.1.3.0。归档4074项（3714文件+360目录）全量 CRC 通过，结构/版本/用户README改动/扫描PDF文档与上一版动作迁移均核对通过，不含data/logs/.git/.cache/未跟踪运行时表情图。
+- 最终提交 bdca866，标签 v2.1.3；已正确重放到远端先前新增的用户README提交 ca834a0“增加功能介绍链接”之上（保留用户的B站链接原文/格式及手册改动），已部署到 E:\Program\PetProgram\BigFatFish_v2.0；正式 BigFatFish.exe 2.1.3.0。
+- 同步状态：本地构建验证完成后已按约定询问，用户选择“同步到 GitHub/Release”。最终提交bdca866与v2.1.3标签已推送（已重放到远端用户README提交ca834a0之上，无强推）；GitHub Release id 497533189，资产 BigFatFish-2.1.3-Green.zip（资产id 941722611）state=uploaded，GitHub计算digest sha256:eb2189080b7c679076565d58252b6ceae763628e3774b49daea9d5d67de514a4 与本地一致，已发布并设为最新。https://github.com/ny910713/BigFatFish/releases/tag/v2.1.3
