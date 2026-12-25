@@ -59,6 +59,8 @@ SUMMARY_DOC_EXTS = {
 LEGACY_OFFICE_EXTS = {".doc", ".xls", ".ppt"}
 MAX_SUMMARY_SOURCE_CHARS = DOCUMENT_MAX_CHARS
 MAX_PDF_PAGES = 8
+MAX_PDF_VISION_PAGES = MAX_PDF_PAGES
+MAX_PDF_VISION_SIDE = 1200
 MAX_DOCX_PARAGRAPHS = 1200
 MAX_XLSX_SHEETS = 2
 MAX_XLSX_ROWS = 80
@@ -67,6 +69,10 @@ MAX_OOXML_XML_BYTES = 16 * 1024 * 1024
 MAX_TEXT_BYTES = 1024 * 1024
 MAX_PDF_BYTES = 100 * 1024 * 1024
 MAX_XLSX_BYTES = 100 * 1024 * 1024
+
+
+class NoReadableTextError(ValueError):
+    """The file itself loaded, but it has no extractable text layer."""
 
 
 def _video_decoder_dirs() -> list[Path]:
@@ -177,6 +183,13 @@ class StudyMode:
                 old.unlink()
             except OSError:
                 pass
+        pages_root = self.dir / "pdf_pages"
+        if pages_root.is_dir():
+            for old in pages_root.glob("pages_*"):
+                try:
+                    shutil.rmtree(old, ignore_errors=True)
+                except OSError:
+                    pass
         self.state_path = self.dir / "state.json"
         self.knowledge_path = self.dir / "knowledge.json"
         self._state = self._load_json(self.state_path, {})
@@ -679,8 +692,94 @@ class StudyMode:
         text = re.sub(r"\n{3,}", "\n\n", text).strip()
         text = text[:MAX_SUMMARY_SOURCE_CHARS]
         if not text:
-            raise ValueError("没有提取到可读文字，可能是扫描件、加密文件或空文档。")
+            raise NoReadableTextError(
+                "没有提取到可读文字，可能是扫描件、加密文件或空文档。")
         return text, kind
+
+    def extract_pdf_page_images(self, path: str,
+                                max_pages: int = MAX_PDF_VISION_PAGES,
+                                max_side: int = MAX_PDF_VISION_SIDE) -> list[str]:
+        """Turn the first pages of an image-only PDF into vision-model inputs.
+
+        ``pypdf`` cannot rasterize arbitrary vector pages.  Scanned documents
+        and comic PDFs, however, normally store one full-page image per page.
+        Extract the largest embedded image per page, resize it for the local
+        vision context, and keep the temporary JPEGs under the study cache.
+        The returned paths are consumed by ``LLMService.vision_chat``.
+        """
+        p = Path(path)
+        if not p.is_file():
+            raise FileNotFoundError(path)
+        try:
+            from pypdf import PdfReader  # type: ignore
+            reader = PdfReader(str(p), strict=False)
+        except Exception as exc:
+            raise ValueError(f"PDF 文档读取失败：{exc}") from exc
+        root = self.dir / "pdf_pages"
+        root.mkdir(parents=True, exist_ok=True)
+        folder = Path(tempfile.mkdtemp(prefix="pages_", dir=str(root)))
+        saved: list[str] = []
+        try:
+            for page in reader.pages:
+                if len(saved) >= max(1, int(max_pages)):
+                    break
+                try:
+                    candidates = list(page.images)
+                except Exception:
+                    candidates = []
+                if not candidates:
+                    continue
+                # Most scanned pages are a single JPEG/PNG XObject.  Choosing
+                # the largest one avoids picking a logo or an alpha mask.
+                best = None
+                best_bytes = -1
+                for candidate in candidates:
+                    try:
+                        size = len(candidate.data)
+                    except Exception:
+                        continue
+                    if size > best_bytes:
+                        best, best_bytes = candidate, size
+                if best is None:
+                    continue
+                try:
+                    image = best.image
+                    image.load()
+                    if image.width < 120 or image.height < 160:
+                        continue
+                    if image.mode in ("RGBA", "LA") or "transparency" in image.info:
+                        rgba = image.convert("RGBA")
+                        background = Image.new("RGB", rgba.size, (250, 250, 250))
+                        background.paste(rgba, mask=rgba.getchannel("A"))
+                        image = background
+                    else:
+                        image = image.convert("RGB")
+                    image.thumbnail((int(max_side), int(max_side)), Image.LANCZOS)
+                    output = folder / f"page-{len(saved) + 1:02d}.jpg"
+                    image.save(output, "JPEG", quality=92, optimize=True)
+                    saved.append(str(output))
+                except Exception:
+                    continue
+            if not saved:
+                raise NoReadableTextError(
+                    "这个 PDF 没有可提取的文字层，也没有找到可解析的页面图片"
+                    "（可能是特殊或损坏的 PDF）。")
+            return saved
+        except Exception:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+
+    def release_pdf_page_images(self, paths) -> None:
+        """Delete the temporary page folder created for one visual PDF."""
+        try:
+            root = (self.dir / "pdf_pages").resolve()
+            parents = {Path(str(item)).resolve().parent for item in (paths or [])
+                       if str(item).strip()}
+            for parent in parents:
+                if parent.parent == root and parent.name.startswith("pages_"):
+                    shutil.rmtree(parent, ignore_errors=True)
+        except Exception:
+            pass
 
     @staticmethod
     def _legacy_office_script() -> str:

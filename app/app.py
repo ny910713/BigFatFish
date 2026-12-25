@@ -50,7 +50,7 @@ from .proactive import ProactiveChat
 from .renderer import BUBBLE_H, STATE_FRAMES, TOP_H, Renderer, W as PET_W
 from .sound import Sound
 from .tts import VoiceService
-from .study import StudyMode
+from .study import NoReadableTextError, StudyMode
 from .webview_ui import WebUIManager
 from .webview_settings import WebSettingsWindow
 from .webview_pet_menu import WebPetMenu
@@ -2116,6 +2116,11 @@ class PetApp:
         """Ask the current LLM engine to summarize an attached document."""
         instruction = (instruction or "").strip()[:MAX_INPUT_CHARS] or "请总结这份文档的核心内容、关键结论和重要信息。"
         text = str(document.get("text") or "").strip()
+        images = [str(item) for item in (document.get("images") or [])
+                  if str(item).strip()]
+        if not text and images:
+            self._request_pdf_vision_summary(instruction, document, images, chat)
+            return
         if not text:
             chat.document_summary_done("", "文档没有可读取的文字内容。")
             return
@@ -2186,6 +2191,97 @@ class PetApp:
             self.post(lambda: chat.document_summary_done("", str(err)))
 
         self.llm.chat([], prompt, context, on_delta, on_done, on_error)
+
+    def _request_pdf_vision_summary(self, instruction: str, document: dict,
+                                    images: list[str], chat: WebChatWindow) -> None:
+        """Summarize a scan-only PDF from extracted page images.
+
+        Text PDFs keep the cheap text pipeline.  Image-only PDFs have no text
+        layer for pypdf to return, so their pages are sent to the same vision
+        model used by the chat's screenshot/image analysis path instead of
+        reporting the file as unreadable.
+        """
+        state = {"finished": False}
+
+        def cleanup() -> None:
+            try:
+                self.study.release_pdf_page_images(images)
+            except Exception:
+                pass
+
+        def finish(reply: str = "", error: str | None = None) -> None:
+            if state["finished"]:
+                return
+            state["finished"] = True
+            cleanup()
+            if error is not None:
+                self._log("document vision error: " + str(error))
+                message = str(error or "").strip() or "扫描 PDF 解析失败。"
+                self.post(lambda: chat.document_summary_done("", message))
+                return
+            summary = str(reply or "").strip()
+
+            def apply() -> None:
+                if not summary:
+                    chat.document_summary_done("", "视觉模型没有返回解析内容。")
+                    return
+                try:
+                    self.history.append("pet", summary)
+                    self.history.save()
+                except Exception:
+                    self._log("pdf vision summary history error:\n"
+                              + traceback.format_exc())
+                chat.document_summary_done(summary)
+                self._chat_reaction_with_sticker()
+                self.sound.play("chat")
+                self.refresh_backend_status()
+
+            self.post(apply)
+
+        try:
+            if not self.llm.vision_available():
+                finish(error="这份 PDF 没有可提取的文字层（扫描/图片版），需要视觉模型才能解析。"
+                             "请加载支持视觉的本地模型（主模型 + mmproj），"
+                             "或切换到支持图片的在线模型；也可以把页面截图后用「图片解析」。")
+                return
+        except Exception as exc:  # noqa: BLE001
+            finish(error=f"检查视觉模型失败：{exc}")
+            return
+
+        context = self.brain.context()
+        persona = self.cfg.active_persona_data()
+        if persona:
+            context["persona_name"] = str(persona.get("name", ""))
+            context["persona_detail"] = str(persona.get("detail", ""))
+        else:
+            context["persona_name"] = "默认人设"
+            context["persona_detail"] = default_persona_text()
+        prompt = (
+            "【扫描 PDF 视觉解析任务】\n"
+            f"文件名：{document.get('name', '未命名文档')}\n"
+            f"用户要求：{instruction}\n\n"
+            f"这份 PDF 没有可提取的文字层。下面按页顺序附上前 {len(images)} 页的页面图像。\n"
+            "请像阅读原文一样逐页查看，再按用户要求直接输出中文结果：\n"
+            "1. 如果是文档、票据或书页，尽量准确提取标题、正文、表格、数字和关键结论；\n"
+            "2. 如果是漫画或图文页，说明画面内容、人物关系、关键动作和剧情进展；\n"
+            "3. 只依据图片中确实可见的内容，不猜测看不清的文字，不编造未提供的页面；\n"
+            "4. 如果只有部分页面无法完成完整总结，请明确说明看到的页数和范围。\n"
+            "不要使用 Markdown 代码块，不要询问用户问题。"
+        )
+
+        def on_delta(chunk: str) -> None:
+            self.post(lambda: chat.stream_update(chunk))
+
+        def on_done(reply: str) -> None:
+            finish(reply)
+
+        def on_error(err: str) -> None:
+            finish(error=str(err or "扫描 PDF 解析失败。"))
+
+        try:
+            self.llm.vision_chat(images, prompt, context, on_delta, on_done, on_error)
+        except Exception as exc:  # noqa: BLE001
+            finish(error=str(exc))
 
     def start_proactive_chat(self) -> None:
         """Ask the current model for one self-initiated opening line."""
@@ -2397,7 +2493,25 @@ class PetApp:
             try:
                 text, kind = self.study.extract_document_for_summary(path)
             except Exception as exc:  # noqa: BLE001
-                error = str(exc)
+                if (suffix == ".pdf"
+                        and isinstance(exc, NoReadableTextError)):
+                    try:
+                        pages = self.study.extract_pdf_page_images(path)
+                    except Exception as page_exc:  # noqa: BLE001
+                        self._log(
+                            "document PDF page extraction failed:\n"
+                            + traceback.format_exc())
+                        error = str(page_exc)
+                    else:
+                        self._log(
+                            f"document PDF visual pages ok: {Path(path).name} "
+                            f"pages={len(pages)} "
+                            f"in {time.monotonic() - started:.2f}s")
+                        finish(lambda p=pages: chat.document_pages_attached(
+                            path, p, "PDF 文档 · 扫描图片", token))
+                        return
+                else:
+                    error = str(exc)
                 self._log("document study failed:\n" + traceback.format_exc())
                 finish(lambda: chat.document_attach_failed(path, error, token))
                 return

@@ -9,7 +9,7 @@ from pathlib import Path
 APP_NAME = "大肥鱼"
 APP_TITLE = "大肥鱼 · 蓝发鱼娘"
 APP_ID = "BlueFishPet"
-APP_VERSION = "2.1.2"
+APP_VERSION = "2.1.3"
 DEVELOPER = "炒麵南瓜粥"
 
 FROZEN = bool(getattr(sys, "frozen", False))

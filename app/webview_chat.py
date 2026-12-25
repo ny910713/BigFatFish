@@ -161,6 +161,7 @@ class WebChatWindow:
         elif typ == "chat-voice-toggle":
             self._toggle_voice(str(payload.get("value") or ""))
         elif typ == "chat-attachment-remove":
+            self._release_document_pages()
             self._document = None
             self._screenshot = None
             self._send_attachment()
@@ -753,7 +754,9 @@ class WebChatWindow:
                     "name": str(doc.get("name") or ""),
                     "label": str(doc.get("label") or "文档"),
                     "ready": bool(doc.get("ready")),
-                    "error": str(doc.get("error") or "")}
+                    "error": str(doc.get("error") or ""),
+                    "pages": len(doc.get("images") or []),
+                    "visual": bool(doc.get("images"))}
         if self._screenshot is not None:
             shot = self._screenshot
             return {"kind": "image",
@@ -770,11 +773,12 @@ class WebChatWindow:
                         label: str = "文档") -> None:
         if self._busy:
             return
+        self._release_document_pages()
         self._screenshot = None
         self._document = {
             "path": path, "name": Path(path).name, "label": label,
             "kind": "", "text": "", "ready": False, "error": "",
-            "token": token,
+            "token": token, "images": [],
         }
         self._send_attachment()
 
@@ -787,6 +791,39 @@ class WebChatWindow:
             return
         doc.update({"text": text, "kind": kind, "ready": True, "error": ""})
         self._send_attachment()
+
+    def document_pages_attached(self, path: str, pages, kind: str,
+                                token: str = "") -> None:
+        """A scan-only PDF: attach rendered page images for vision analysis."""
+        doc = self._document
+        if not doc or doc.get("path") != path:
+            try:
+                self.app.study.release_pdf_page_images(pages)
+            except Exception:
+                pass
+            return
+        if token and doc.get("token") and token != doc.get("token"):
+            try:
+                self.app.study.release_pdf_page_images(pages)
+            except Exception:
+                pass
+            return
+        doc.update({"text": "", "images": [str(item) for item in pages or []],
+                    "kind": kind, "ready": True, "error": ""})
+        self._send_attachment()
+
+    def _release_document_pages(self, doc=None) -> None:
+        item = self._document if doc is None else doc
+        if not isinstance(item, dict):
+            return
+        pages = item.get("images") or []
+        if not pages:
+            return
+        try:
+            self.app.study.release_pdf_page_images(pages)
+        except Exception:
+            pass
+        item["images"] = []
 
     def document_attach_failed(self, path: str, error: str,
                                token: str = "") -> None:
@@ -802,6 +839,7 @@ class WebChatWindow:
     def attach_screenshot(self, path: str, label: str = "截图") -> None:
         if self._busy:
             return
+        self._release_document_pages()
         self._document = None
         self._screenshot = {"path": path, "name": Path(path).name,
                             "label": label}
