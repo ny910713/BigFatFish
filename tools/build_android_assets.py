@@ -32,6 +32,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from audit_android_copy import MODEL_DOWNLOAD_INTRO, audit_directory
+
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "design" / "UI"
 WEB_SRC = ROOT / "android" / "app" / "src" / "main" / "web"
@@ -235,12 +237,22 @@ def transform_page(html: str, version: str, page: str) -> str:
         html = html.replace("设置 → 人设模型", "设置 → 模型服务 → 关联手机")
 
     elif page == "m-model-download.html":
-        html = replace_checked(
+        # Replace the entire introductory paragraph from one canonical value.
+        # The old prefix-to-prefix+sentence replacement was not idempotent:
+        # once design already contained the completed sentence it matched that
+        # prefix again and shipped 4 copies (v2.1.3 screenshot round40).
+        intro_open = '<p class="dl-sub">'
+        if html.count(intro_open) != 1:
+            raise SystemExit(f"download intro paragraph missing/ambiguous in {page}: {html.count(intro_open)}")
+        html, replaced = re.subn(
+            r'<p class="dl-sub">.*?</p>',
+            lambda _match: intro_open + MODEL_DOWNLOAD_INTRO + '</p>',
             html,
-            '手机端只列适合本地运行的轻量模型（文案 4 个 / 视觉 2 个），更大的模型请在 PC 端下载。',
-            '手机端只列适合本地运行的轻量模型（文案 4 个 / 视觉 2 个），更大的模型请在 PC 端下载。安卓本地聊天使用文案模型，拍照、图片和图文分析使用视觉主模型与 mmproj。',
-            page,
+            count=1,
+            flags=re.S,
         )
+        if replaced != 1 or html.count(MODEL_DOWNLOAD_INTRO) != 1:
+            raise SystemExit(f"download intro copy must occur exactly once in {page}: {html.count(MODEL_DOWNLOAD_INTRO)}")
 
     elif page == "m-pet.html":
         # The action-range chips are generated from the packaged manifest by
@@ -389,6 +401,13 @@ def main() -> int:
         print("all local HTML links resolve")
 
     write_icons()
+    checked, failures = audit_directory(WWW)
+    if failures:
+        print(f"Android copy audit FAILED: {len(failures)} defect(s) in generated WebView assets", file=sys.stderr)
+        for failure in failures:
+            print("  - " + failure, file=sys.stderr)
+        return 1
+    print(f"Android copy audit PASS: {checked} visible text/attribute/JS-string units, 0 repeated-copy defects")
     print("version", version, "| pages", len(MANAGED) + len(GAMES))
     return 0
 

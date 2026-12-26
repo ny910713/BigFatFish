@@ -1,0 +1,31 @@
+﻿【大肥鱼 Android v2.1.4 · 下载文案去重、模型下载真机实测修复、全页文案审计与解析去重扩展】
+
+- 补丁版 v2.1.4（versionCode 2010004），2026-12-26。用户重新多选：吃喝21、节日22、表演23、玩耍28，共94个范围动作+14始终保留的默认动作=108个动作（不含原地、余额、其他）。仅移动端修改；本轮修复v2.1.3引入的下载异常，并对文案重复做全程序审计和持久门禁。
+
+【1. 下载模型页顶部文案重复：根因与修复】
+- v2.1.3真机截图红框：`手机端只列…请PC端下载。`之后`安卓本地聊天使用文案模型，拍照、图片和图文分析使用视觉主模型与 mmproj。`重复3次（总出现4次）。源码`design/UI/m-model-download.html`的`.dl-sub`段落本身有3份；`tools/build_android_assets.py`的`m-model-download.html`分支用`replace_checked(oldPrefix, oldPrefix+完整句子)`做全局子串替换，每遇到一次旧前缀就再加一句，最终生成assets/www为4份。根因是局部前缀追加不幂等，和上一轮已修复的m-chat说明段同类。
+- 修复：设计稿`.dl-sub`规范为唯一正确文案（开头一条+“安卓本地聊天使用文案模型，拍照、图片和图文分析使用视觉主模型与 mmproj。”仅1次）。builder改为对唯一的`<p class="dl-sub">…</p>`整元素`re.subn`替换为模块级`MODEL_DOWNLOAD_INTRO`规范值；缺失或不唯一即报错退出，不再使用会重复命中的前缀追加。连续两次构建生成页SHA-256完全相同（E70C…），实际渲染412px浏览器段落350×86.75px、无溢出，正文出现次数1；Sony最终v2.1.4实拍下载页介绍只显示1次，原失败行变成可下载状态（修复后首次实际下载见下）。
+- 这是v2.1.3静态文案缺陷，不是模型输出；修复在源稿及最终APK同时验证。
+
+【2. 模型下载失败：Invalid value for visibility: 2】
+- 根因：第39轮为消除系统完成通知重启复活，将`DownloadManager.Request.setNotificationVisibility`设为`VISIBILITY_HIDDEN`(2)并只做了源码/DEX检查未实际重下模型。Sony Android12的DownloadProvider不接受该值，`downloadManager.enqueue(request)`抛IllegalArgumentException，Runtime显示“下载失败／无法开始下载：Invalid value for visibility: 2”，未创建有效下载，用户无法下载Qwen3-0.6B。这是上轮修改引入的真实回归，已向用户说明并修复。
+- 修复：改回DownloadProvider支持的`VISIBILITY_VISIBLE`(0)。该模式只在下下载运行期间由系统显示进度通知，完成时系统自动移走进度通知；**不使用**`VISIBILITY_HIDDEN`(2)，也**不再使用**`VISIBILITY_VISIBLE_NOTIFY_COMPLETED`(1)或`VISIBLE_NOTIFY_ONLY_COMPLETION`(3)这类会被Provider持久重放的完成通知标志。应用自己的DownloadCompleteReceiver仍只对成功完成的本应用模型发一次普通、可关闭、非ongoing的`bf_model_downloads`通知，标题「大肥鱼 · 模型名」、正文「下载完成。」，不常驻、不设置boot重发。旧完成行仍按原安全清理逻辑处理（短暂改名保护权重→remove旧行→恢复原名）。下载入口的POST_NOTIFICATIONS流程、下载失败提示及进度UI沿用原有机制，开始下载异常仍会直观显示原因。
+- **真机下载实测发现并修复第二个问题**：第一次修正visibility的候选APK（SHA-256 `044FD8FB…`，已归档Cache/round40-rejected-before-receiver-fix.apk，不是最终包）实际成功下载Qwen3-0.6B，但完成后通知栏没有应用自有完成通知。r39 Receiver在清单exported=false，DOWNLOAD_COMPLETE来自独立UID的com.android.providers.downloads，不是应用自己，因此没收到广播。最终修复：清单`DownloadCompleteReceiver`设为exported=true，并加`android:permission="android.permission.SEND_DOWNLOAD_COMPLETED_INTENTS"`，只允许持有系统签名发送权限的Provider投递，防第三方伪造；Receiver内部仍只接受DOWNLOAD_COMPLETE、校验查询状态SUCCESSFUL且标题前缀「大肥鱼 · 」。成功notify后记录`BigFatFishDownload: posted completion notice for download <id>`。最终APK的aapt2清单确认exported=true、SEND_DOWNLOAD_COMPLETED_INTENTS、action DOWNLOAD_COMPLETE并存；Receiver仍无BOOT路径。
+- **最终包实际下载验收（Sony XQ-AT72）**：最终签名APK `D4CD4C83…`安装成功（versionCode2010004）。通过真实UI进入聊天→下载模型，在修复后的页面看到`Qwen3-0.6B Q4_K_M`为未下载/可选，实际勾选并点开始。系统logcat：`12-26 20:25:11.654 D/DownloadManager(6355): [65] Starting`；下载中实拍进度（如0%→实际运行）无“Invalid value for visibility”；`12-26 20:25:36.803 D/DownloadManager(6355): [65] Finished with status SUCCESS`；`20:25:36.841 D/BigFatFishDownload(13195): posted completion notice for download 65`。实际文件 `/storage/emulated/0/Android/data/com.bigfatfish.mobile/files/Download/models/Qwen3-0.6B-Q4_K_M.gguf`大小**396,705,472字节**（与catalog一致），UI实拍绿色对勾「已下载」。logcat全文`Invalid value for visibility`0次、FATAL EXCEPTION/AndroidRuntime异常0次。最终设备上保留这份新下载的Qwen3-0.6B模型文件；它是本轮为验收真实下载新增的数据（此前设备无此文件），未删除。测试中先前候选包下载的同文件通过应用自身“删除模型→确定”清掉后再用最终包重下，因此最终只保留一份新模型。
+- **通知真实显示/重启**：最终包下载成功后系统通知切换页实拍（round40-sony-completion-notification-shade.png）显示彩色下载图标、标题「大肥鱼 · Qwen3-0.6B Q4_K_M」、正文「下载完成。」；dumpsys notification证实通知属于com.bigfatfish.mobile、channel bf_model_downloads、android.title/android.text与截图一致、无ongoing=true。随后实际重启Sony，等待sys.boot_completed=1，再取dumpsys notification：该标题、正文计数均0，自启动进程未运行也无应用自通知，证明自有完成通知不会像旧DownloadManager持久通知一样在重启后复活（未声称真机手动划掉后再次重启的独立测试）。
+- 这种下载修复不是仅靠mock：捕获并验证了真实DownloadManager成功日志、实际落盘完整大小、UI已下载、自有通知post及重启清除。
+
+【3. 全移动端文案重复审计（页面/运行文案）】
+- 新增自包含Python审计工具`tools/audit_android_copy.py`，无第三方依赖。它用HTMLParser取真实可见文本节点及placeholder/aria-label/title；同时扫描外部JS和页内脚本的中文用户可见字符串。检测同一文案单元内相邻重复句、重复分句（逗号/顿号/分号等）、无标点整串周期，并忽略仅空白排版差异；短标签如多个“保存”按钮不误报。还精确定义`MODEL_DOWNLOAD_INTRO`，要求下载页说明严格等于唯一规范正文。
+- 审计基线（修复前实际产品资源）：22个手机HTML页面共749个可见文本节点，只有m-model-download.html命中1处重复（builder产出4份）；全部JS中文字符串扫描0处相邻重复。修复后自动门禁统计890个可见文本/属性/JS用户可见字符串单元，0缺陷。另用Chromium真实加载全部16个managed手机页面，逐页逐文本节点检查（共365个实际可见文本节点），同一运行去重规范不变，0异常；浏览器412px实拍确认下载页唯一文案和布局。所有22静态页已扫，包括未注入主运行时的游戏页。
+- **持久门禁**：`build_android_assets.py`每次生成assets/www后必须执行`audit_directory(WWW)`，发现任何重复返回1并停止，不生成“成功”版本号；`android_packager.py`的`verify_built_apk`对实际APK内assets/www再次`audit_apk_archive(archive)`，即使换构建路径或旧资源混入也会报“APK 文案重复审计失败”并失败。最终v2.1.4构建日志和最终APK解包审计均PASS。历史负例验证：拿真实v2.1.3旧APK运行该工具退出1并报告2项（4次句循环+非唯一规范）；自测4类（正常、下载句循环、视觉句循环、逗号分句循环）通过；独立Python门禁9项通过，包括人为注入重复HTML/JS字符串被拒及CLI非零退出。以后每次打包页面文案重复会被程序自动拦住。
+
+【4. 解析功能生成文案重复：扩展统一处理与回归】
+- 第39轮视觉解析规范化保留并增强：新`visionUnitKey`比较时忽略句末/分句标点差异（如循环最后一份逗号换句号、问号换句号），避免末份因标点变化漏网；仍保留原文结尾真实标点。正常文字和短感叹不变。
+- 第39轮`normalizeVisionReplyText`只用于视觉在线/关联PC/手机本地分支；本轮审计发现文件/文档文本分析的模型路径`generateTextAnalysisReply` online/link/local直接返回模型输出，未经过规范化。现在三路全部调用`normalizeGeneratedReplyText`（同一实现别名，暴露`window.__bfNormalizeGeneratedReplyText`），因此图片视觉、PDF/文档/文本文件解析等所有模型解析输出都统一去复读；离线直接预览用户原始文件的路径不经改写，避免误删用户文档内容。
+- 新增分句级周期：即使模型用逗号/顿号一路串联复读、没有逐句句号，也会识别连续重复的整分句周期并保留第一组，同时还原结尾真实标点。保留至少12个有效非空字符的周期保护阈值和短自然重复不误删规则。普通逗号并列、正常说明逐字不变。回归：round39原28项（含8组视觉样例）全部通过；round40专项19项中新增6组normalizer样例（逗号单分句多遍、两分句循环、句末标点变体、文档解析三事循环、正常逗号并列不变、短感叹保留）全部通过。未声称改变模型层生成概率，保证移动端解析结果统一呈现不重复。
+- 新增 round40 专项 **19项全过**（含10项文案/下载/门禁源码与真实APK静态契约、8组normalizer与真实页面；另加载16个managed页面逐节点审计）；round39 **28项全过**；独立Python文案门禁 **9项全过**；官方packager selftest **11项全过**。最终移动端全量回归 **67个脚本／1654项检查／0失败**（首轮round33带版本号快照仍为旧的预期项，保存日志、刷新快照为最终生产bridge后单独重跑163项全过，非产品失败）；packager selftest11项全过。
+
+【5. 最终产物与环境】
+- 最终APK：`BigFatFish_Android_v2.1.4.apk` **339,690,712字节（约323.96 MiB）**，SHA-256 `D4CD4C83A1F5BED80476135B803A217726616B75E590AC6F28AB8C0BBE41B746`，builtAt `2026-12-26T20:24:01.9999411+08:00`，versionName2.1.4/versionCode2010004，minSdk29/targetSdk34，仅arm64-v8a。较v2.1.3（三范围87动作）310,464,198字节增29,226,514字节（+9.41%），体积主要因本轮用户新选“吃喝”21动作，三范围外再增该范围。root仅最终包，首次候选归档Cache非交付。
+- 仅Android变更，未改PC。最终设备保留v2.1.4安装，新增Qwen3-0.6B文件作为真机下载验收；已清理sdcard临时截图/XML，回Home/熄屏，停ADB/Chrome/测试服务。用户在优化完成后明确选择同步 Android v2.1.4 到GitHub `大肥鱼2.0-安卓` 分支并发布独立 Release `android-v2.1.4`；仅移动端，不涉及PC同步。

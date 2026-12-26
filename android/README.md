@@ -1,4 +1,4 @@
-# 大肥鱼 Android v2.1.0
+# 大肥鱼 Android v2.1.4
 
 这是大肥鱼安卓端 v2.1.0 的自包含工程：Android 源码、构建工具、移动端设计源文件、
 图标、APK 与交付文档都放在本工程的上一级目录
@@ -12,7 +12,8 @@ PC 的模型服务、CosyVoice2、FunASR 等内容仍然只属于 PC 端。
 
 ## 当前状态
 
-- 版本：`2.1.0`（versionName 2.1.0，versionCode 2010000）。历史补丁依次为 v2.0.0 → v2.0.1 → v2.0.2 → v2.0.3 → v2.0.4 → v2.0.5 → v2.0.6 → v2.0.7 → v2.0.8，本轮按用户指定升至次版本 v2.1.0（PC 端版本独立维护，语音流式协议配套PC v2.1.0）。
+- 版本：`2.1.4`（versionName 2.1.4，versionCode 2010004）。完整历史见 `VERSION.json`；PC 端版本独立维护。本轮修复 v2.1.3 的下载页文案重复与 DownloadManager visibility 回归，详见主目录 README、TEST_REPORT 与发布说明。
+- **每次打包的强制检查**：`tools/build_android_assets.py` 生成页面后运行 `audit_android_copy.py`，任何可见文案/属性/JS用户文案重复会失败；`android_packager.py` 再审计最终APK字节，不能以旧产物或跳过步骤发布。模型下载仍须用最终APK在真机实际触发成功（至少验证系统日志 `Finished with status SUCCESS`、文件字节数、UI已下载；通知渠道应看到应用自有「下载完成。」）。v2.1.4实测：DownloadManager仅可用 `VISIBILITY_VISIBLE` 运行进度模式，禁用 `VISIBILITY_HIDDEN`(2)及持久完成模式；完成广播需系统发送权限且不能以 non-exported 接收。
 - 包名：`com.bigfatfish.mobile`。
 - 最低 Android：10（API 29）；targetSdk 34。
 - 页面：宠物、聊天（在线/离线/本地/关联）、设置、提醒、语音、人设、主动搭话、记忆、

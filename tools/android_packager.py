@@ -42,6 +42,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
 
+from audit_android_copy import audit_apk_archive
+
 ROOT = Path(__file__).resolve().parents[1]
 ANDROID_DIR = ROOT / "android"
 APP_ASSETS_DIR = ANDROID_DIR / "app" / "src" / "main" / "assets"
@@ -553,6 +555,17 @@ def verify_built_apk(apk_path: Path, plan: PackagePlan, version_name: str) -> st
                 raise PackagingError("APK 内动作文件不一致：缺少=%s 多余=%s" % (missing[:6], extra[:6]))
             if set(embedded.get("ranges", {})) != set(plan.selected_ranges):
                 raise PackagingError("APK 内动作范围与选择不一致")
+            # Mandatory copy gate: build_android_assets checks generated www,
+            # then this second check runs on the bytes actually inside the APK
+            # so a stale/injected duplicate cannot ship even if a caller used
+            # an alternate build path.
+            checked_copy, copy_failures = audit_apk_archive(archive)
+            if copy_failures:
+                preview = "；".join(copy_failures[:3])
+                raise PackagingError(
+                    "APK 文案重复审计失败（%d 项，检查 %d 单元）：%s"
+                    % (len(copy_failures), checked_copy, preview)
+                )
     except PackagingError:
         raise
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:

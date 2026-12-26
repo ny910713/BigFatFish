@@ -2205,7 +2205,7 @@
     });
   }
   function updateVersions() {
-    var version = APP.version || '2.1.3';
+    var version = APP.version || '2.1.4';
     qsa('.ver').forEach(function (el) {
       el.textContent = el.textContent.indexOf('移动端') !== -1
         ? 'v' + version + ' · 移动端' : 'v' + version;
@@ -6013,7 +6013,7 @@
       name: APP.deviceName || 'Android 手机',
       platform: 'Android',
       platformVersion: APP.platformVersion || '',
-      appVersion: APP.version || '2.1.3'
+      appVersion: APP.version || '2.1.4'
     };
   }
   async function getPairInfo(baseUrl, code, token) {

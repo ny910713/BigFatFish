@@ -683,11 +683,16 @@ public final class LocalModelManager {
                     request.addRequestHeader("User-Agent", "BigFatFishAndroid/2.0");
                     request.setAllowedOverMetered(true);
                     request.setAllowedOverRoaming(false);
-                    // DownloadManager's own completed rows can be re-notified
-                    // by the provider after reboot even after dismissal.
-                    // Keep the transfer silent and post one app-owned notice
-                    // from DownloadCompleteReceiver instead.
-                    request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN);
+                    // VISIBILITY_VISIBLE (0) is valid on Android's
+                    // DownloadProvider: it shows only while running and the
+                    // provider removes that progress notice on completion.
+                    // HIDDEN (2) is NOT accepted by the provider on API 29-34
+                    // ("Invalid value for visibility: 2", Sony v2.1.3).
+                    // NEVER restore VISIBLE_NOTIFY_COMPLETED (persistent
+                    // rows replay after reboot) or HIDDEN (failed enqueue).
+                    // DownloadCompleteReceiver posts our own one-shot,
+                    // dismissible completion notice instead.
+                    request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
                     request.setDestinationInExternalFilesDir(
                             context, Environment.DIRECTORY_DOWNLOADS, "models/" + file.name);
                     long queued = downloadManager.enqueue(request);

@@ -1,4 +1,12 @@
-# BigFatFish Android v2.1.3 真机测试报告
+# BigFatFish Android v2.1.4 真机测试报告
+
+## 2026-12-26 第40轮：Sony XQ-AT72 真机 v2.1.4 模型真实下载、完成通知与文案唯一性实测
+
+- **最终包**：v2.1.4/2010004，339,690,712字节，SHA-256 `D4CD4C83A1F5BED80476135B803A217726616B75E590AC6F28AB8C0BBE41B746`，builtAt2026-12-26T20:24:01.9999411+08:00；选吃喝21/节日22/表演23/玩耍28=94范围+14默认=108动作。冷装前设备已有3个模型（Qwen2.5-1.5B Q4、Qwen3-VL-2B主+mmproj），无Qwen3-0.6B；WiFi已连接、storage可用184G、Android12/XQ-AT72。`adb install -r`最终保留用户数据。首个只改visibility候选hash044…的下载成功但通知未post，被淘汰归档；最终D4CD…重装复测通过。
+- **文案实拍**：adb允许页面白名单不含m-model-download，真实从m-chat UI滚到本地模式点“下载模型”，最终截图`round40-sony-model-download-fixed.png`顶部段落在真机只显示一次。也实拍m-chat说明段正常；未修改用户任何历史消息。 
+- **最终包真实下载**：实际触摸勾选Qwen3-0.6B Q4_K_M并点“开始下载”。截图`round40-sony-final-download-running.png`真实进度0%（无失败）；系统logcat`DownloadManager(6355): [65] Starting 20:25:11.654`，`[65] Finished with status SUCCESS 20:25:36.803`（约25.15s）。实际`ls -l /sdcard/Android/data/com.bigfatfish.mobile/files/Download/models/Qwen3-0.6B-Q4_K_M.gguf` → **396,705,472字节**，catalog一致。最终UI实拍`round40-sony-final-download-success.png`绿色勾/「已下载」。全logcat无Invalid value for visibility、无FATAL/AndroidRuntime。先前候选包也出现DownloadManager SUCCESS和文件完整；其接收器失败促成最终exported/权限修复，不是最终包失败。
+- **完成通知及重启**：`BigFatFishDownload(13195): posted completion notice for download 65`20:25:36.841，随后真实通知栏截图`round40-sony-completion-notification-shade.png`显示「大肥鱼 · Qwen3-0.6B Q4_K_M」「下载完成。」彩色下载图标；dumpsys最终title/body各1、appInfo com.bigfatfish.mobile、channel bf_model_downloads、非ongoing。真实重启后dump标题/正文均0，因重启未启动app进程、无boot重发，确认无旧式完成通知复活。未把尝试滑动后的dump拿来谎称手动清除成功；该通知是普通DEFAULT不是ongoing service。
+- **数据披露**：设备最终保留本轮通过真实下载验收的Qwen3-0.6B Q4_K_M 396,705,472字节文件（起始无此文件），未恢复成未下载；这是验收新增用户设备数据，如实告知。先前候选测试生成的同文件由应用UI删除后最终重新下载，最终只有一份。未自动增删其他模型、未清用户聊天/相册。测试结束清理sdcard临时截图/XML，回Home熄屏，停止ADB/Chrome/测试服务。此前r39两张相册副本属于既有真机验证记录，本轮未再写相册。
 
 ## 2026-12-26 第39轮：Sony XQ-AT72 真机 v2.1.3 保存相册双路径实测
 

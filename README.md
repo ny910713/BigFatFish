@@ -1,18 +1,18 @@
-# 大肥鱼 Android v2.1.3
+# 大肥鱼 Android v2.1.4
 
 `BigFatFish_Android_v2.0/` 是安卓端的自包含程序目录：Android 源码、构建工具、移动端
 设计源文件、图标、APK、许可与说明都在这里。之前放在大肥鱼主仓库里的 `android/` 工程和
 Android 构建脚本也已经搬入本目录。以后在本目录执行构建脚本，成功生成的 APK 会自动放到
 本目录根下（与当前这份 APK 同一个位置）。
 
-- APK：`BigFatFish_Android_v2.1.3.apk`
-- SHA-256：`B19BDE18AE73561C8BEE9ACB9764CA87415E5B923CFCE4E94057B9786DBA10DD`
-- 大小：**310,464,198 字节**（约296.08 MiB；**按用户本轮重新选择的「节日、表演、玩耍」3类=22+23+28=73范围动作+14默认动作，共87个动作**，不含吃喝/原地/余额/其他；较上版v2.1.2四范围108动作339,686,616字节减少29,222,418字节/-8.60%，因本轮未选吃喝21动作；功能增加完成通知管理、相册保存与解析文案归一化。仍仅arm64-v8a、英文MeloTTS int8）
-- 版本：v2.1.3（versionCode 2010003；2026-12-26 第39轮下载通知、生成表情包保存相册、图片解析文案去复读补丁，保留2.1.0–2.1.2历史）
+- APK：`BigFatFish_Android_v2.1.4.apk`
+- SHA-256：`D4CD4C83A1F5BED80476135B803A217726616B75E590AC6F28AB8C0BBE41B746`
+- 大小：**339,690,712 字节**（约323.95 MiB；按用户本轮重新选择的「吃喝、节日、表演、玩耍」4类=21+22+23+28=94范围动作+14基础默认动作，共108个动作，不含原地/余额/其他；较上版v2.1.3三范围87动作310,464,198字节增加29,226,514字节/+9.41%，主要来自本轮新选吃喝21个动作。仅arm64-v8a、英文MeloTTS int8）
+- 版本：v2.1.4（versionCode 2010004；2026-12-26 第40轮修复下载页文案重复、DownloadManager visibility下载失败及解析文案去重扩展；保留2.1.0–2.1.3历史，v2.1.3下载回归在历史note中明确标注）
+- 本轮验证（2026-12-26 第40轮，v2.1.4）：①下载页`.dl-sub`规范唯一，设计源稿/生成页均1次；种子漏洞是`replace_checked`局部前缀追加不幂等，现整段锚定规范值、连续两次构建文件hash一致，真机实拍唯一文案。②v2.1.3的`VISIBILITY_HIDDEN`(2)被Sony DownloadProvider拒绝（Invalid value for visibility:2）；现用`VISIBILITY_VISIBLE`(0)仅运行中进度，绝不再用持久完成通知flag。实际测试首候选hash044…发现exported=false收不到Provider完成广播，最终清单exported=true+签名级`SEND_DOWNLOAD_COMPLETED_INTENTS`权限仅系统发送；最终hashD4CD…覆盖安装后真实UI下载Qwen3-0.6B，系统[65] Starting20:25:11.654→Finished SUCCESS20:25:36.803，BigFatFishDownload posted completion20:25:36.841，文件396,705,472字节完整，UI「已下载」，系统通知实拍「大肥鱼 · Qwen3-0.6B Q4_K_M」「下载完成。」且非ongoing；真机重启后该通知title/body计数0不复活。保留Qwen3-0.6B作为本轮验收下载产物（原设备无此文件）。③`tools/audit_android_copy.py`全页复制检查：修复前22页749可见节点仅下载页命中，修复后890个可见文本/属性/中文JS字符串单元0缺陷；Chromium真实加载16 managed页共365可见文本节点0异常。builder每次资产生成后审计并失败退出，packager对最终APK内www再次审计；真实旧v2.1.3 APK会被拒（2缺陷），正向/注入负例Python门禁9项、内建自测通过。④解析去重保留所有视觉路径并扩展到online/link/local文本文件分析模型输出，新增逗号分句循环及句末标点变体处理，普通文档原样预览不误改。专项round40 19项+round39 28项全过；全量回归见TEST_REPORT.md；round40 19项、round39 28项、Python门禁9项、packager selftest11项均全过。⑤仅Android变更，未改PC；本轮动作由用户重新选择4类。用户已在优化完成后明确选择将最终v2.1.4同步到GitHub `大肥鱼2.0-安卓` 分支及独立Release `android-v2.1.4`，未获选择前不上传。
 - 包名：`com.bigfatfish.mobile`
 - 最低 Android：10（API 29）；targetSdk 34
 - 签名：本地发布密钥 `android/keystore/bigfatfish-release.p12`，v3 APK 签名
-- 本轮验证边界（2026-12-26 第39轮，v2.1.3）：①模型下载不再用DownloadManager持久完成通知：传输VISIBILITY_HIDDEN，仅DOWNLOAD_COMPLETE成功且本应用标题前缀由DownloadCompleteReceiver发自有普通可关闭通知（渠道bf_model_downloads，DEFAULT、同模型固定ID、autoCancel/onlyAlertOnce、不常驻、无开机重发）；启动/BootReceiver清理旧已完成持久行，对模型文件短暂改名保护→remove旧记录→恢复，不删权重。最终APK编译/DEX/manifest核验；未在真机重下大模型重启实测，不虚称。②关联PC生成图片（表情包）长按菜单新增保存相册，位于红色删除前，删除/复制/复读及行为不变；JS桥→WebBridge→MainActivity检查相册权限，已授权直接保存，未授权系统请求并在允许后继续同一任务，拒绝/失败有提示；GallerySaver写MediaStore Pictures/BigFatFish PNG/JPEG/WebP/GIF带IS_PENDING、无需WRITE权限。Sony v2.1.3真机实测：原已授权时点击直接Toast已保存到相册且MediaStore新增739160字节PNG；撤销READ_EXTERNAL_STORAGE后重新点击真实弹出系统相册权限窗，点允许后原任务完成并新增第二条同字节记录，随后权限恢复granted。测试共保存两张表情副本到用户相册，未删除。③图片解析重复是视觉模型重复生成、客户端并非重复渲染；normalizeVisionReplyText统一用于在线/关联PC/本地视觉，先清think，再按换行句段/标点句子收起A,B,C,D循环与截断半周期，最后处理无标点整段重复；周期有效文本≥12字，自然短感叹和普通说明不变。实际运行时8种样例（含截图同型4句循环5遍）全过；④验证：新增round39专项28项全过、生产GallerySaver data URL解码JVM10项全过；最终移动端全量回归 **66个脚本、1635项检查、0失败**（新增round39 28项含版本/说明；其余存量全部通过）。首轮test-features的proactive试运行命中用例因运行时刻01:25落在产品正常安静时段01:00–08:00而被跳过；仅将该命中用例的测试上下文Date固定到本地中午，在完成其余产品验证后单独重跑test-features **50项全过**并替换最终日志，原始失败日志保存为`round39-initial-time-dependent-features.log`。不修改产品安静时段/不降低断言。逐脚本见`Cache/bf-tests/round39-final-regression-summary.txt`与`round39-final-regression-logs/`。。最终APK解包签名/对齐/版本2010003/87动作/manifest receiver/DEX新桥与归一化确认。⑤动作由用户本轮重新选择3类；用户在优化完成后已明确选择将最终v2.1.3同步到GitHub `大肥鱼2.0-安卓` 分支及独立Android Release `android-v2.1.3`，上传范围仅移动端；本轮不涉及PC同步。
 - 移动端功能介绍：https://www.bilibili.com/video/BV1jjUjzjET4/?spm_id_from=333.788.videopod.episodes&vd_source=9af4cb40b63681c7d67275d45c28eee5&p=2
 
 - 原生库：

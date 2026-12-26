@@ -1,10 +1,10 @@
 {
   "product": "大肥鱼 Android",
-  "versionName": "2.1.3",
+  "versionName": "2.1.4",
   "major": 2,
   "minor": 1,
-  "patch": 3,
-  "versionCode": 2010003,
+  "patch": 4,
+  "versionCode": 2010004,
   "versionCodeRule": "major * 1000000 + minor * 10000 + patch",
   "patchBumpRequiresConfirmation": true,
   "recordedMinors": [
@@ -83,7 +83,12 @@
     {
       "versionName": "2.1.3",
       "at": "2026-12-26",
-      "note": "第39轮移动端优化：模型下载完成通知改为静默DownloadManager传输+自有可关闭通知并清理旧持久记录，修复重启重复；关联生成表情包长按保存相册、已授权直存/未授权请求后继续及提示；图片解析输出周期重复归一化。"
+      "note": "第39轮移动端优化（v2.1.3）：新增关联生成表情包长按保存相册、图片解析输出周期去重和下载完成通知管理；但DownloadManager错误使用不被系统接受的VISIBILITY_HIDDEN，导致下载无法开始，下载页介绍也出现重复，已由v2.1.4修复。"
+    },
+    {
+      "versionName": "2.1.4",
+      "at": "2026-12-26",
+      "note": "第40轮移动端修复：下载页介绍文案由3+1重复修为唯一；DownloadManager改用VISIBILITY_VISIBLE使真实模型下载成功，修正DownloadCompleteReceiver导出与系统发送权限，自有完成通知实测显示且重启不复活；全页文案审计与打包门禁、解析文案去重扩展到文本/分句。"
     }
   ]
 }

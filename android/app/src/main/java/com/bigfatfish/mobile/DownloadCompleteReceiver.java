@@ -52,6 +52,7 @@ public class DownloadCompleteReceiver extends BroadcastReceiver {
             if (manager != null) {
                 manager.notify(Notifications.downloadNotificationId(title),
                         Notifications.buildDownloadComplete(context, id, title));
+                Log.d(TAG, "posted completion notice for download " + id);
             }
         } catch (Throwable error) {
             Log.w(TAG, "cannot post completion notification for " + id, error);

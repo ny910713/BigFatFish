@@ -1631,6 +1631,12 @@
   function visionCompact(value) {
     return String(value == null ? '' : value).replace(/\s+/g, '');
   }
+  function visionUnitKey(value) {
+    // Degenerate final copies often change the last comma/full stop while the
+    // repeated wording is identical. Compare the wording, preserve the real
+    // output punctuation when the duplicate copy is removed below.
+    return visionCompact(String(value == null ? '' : value).replace(/[，,、；;：:。！？!?…～~]+$/g, ''));
+  }
   // Quantized vision models can fall into a loop even when told not to repeat:
   // A,B,C,D,A,B,C,D... (or the entire answer twice). Remove only exact cycles,
   // starting with the longest natural unit (lines, then sentences) and finally
@@ -1644,13 +1650,13 @@
       var remain = units.length - i;
       var maxPeriod = Math.min(24, Math.floor(remain / 2));
       for (var period = 1; period <= maxPeriod; period += 1) {
-        if (visionCompact(units[i]) !== visionCompact(units[i + period])) continue;
+        if (visionUnitKey(units[i]) !== visionUnitKey(units[i + period])) continue;
         var cycleText = '';
-        for (var c = 0; c < period; c += 1) cycleText += visionCompact(units[i + c]);
+        for (var c = 0; c < period; c += 1) cycleText += visionUnitKey(units[i + c]);
         if (cycleText.length < 12) continue;
         var run = period + 1;
         while (i + run < units.length
-          && visionCompact(units[i + run]) === visionCompact(units[i + (run % period)])) {
+          && visionUnitKey(units[i + run]) === visionUnitKey(units[i + (run % period)])) {
           run += 1;
         }
         if (run >= period * 2) {
@@ -1688,11 +1694,26 @@
     });
     lines = collapseRepeatedVisionUnits(adjacent);
     text = lines.join('\n').trim();
+    var ending = (text.match(/[，,、；;：:。！？!?…～~]+[”’」』）)]*$/) || [''])[0];
     var sentenceParts = text.match(/[^。！？!?…]+[。！？!?…]+[”’」』）)]*|[^。！？!?…]+$/g) || [];
     var sentences = sentenceParts.filter(function (part) { return !!visionCompact(part); });
     if (sentences.length > 1) {
       var uniqueSentences = collapseRepeatedVisionUnits(sentences);
-      if (uniqueSentences.length < sentences.length) text = uniqueSentences.join('').trim();
+      if (uniqueSentences.length < sentences.length) {
+        text = uniqueSentences.join('').trim();
+        if (/[，,、；;：:]$/.test(text) && ending) text = text.replace(/[，,、；;：:]+$/, ending);
+      }
+    }
+    // Some models loop a whole clause with commas instead of ending each
+    // copy with a full stop. Preserve punctuation/newlines in retained units.
+    var clauseParts = text.match(/[^，,、；;：:。！？!?…]+[，,、；;：:。！？!?…]+[”’」』）)]*|[^，,、；;：:。！？!?…]+$/g) || [];
+    var clauses = clauseParts.filter(function (part) { return !!visionCompact(part); });
+    if (clauses.length > 1) {
+      var uniqueClauses = collapseRepeatedVisionUnits(clauses);
+      if (uniqueClauses.length < clauses.length) {
+        text = uniqueClauses.join('').trim();
+        if (/[，,、；;：:]$/.test(text) && ending) text = text.replace(/[，,、；;：:]+$/, ending);
+      }
     }
     var tight = visionCompact(text);
     if (tight.length >= 24) {
@@ -1714,8 +1735,12 @@
   function normalizeLinkedVisionText(value) {
     return normalizeVisionReplyText(value);
   }
+  function normalizeGeneratedReplyText(value) {
+    return normalizeVisionReplyText(value);
+  }
   // Deterministic regression seam used by round39 tests.
   window.__bfNormalizeVisionReplyText = normalizeVisionReplyText;
+  window.__bfNormalizeGeneratedReplyText = normalizeGeneratedReplyText;
   async function requestLinkVision(kind, instruction, files, images, context) {
     var link = state.chat.link;
     var imageData = [];
@@ -2401,12 +2426,12 @@
       }
       try {
         if (kind === 'online') {
-          return { text: await requestOnlineChat(messages), mode: 'online' };
+          return { text: normalizeGeneratedReplyText(await requestOnlineChat(messages)), mode: 'online' };
         }
         if (kind === 'link') {
-          return { text: (await requestLinkChat(messages)).text, mode: 'link' };
+          return { text: normalizeGeneratedReplyText((await requestLinkChat(messages)).text), mode: 'link' };
         }
-        return { text: await requestLocalChat(messages), mode: 'local' };
+        return { text: normalizeGeneratedReplyText(await requestLocalChat(messages)), mode: 'local' };
       } catch (err) {
         lastError = err;
       }
@@ -2924,7 +2949,7 @@
     });
   }
   function updateVersions() {
-    var version = APP.version || '2.1.3';
+    var version = APP.version || '2.1.4';
     qsa('.ver').forEach(function (el) {
       el.textContent = el.textContent.indexOf('移动端') !== -1
         ? 'v' + version + ' · 移动端' : 'v' + version;
@@ -6978,7 +7003,7 @@
       name: APP.deviceName || 'Android 手机',
       platform: 'Android',
       platformVersion: APP.platformVersion || '',
-      appVersion: APP.version || '2.1.3'
+      appVersion: APP.version || '2.1.4'
     };
   }
   async function getPairInfo(baseUrl, code, token) {
