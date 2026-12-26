@@ -36,6 +36,24 @@ namespace BigFatFish.WebHost
         }
     }
 
+    internal sealed class NoActivateShadowForm : Form
+    {
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ClassStyle |= 0x00020000; // CS_DROPSHADOW
+                return cp;
+            }
+        }
+
+        protected override bool ShowWithoutActivation
+        {
+            get { return true; }
+        }
+    }
+
     internal sealed class Entry
     {
         public string Id;
@@ -77,6 +95,18 @@ namespace BigFatFish.WebHost
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint dwAffinity);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter,
+                                                int X, int Y, int cx, int cy, uint uFlags);
+
+        private static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
+        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        private static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
+        private const uint SWP_NOSIZE = 0x0001;
+        private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_NOACTIVATE = 0x0010;
+        private const uint SWP_NOOWNERZORDER = 0x0200;
 
 
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
@@ -385,11 +415,36 @@ namespace BigFatFish.WebHost
                     entry.Form.Show();
                     if (entry.Form.WindowState == FormWindowState.Minimized)
                         entry.Form.WindowState = FormWindowState.Normal;
-                    if (entry.ActivateOnShow) entry.Form.Activate();
+                    if (entry.ActivateOnShow && B(cmd, "activate", true))
+                        entry.Form.Activate();
                 }
                 else if (op == "topmost")
                 {
                     entry.Form.TopMost = B(cmd, "value", false);
+                }
+                else if (op == "layer")
+                {
+                    // Used by windows that must follow another application's
+                    // foreground state.  Unlike Form.TopMost, SetWindowPos
+                    // with SWP_NOACTIVATE never pulls keyboard focus away
+                    // from the WeChat window when the reply panel returns.
+                    uint flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
+                                 | SWP_NOOWNERZORDER;
+                    if (S(cmd, "value", "back") == "front")
+                    {
+                        SetWindowPos(entry.Form.Handle, HWND_TOPMOST,
+                                     0, 0, 0, 0, flags);
+                    }
+                    else
+                    {
+                        // HWND_NOTOPMOST drops the topmost band; HWND_BOTTOM
+                        // then makes sure it really is behind the foreground
+                        // application instead of at the top of the normal band.
+                        SetWindowPos(entry.Form.Handle, HWND_NOTOPMOST,
+                                     0, 0, 0, 0, flags);
+                        SetWindowPos(entry.Form.Handle, HWND_BOTTOM,
+                                     0, 0, 0, 0, flags);
+                    }
                 }
                 else if (op == "region")
                 {
@@ -808,12 +863,14 @@ namespace BigFatFish.WebHost
             bool shadow = B(cmd, "shadow", true);
             bool transparent = B(cmd, "transparent", false);
             bool noActivate = B(cmd, "noActivate", false);
+            bool noActivateShadow = B(cmd, "noActivateShadow", false);
             bool dynamicRegion = B(cmd, "dynamicRegion", false);
             bool hideFromCapture = B(cmd, "hideFromCapture", false);
             string iconPath = S(cmd, "icon", "");
 
             Form form;
-            if (noActivate) form = new NoActivateForm();
+            if (noActivateShadow) form = new NoActivateShadowForm();
+            else if (noActivate) form = new NoActivateForm();
             else if (shadow && frameless && !transparent) form = new ShadowForm();
             else form = new Form();
             form.Text = title;
@@ -867,7 +924,7 @@ namespace BigFatFish.WebHost
             entry.Frameless = frameless;
             entry.Transparent = transparent;
             entry.DynamicRegion = dynamicRegion;
-            entry.ActivateOnShow = !noActivate;
+            entry.ActivateOnShow = !noActivate && !noActivateShadow;
             entry.HideFromCapture = hideFromCapture;
             lock (WindowsLock) Windows[id] = entry;
             if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath))

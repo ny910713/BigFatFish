@@ -64,6 +64,10 @@ user32.GetForegroundWindow.argtypes = []
 user32.GetForegroundWindow.restype = w.HWND
 user32.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
 user32.GetWindowThreadProcessId.restype = w.DWORD
+user32.GetWindowTextLengthW.argtypes = [w.HWND]
+user32.GetWindowTextLengthW.restype = ctypes.c_int
+user32.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
+user32.GetWindowTextW.restype = ctypes.c_int
 user32.AttachThreadInput.argtypes = [w.DWORD, w.DWORD, w.BOOL]
 user32.AttachThreadInput.restype = w.BOOL
 user32.BringWindowToTop.argtypes = [w.HWND]
@@ -174,6 +178,23 @@ def window_state(window: WindowInfo) -> str:
         return "visible"
     except Exception:
         return "closed"
+
+
+def foreground_window() -> tuple[int, int, str]:
+    """Return the foreground top-level window's (hwnd, pid, title)."""
+    try:
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return 0, 0, ""
+        pid = w.DWORD(0)
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        length = max(0, int(user32.GetWindowTextLengthW(hwnd)))
+        buf = ctypes.create_unicode_buffer(length + 1)
+        if length:
+            user32.GetWindowTextW(hwnd, buf, length + 1)
+        return int(hwnd), int(pid.value), buf.value
+    except Exception:
+        return 0, 0, ""
 
 
 def _capture_printwindow(hwnd: int, width: int, height: int) -> Image.Image | None:

@@ -122,7 +122,8 @@ class WebViewHost:
              frameless: bool = True, topmost: bool = False,
              show_in_taskbar: bool = True, close_on_blur: bool = False,
              shadow: bool = True, transparent: bool = False,
-             no_activate: bool = False, dynamic_region: bool = False,
+             no_activate: bool = False, no_activate_shadow: bool = False,
+             dynamic_region: bool = False,
              min_width: int = 0, min_height: int = 0,
              icon: str = "", hide_from_capture: bool = False) -> bool:
         return self._send({
@@ -134,6 +135,7 @@ class WebViewHost:
             "topmost": bool(topmost), "showInTaskbar": bool(show_in_taskbar),
         "closeOnBlur": bool(close_on_blur), "shadow": bool(shadow),
         "transparent": bool(transparent), "noActivate": bool(no_activate),
+        "noActivateShadow": bool(no_activate_shadow),
         "dynamicRegion": bool(dynamic_region), "icon": str(icon),
         "hideFromCapture": bool(hide_from_capture),
         })

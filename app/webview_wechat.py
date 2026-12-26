@@ -10,6 +10,8 @@ from .ui_wechat import HINT_PLACEHOLDER, WeChatPanel
 
 WINDOW_ID = "wechat"
 PICKER_ID = "wechat-picker"
+REPLY_TITLE = "微信回复助手"
+PICKER_TITLE = "选择微信窗口"
 WIDTH, HEIGHT = 900, 480
 MIN_WIDTH = 320
 
@@ -33,6 +35,7 @@ class WebWeChatPanel:
         self._hidden_for_wechat = False
         self._window_width = WIDTH
         self._last_geometry: tuple[int, int, int] | None = None
+        self._mirror_front: bool | None = None
 
     # ------------------------------------------------------------- lifecycle
     def show(self) -> None:
@@ -56,12 +59,15 @@ class WebWeChatPanel:
                     pass
             self._open_picker()
             return
+        active = self._wechat_is_active()
         if not self._opened:
             self._open_window()
         else:
             try:
-                self.app.webui.host.window(WINDOW_ID, "show")
-                self.app.webui.host.focus(WINDOW_ID)
+                self.app.webui.host.window(
+                    WINDOW_ID, "show", activate=bool(active))
+                if active:
+                    self.app.webui.host.focus(WINDOW_ID)
             except Exception:
                 pass
             self._move_to_bound()
@@ -69,19 +75,23 @@ class WebWeChatPanel:
         self._schedule()
         if self._opened:
             self._move_to_bound()
+            self._sync_reply_front()
 
     def _open_window(self) -> None:
         x, y, width = self._geometry()
         self._mode = self._desired_mode()
         page = ("wechat-group-live.html" if self._mode == "group"
                 else "wechat-live.html")
+        active = self._wechat_is_active()
+        self._mirror_front = None
         try:
             self._opened = bool(self.app.webui.open(
                 WINDOW_ID, page, x=x, y=y,
-                width=width, height=HEIGHT, title="微信回复助手",
+                width=width, height=HEIGHT, title=REPLY_TITLE,
                 min_width=MIN_WIDTH, min_height=260,
-                frameless=True, topmost=True, show_in_taskbar=True,
+                frameless=True, topmost=False, show_in_taskbar=True,
                 shadow=True, close_on_blur=False,
+                no_activate=True, no_activate_shadow=True,
                 on_event=self._on_event))
         except Exception:
             self._opened = False
@@ -92,12 +102,64 @@ class WebWeChatPanel:
         if self._opened:
             self._window_width = width
             self._last_geometry = (x, y, width)
+            self._sync_reply_front(force=True)
+            if active:
+                try:
+                    self.app.webui.host.focus(WINDOW_ID)
+                except Exception:
+                    pass
 
     def _desired_mode(self) -> str:
         active = getattr(self.legacy, "active", None)
         return "group" if (active is not None
                            and bool(getattr(active, "is_group", False))
                            ) else "single"
+
+    def _host_process_id(self) -> int:
+        try:
+            host = getattr(self.app.webui, "host", None)
+            return int(getattr(getattr(host, "_proc", None), "pid", 0) or 0)
+        except Exception:
+            return 0
+
+    def _wechat_is_active(self) -> bool:
+        """Whether WeChat (or this reply UI/picker) currently owns the foreground."""
+        try:
+            bound = getattr(self.legacy, "bound", None)
+            if bound is None:
+                return False
+            hwnd, pid, title = wechat.foreground_window()
+            if not hwnd:
+                return False
+            if int(hwnd) == int(bound.hwnd) or int(pid) == int(bound.pid):
+                return True
+            # Clicking the reply panel or choosing a WeChat window must keep
+            # the pair active; do not treat the pet/settings windows as active.
+            host_pid = self._host_process_id()
+            return bool(host_pid and int(pid) == host_pid
+                        and str(title).strip() in (REPLY_TITLE, PICKER_TITLE))
+        except Exception:
+            return False
+
+    def _sync_reply_front(self, *, force: bool = False) -> None:
+        """Mirror WeChat's foreground state onto the separate reply window."""
+        if (self._closed or not self._opened or self.legacy.bound is None
+                or self._hidden_for_wechat
+                or bool(getattr(self.legacy, "_hidden_for_minimize", False))):
+            return
+        active = self._wechat_is_active()
+        if not force and active == self._mirror_front:
+            return
+        host = getattr(self.app.webui, "host", None)
+        if host is None:
+            return
+        previous = self._mirror_front
+        try:
+            host.window(WINDOW_ID, "layer",
+                        value="front" if active else "back")
+            self._mirror_front = active
+        except Exception:
+            self._mirror_front = previous
 
     def _switch_mode(self, mode: str) -> None:
         if mode == self._mode:
@@ -162,6 +224,7 @@ class WebWeChatPanel:
         self._sync_wechat_window_lifecycle()
         if not bool(getattr(self.legacy, "_hidden_for_minimize", False)):
             self._move_to_bound()
+        self._sync_reply_front()
         self._send_state()
         self._schedule()
 
@@ -212,7 +275,8 @@ class WebWeChatPanel:
                 if hidden:
                     self.app.webui.host.window(WINDOW_ID, "hide")
                 else:
-                    self.app.webui.host.window(WINDOW_ID, "show")
+                    self.app.webui.host.window(
+                        WINDOW_ID, "show", activate=False)
                     self._move_to_bound()
             except Exception:
                 pass
@@ -274,7 +338,7 @@ class WebWeChatPanel:
         try:
             self._picker_open = bool(self.app.webui.open(
                 PICKER_ID, "wechat-picker.html", x=x, y=y,
-                width=560, height=400, title="选择微信窗口",
+                width=560, height=400, title=PICKER_TITLE,
                 min_width=400, min_height=300,
                 frameless=True, topmost=True, show_in_taskbar=False,
                 shadow=True, close_on_blur=False,
@@ -349,6 +413,7 @@ class WebWeChatPanel:
                 pass
             self._had_bound = self.legacy.bound is not None
             self._hidden_for_wechat = False
+            self._mirror_front = None
             if not self._opened:
                 self._open_window()
             else:
@@ -360,6 +425,7 @@ class WebWeChatPanel:
             self._visible = True
             self._schedule()
             self._move_to_bound()
+            self._sync_reply_front(force=True)
             self._send_state(force=True)
 
     # --------------------------------------------------------------- bridge
